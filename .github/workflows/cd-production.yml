@@ -1,0 +1,30 @@
+name: CD Production
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to wistudio
+    runs-on: [self-hosted, wirang-studio]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Deploy (Vault → env → compose)
+        env:
+          VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
+          VAULT_TOKEN: ${{ secrets.VAULT_TOKEN }}
+          DEPLOY_HOST: wistudio
+          DEPLOY_PATH: /home/docker-dir/wichat
+          BRANCH: main
+        run: |
+          set -euo pipefail
+          chmod +x deploy/scripts/cd-production.sh
+          ./deploy/scripts/cd-production.sh
