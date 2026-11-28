@@ -17,7 +17,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Deploy (Vault → env → compose)
+      # Infra stack lives on host (/home/docker-dir/wichat-infra) — not touched here.
+      - name: Deploy (git sync + Vault → env)
         env:
           VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
           VAULT_TOKEN: ${{ secrets.VAULT_TOKEN }}

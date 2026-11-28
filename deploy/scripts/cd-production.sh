@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# CD production: sync repo on wistudio, pull Vault secrets into .env, compose up infra.
+# CD production: sync app repo on wistudio + materialize Vault secrets into .env.
+# Infra (Postgres/Redis/Kafka/ES/MinIO) is host-managed under /home/docker-dir/wichat-infra
+# and is intentionally NOT started/updated by this workflow.
 set -euo pipefail
 
 DEPLOY_HOST="${DEPLOY_HOST:-wistudio}"
@@ -55,12 +57,5 @@ write_env_from_vault "wichat/wichat-ms-chat" "${DEPLOY_PATH}/backend/ms-chat/.en
 write_env_from_vault "wichat/wichat-ms-notification" "${DEPLOY_PATH}/backend/ms-notification/.env"
 write_env_from_vault "wichat/wichat-frontend-web" "${DEPLOY_PATH}/frontend/apps/web/.env.local"
 
-echo "==> Compose up infra"
-ssh_deploy "bash -s" << EOF
-set -euo pipefail
-cd "${DEPLOY_PATH}"
-docker compose -f deploy/docker-compose.yml up -d
-docker compose -f deploy/docker-compose.yml ps
-EOF
-
+echo "==> Skip infra compose (managed on host: /home/docker-dir/wichat-infra)"
 echo "==> CD production done"
