@@ -1,0 +1,45 @@
+name: go-mod-tidy (one-off)
+
+# One-off helper: run `go mod tidy` in CI (no local Go toolchain on the
+# agent VM) and push the result to the branch. Delete this file once the
+# tidy is committed — it is scaffolding, not part of the repo's CI.
+on:
+  workflow_dispatch:
+    inputs:
+      module:
+        description: "Go module directory (relative to repo root)"
+        required: true
+        default: "backend/ms-user"
+      branch:
+        description: "Branch to tidy and push to"
+        required: true
+        default: "feat/ms-user-prod-ready"
+
+permissions:
+  contents: write
+
+jobs:
+  tidy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.branch }}
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.26"
+          cache-dependency-path: ${{ inputs.module }}/go.sum
+      - name: go mod tidy
+        working-directory: ${{ inputs.module }}
+        run: go mod tidy
+      - name: Commit and push if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if git status --porcelain | grep -q .; then
+            git add -A
+            git commit -m "chore(ms-user): go mod tidy (complete go.sum for clean builds)"
+            git push origin HEAD:${{ inputs.branch }}
+          else
+            echo "no changes from go mod tidy"
+          fi
