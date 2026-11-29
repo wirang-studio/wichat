@@ -218,14 +218,14 @@ echo "==> Deploy ms-notification (build + up)"
 ssh_deploy "bash -s" << EOF
 set -euo pipefail
 cd "${DEPLOY_PATH}"
-SHA=$(git rev-parse --short HEAD)
-IMAGE="wichat/ms-notification:${SHA}"
+SHA=\$(git rev-parse --short HEAD)
+IMAGE="wichat/ms-notification:\${SHA}"
 
-echo "==> Build ${IMAGE}"
-docker build -f backend/ms-notification/Dockerfile -t "${IMAGE}" -t wichat/ms-notification:latest backend/
+echo "==> Build \${IMAGE}"
+docker build -f backend/ms-notification/Dockerfile -t "\${IMAGE}" -t wichat/ms-notification:latest backend/
 
 echo "==> Wait for ms-user healthy"
-for i in $(seq 1 60); do
+for i in \$(seq 1 60); do
   if docker compose -f deploy/compose/ms-user.yml exec -T ms-user /bin/grpc-health-probe -addr=:3001 >/dev/null 2>&1 </dev/null; then
     break
   fi
@@ -234,7 +234,7 @@ done
 docker compose -f deploy/compose/ms-user.yml exec -T ms-user /bin/grpc-health-probe -addr=:3001 </dev/null
 
 echo "==> Start ms-notification"
-MS_NOTIFICATION_IMAGE="$IMAGE" docker compose -f deploy/compose/ms-notification.yml up -d --wait
+MS_NOTIFICATION_IMAGE="\$IMAGE" docker compose -f deploy/compose/ms-notification.yml up -d --wait
 docker compose -f deploy/compose/ms-notification.yml exec -T ms-notification /bin/grpc-health-probe -addr=:3005 </dev/null
 echo "==> ms-notification healthy on :3005"
 
