@@ -12,10 +12,6 @@ import (
 )
 
 func (h handler) GoogleStart(w http.ResponseWriter, r *http.Request) {
-	if !h.verifyTurnstile(w, r, r.URL.Query().Get("turnstile_token")) {
-		return
-	}
-
 	if h.inviteOnly && authHttp.OAuthSignupReturnBlocked(r.URL.Query().Get("next")) {
 		authHttp.RedirectForbidden(w, r, h.webOrigin)
 		return

@@ -17,8 +17,6 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-const turnstileTestSecret = "test-turnstile-secret"
-
 type fakeInviteGRPC struct {
 	preview func(context.Context, *userv1.PreviewGroupInviteRequest) (*userv1.PreviewGroupInviteResponse, error)
 	redeem  func(context.Context, *userv1.RedeemGroupInviteRequest) (*userv1.RedeemGroupInviteResponse, error)
@@ -54,9 +52,9 @@ func (f fakeInviteGRPC) RedeemGroupInvite(ctx context.Context, in *userv1.Redeem
 	return nil, status.Error(codes.Unimplemented, "error.internal")
 }
 
-func testInviteHandler(fi fakeInviteGRPC, turnstileSecret ...string) invitedelivery.Handler {
+func testInviteHandler(fi fakeInviteGRPC) invitedelivery.Handler {
 	clients := &microservices.Clients{User: msUser.Service{GRPC: msUser.GRPC{Invite: fi}}}
-	return invitedelivery.NewHandler(clients, logger.New(logger.Options{Service: "gateway-test", Env: "test", Level: "error"}), "http://localhost:3000", turnstileSecret...)
+	return invitedelivery.NewHandler(clients, logger.New(logger.Options{Service: "gateway-test", Env: "test", Level: "error"}), "http://localhost:3000")
 }
 
 func TestPreviewInviteRequiresTokenQuery(t *testing.T) {
@@ -180,59 +178,6 @@ func TestSendGroupInvitesRequiresBearer(t *testing.T) {
 	handler.SendGroupInvites(rec, req)
 
 	if rec.Code != http.StatusUnauthorized {
-		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
-	}
-}
-
-func TestPreviewInviteRejectsMissingTurnstileWhenEnabled(t *testing.T) {
-	handler := testInviteHandler(fakeInviteGRPC{}, turnstileTestSecret)
-
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/invites/preview?invite=abc", nil)
-	rec := httptest.NewRecorder()
-	handler.PreviewGroupInvite(rec, req)
-
-	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "captcha_failed") {
-		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
-	}
-}
-
-func TestRedeemInviteRejectsMissingTurnstileWhenEnabled(t *testing.T) {
-	handler := testInviteHandler(fakeInviteGRPC{}, turnstileTestSecret)
-
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/invites/redeem", strings.NewReader(`{"token":"tok"}`))
-	req.Header.Set("Authorization", "Bearer access-1")
-	rec := httptest.NewRecorder()
-	handler.RedeemGroupInvite(rec, req)
-
-	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "captcha_failed") {
-		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
-	}
-}
-
-func TestSendGroupInvitesRejectsMissingTurnstileWhenEnabled(t *testing.T) {
-	handler := testInviteHandler(fakeInviteGRPC{}, turnstileTestSecret)
-
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/groups/507f1f77bcf86cd799439011/invites", strings.NewReader(`{"user_ids":["u1"]}`))
-	req.SetPathValue("id", "507f1f77bcf86cd799439011")
-	req.Header.Set("Authorization", "Bearer access-1")
-	rec := httptest.NewRecorder()
-	handler.SendGroupInvites(rec, req)
-
-	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "captcha_failed") {
-		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
-	}
-}
-
-func TestGetGroupInviteLinkRejectsMissingTurnstileWhenEnabled(t *testing.T) {
-	handler := testInviteHandler(fakeInviteGRPC{}, turnstileTestSecret)
-
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/groups/507f1f77bcf86cd799439011/invite-link", nil)
-	req.SetPathValue("id", "507f1f77bcf86cd799439011")
-	req.Header.Set("Authorization", "Bearer access-1")
-	rec := httptest.NewRecorder()
-	handler.GetGroupInviteLink(rec, req)
-
-	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "captcha_failed") {
 		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
 	}
 }

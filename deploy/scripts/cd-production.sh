@@ -95,5 +95,55 @@ docker compose -f deploy/compose/ms-user.yml exec -T ms-user /bin/grpc-health-pr
 echo "==> ms-user healthy on :3001"
 EOF
 
+# api-gateway deploy (build image + compose up).
+# The .env for api-gateway was written above from Vault
+# (wistudio/wichat/wichat-api-gateway). It must already contain the
+# production Kafka SASL credentials (KAFKA_USERNAME/KAFKA_PASSWORD from
+# wistudio/infra/kafka) and INTERNAL_GRPC_TOKEN identical to ms-user's —
+# Validate fails the container at startup without them. Hosts in that Vault
+# entry must use the compose service names (ms-user:3001, ms-chat:3002,
+# kafka:9092, minio:9000), not localhost.
+# ms-user must be healthy first: the gateway's /api/v1/readyz is degraded
+# until ms-user answers, and the /files/* proxy verifies tokens via ms-user.
+echo "==> Deploy api-gateway (build + up)"
+ssh_deploy "bash -s" << EOF
+set -euo pipefail
+cd "${DEPLOY_PATH}"
+SHA=\$(git rev-parse --short HEAD)
+IMAGE="wichat/api-gateway:\${SHA}"
+
+echo "==> Build \${IMAGE}"
+docker build -f backend/api-gateway/Dockerfile -t "\${IMAGE}" -t wichat/api-gateway:latest backend/
+
+echo "==> Wait for kafka healthy"
+for i in \$(seq 1 60); do
+  st=\$(docker inspect --format '{{.State.Health.Status}}' "wichat-kafka-1" 2>/dev/null || echo missing)
+  [ "\$st" = "healthy" ] && break
+  sleep 2
+done
+st=\$(docker inspect --format '{{.State.Health.Status}}' "wichat-kafka-1" 2>/dev/null || echo missing)
+[ "\$st" = "healthy" ] || { echo "infra kafka not healthy: \$st" >&2; exit 1; }
+
+echo "==> Wait for ms-user healthy"
+for i in \$(seq 1 60); do
+  if docker compose -f deploy/compose/ms-user.yml exec -T ms-user /bin/grpc-health-probe -addr=:3001 >/dev/null 2>&1; then
+    break
+  fi
+  sleep 2
+done
+docker compose -f deploy/compose/ms-user.yml exec -T ms-user /bin/grpc-health-probe -addr=:3001
+
+echo "==> Start api-gateway"
+API_GATEWAY_IMAGE="\$IMAGE" docker compose -f deploy/compose/api-gateway.yml up -d --wait
+curl -fsS http://127.0.0.1:3000/api/v1/healthz
+# readyz is best-effort for now: it stays degraded (503) until ms-chat and
+# ms-notification are deployed, which they are not yet. Make this a hard
+# check (curl -fsS) once both services are up.
+if ! curl -fsS http://127.0.0.1:3000/api/v1/readyz; then
+  echo "==> WARNING: api-gateway readyz degraded (expected until ms-chat + ms-notification deploy)" >&2
+fi
+echo "==> api-gateway healthy on :3000"
+EOF
+
 echo "==> Skip infra compose (managed on host: /home/docker-dir/wichat-infra)"
 echo "==> CD production done"

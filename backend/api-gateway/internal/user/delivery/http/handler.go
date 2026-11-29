@@ -2,7 +2,6 @@ package http
 
 import (
 	"net/http"
-	"strings"
 
 	"github.com/wichat/wichat/backend/wi-shared/infra/logger"
 	"github.com/wichat/wichat/backend/wi-shared/microservices"
@@ -43,7 +42,6 @@ type Handler interface {
 	ListRelationships(w http.ResponseWriter, r *http.Request)
 	SetRelationship(w http.ResponseWriter, r *http.Request)
 	WithPresenceBroadcaster(b PresenceBroadcaster) Handler
-	WithTurnstileRequired(required bool) Handler
 	WithInviteOnly(inviteOnly bool) Handler
 }
 
@@ -53,26 +51,15 @@ type PresenceBroadcaster interface {
 }
 
 type handler struct {
-	ms                *microservices.Clients
-	log               logger.Logger
-	turnstileSiteKey  string
-	turnstileRequired bool
-	inviteOnly        bool
-	broadcaster       PresenceBroadcaster
+	ms          *microservices.Clients
+	log         logger.Logger
+	inviteOnly  bool
+	broadcaster PresenceBroadcaster
 }
 
 // NewHandler wires user HTTP to the ms-user client.
-func NewHandler(ms *microservices.Clients, log logger.Logger, turnstileSiteKey ...string) Handler {
-	siteKey := ""
-	if len(turnstileSiteKey) > 0 {
-		siteKey = strings.TrimSpace(turnstileSiteKey[0])
-	}
-	return handler{ms: ms, log: log, turnstileSiteKey: siteKey}
-}
-
-func (h handler) WithTurnstileRequired(required bool) Handler {
-	h.turnstileRequired = required
-	return h
+func NewHandler(ms *microservices.Clients, log logger.Logger) Handler {
+	return handler{ms: ms, log: log}
 }
 
 func (h handler) WithInviteOnly(inviteOnly bool) Handler {

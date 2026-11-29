@@ -5,12 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 	"time"
 
 	kafkaconsumers "github.com/wichat/wichat/backend/api-gateway/internal/kafka/consumers"
 	"github.com/wichat/wichat/backend/api-gateway/internal/realtime/hub"
 	wikafka "github.com/wichat/wichat/backend/wi-shared/infra/kafka"
+	wiminio "github.com/wichat/wichat/backend/wi-shared/infra/minio"
 	"github.com/wichat/wichat/backend/wi-shared/microservices"
 )
 
@@ -35,25 +35,30 @@ func (s *server) Run(ctx context.Context) error {
 	}
 	defer func() { _ = ms.Close() }()
 
-	// Kafka
-	kafkaBrokers := wikafka.ParseBrokers(s.cfg.KafkaBrokers)
-	if len(kafkaBrokers) == 0 {
+	// Kafka (realtime fanout). SASL/TLS come from cfg.KafkaConfig(); the
+	// consumer was plain-TCP before, so without KAFKA_USERNAME/PASSWORD
+	// it cannot read from the production SASL broker.
+	kafkaCfg := s.cfg.KafkaConfig()
+	if len(kafkaCfg.Brokers) == 0 {
 		return errors.New("KAFKA_BROKERS is required")
 	}
-	topic := strings.TrimSpace(s.cfg.KafkaChatEventsTopic)
-	if topic == "" {
+	if kafkaCfg.Topic == "" {
 		return errors.New("KAFKA_CHAT_EVENTS_TOPIC is required")
 	}
 
-	kafkaConsumer, err := wikafka.NewConsumer(wikafka.Config{
-		Brokers: kafkaBrokers,
-		Topic:   topic,
-		GroupID: s.cfg.RealtimeKafkaGroupID(),
-	}, s.log)
+	kafkaConsumer, err := wikafka.NewConsumer(kafkaCfg, s.log)
 	if err != nil {
 		return fmt.Errorf("kafka consumer: %w", err)
 	}
 	defer func() { _ = kafkaConsumer.Close() }()
+
+	// MinIO (files proxy). Empty MINIO_ENDPOINT yields a disabled client
+	// and the proxy answers 503; no bucket bootstrap here — the bucket
+	// policy is owned by ms-user (EnsurePublicReadBucket).
+	minioClient, err := wiminio.New(s.cfg.MinioConfig(), s.log)
+	if err != nil {
+		return fmt.Errorf("minio: %w", err)
+	}
 
 	// Realtime hub
 	rtHub := hub.New()
@@ -61,7 +66,7 @@ func (s *server) Run(ctx context.Context) error {
 	monitor := ms.StartHealthMonitor(ctx, s.log)
 
 	// Handler
-	handler, err := s.buildHandler(ms, rtHub, monitor)
+	handler, err := s.buildHandler(ms, rtHub, monitor, minioClient)
 	if err != nil {
 		return err
 	}
