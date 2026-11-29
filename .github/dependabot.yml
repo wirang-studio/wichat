@@ -43,5 +43,15 @@ updates:
     schedule:
       interval: weekly
 
+  # ms-notification production service (Go modules it builds against, plus its image).
+  - package-ecosystem: gomod
+    directory: /backend/ms-notification
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /backend/ms-notification
+    schedule:
+      interval: weekly
+
   # Other services get their own entries when they become production-ready
-  # (ms-notification, frontend/apps/web).
+  # (frontend/apps/web).

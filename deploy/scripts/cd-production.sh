@@ -136,11 +136,12 @@ docker compose -f deploy/compose/ms-user.yml exec -T ms-user /bin/grpc-health-pr
 echo "==> Start api-gateway"
 API_GATEWAY_IMAGE="\$IMAGE" docker compose -f deploy/compose/api-gateway.yml up -d --wait
 curl -fsS http://127.0.0.1:3000/api/v1/healthz
-# readyz is best-effort for now: it stays degraded (503) until ms-chat and
-# ms-notification are deployed, which they are not yet. Make this a hard
-# check (curl -fsS) once both services are up.
+# readyz is best-effort for now: it stays degraded (503) until
+# ms-notification is deployed (ms-chat is already up). Make this a hard
+# check (curl -fsS) once ms-notification is up — see the ms-notification
+# block below.
 if ! curl -fsS http://127.0.0.1:3000/api/v1/readyz; then
-  echo "==> WARNING: api-gateway readyz degraded (expected until ms-chat + ms-notification deploy)" >&2
+  echo "==> WARNING: api-gateway readyz degraded (expected until ms-notification deploys)" >&2
 fi
 echo "==> api-gateway healthy on :3000"
 EOF
@@ -202,5 +203,46 @@ if ! curl -fsS http://127.0.0.1:3000/api/v1/readyz; then
 fi
 EOF
 
+# ms-notification deploy (build image + compose up).
+# The .env for ms-notification was written above from Vault
+# (wistudio/wichat/wichat-ms-notification). It must already contain the
+# production SMTP credentials (SMTP_HOST/SMTP_USER/SMTP_PASSWORD/SMTP_FROM
+# from the user's local env) plus INTERNAL_GRPC_TOKEN identical to
+# ms-user's — Validate fails the container at startup without them.
+# ms-notification is stateless (SMTP only): no database, no migrations,
+# and no upstream service it dials at startup, so the only gate is
+# ms-user healthy (the gateway readyz check at the end needs all three
+# backends up). This is the LAST backend service: once it is up, the
+# gateway readyz below is a HARD check — a 503 here fails CD.
+echo "==> Deploy ms-notification (build + up)"
+ssh_deploy "bash -s" << EOF
+set -euo pipefail
+cd "${DEPLOY_PATH}"
+SHA=$(git rev-parse --short HEAD)
+IMAGE="wichat/ms-notification:${SHA}"
+
+echo "==> Build ${IMAGE}"
+docker build -f backend/ms-notification/Dockerfile -t "${IMAGE}" -t wichat/ms-notification:latest backend/
+
+echo "==> Wait for ms-user healthy"
+for i in $(seq 1 60); do
+  if docker compose -f deploy/compose/ms-user.yml exec -T ms-user /bin/grpc-health-probe -addr=:3001 >/dev/null 2>&1 </dev/null; then
+    break
+  fi
+  sleep 2
+done
+docker compose -f deploy/compose/ms-user.yml exec -T ms-user /bin/grpc-health-probe -addr=:3001 </dev/null
+
+echo "==> Start ms-notification"
+MS_NOTIFICATION_IMAGE="$IMAGE" docker compose -f deploy/compose/ms-notification.yml up -d --wait
+docker compose -f deploy/compose/ms-notification.yml exec -T ms-notification /bin/grpc-health-probe -addr=:3005 </dev/null
+echo "==> ms-notification healthy on :3005"
+
+# Gateway readyz must be fully ok now: ms-user, ms-chat, and
+# ms-notification all answer. A 503 here fails the deploy (set -e).
+curl -fsS http://127.0.0.1:3000/api/v1/readyz
+echo "==> api-gateway readyz fully ok"
+EOF
 echo "==> Skip infra compose (managed on host: /home/docker-dir/wichat-infra)"
 echo "==> CD production done"
+

@@ -14,7 +14,7 @@ BACKEND_ROOT := ..
 test-cover:
 	@bash "$(BACKEND_ROOT)/scripts/coverage-gate.sh" "$(CURDIR)" 90
 
-.PHONY: fmt lint test check dev run
+.PHONY: fmt lint test check dev run build docker-build
 
 fmt:
 	$(GOLANGCI) fmt ./...
@@ -32,3 +32,12 @@ dev:
 
 run:
 	go run ./cmd
+
+# Production binary (tmp/ is gitignored). Used by CI; the Docker image
+# builds the same ./cmd package with its own flags.
+build:
+	go build -o tmp/ms-notification ./cmd
+
+# Production image. Context is backend/ (ms-notification + wi-shared via replace).
+docker-build:
+	docker build -f Dockerfile -t wichat/ms-notification:dev ..

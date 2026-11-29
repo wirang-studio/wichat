@@ -43,9 +43,13 @@ func (s *server) Run(ctx context.Context) error {
 		return fmt.Errorf("listen %s: %w", addr, err)
 	}
 
-	grpcSrv := newGRPCServer(s.log, s.cfg.InternalGrpcToken)
+	// Health probe: ms-notification has no hard upstream dependency at
+	// serve time (SMTP is only dialled per send), so the probe is built
+	// with a nil check and reports SERVING once the process is up. The
+	// standard grpc health service and General.Health both report it.
+	grpcSrv, probe := newGRPCServer(ctx, s.log, s.cfg.InternalGrpcToken, nil)
 	notificationv1.RegisterNotifyServiceServer(grpcSrv, notifygrpc.NewServer(notifySvc))
-	notificationv1.RegisterGeneralServiceServer(grpcSrv, generalgrpc.NewServer("ms-notification"))
+	notificationv1.RegisterGeneralServiceServer(grpcSrv, generalgrpc.NewServer("ms-notification", probe.servingStatus))
 
 	// Listen
 	errCh := make(chan error, 1)
