@@ -145,5 +145,62 @@ fi
 echo "==> api-gateway healthy on :3000"
 EOF
 
+# ms-chat deploy (build image + compose up).
+# The .env for ms-chat was written above from Vault
+# (wistudio/wichat/wichat-ms-chat). It must already contain the production
+# Kafka SASL credentials (KAFKA_USERNAME/KAFKA_PASSWORD from
+# wistudio/infra/kafka) and the Elasticsearch xpack credentials
+# (ELASTICSEARCH_USERNAME/ELASTICSEARCH_PASSWORD from
+# wistudio/infra/elasticsearch) plus INTERNAL_GRPC_TOKEN identical to
+# ms-user's — Validate fails the container at startup without them. Hosts
+# in that Vault entry must use the compose service names (postgres,
+# kafka:9092, elasticsearch:9200, ms-user:3001, minio:9000), not localhost.
+# NO goose migration runs here: ms-chat's tables live in the shared
+# database whose migrations are owned by ms-user and already applied (v58)
+# by the ms-user block above — running goose again would be a duplicate.
+# ms-user must be healthy first: ms-chat dials it at startup and its
+# health probe requires it.
+echo "==> Deploy ms-chat (build + up)"
+ssh_deploy "bash -s" << EOF
+set -euo pipefail
+cd "${DEPLOY_PATH}"
+SHA=\$(git rev-parse --short HEAD)
+IMAGE="wichat/ms-chat:\${SHA}"
+
+echo "==> Build \${IMAGE}"
+docker build -f backend/ms-chat/Dockerfile -t "\${IMAGE}" -t wichat/ms-chat:latest backend/
+
+echo "==> Wait for infra (kafka, elasticsearch) healthy"
+for svc in kafka elasticsearch; do
+  for i in \$(seq 1 60); do
+    st=\$(docker inspect --format '{{.State.Health.Status}}' "wichat-\${svc}-1" 2>/dev/null || echo missing)
+    [ "\$st" = "healthy" ] && break
+    sleep 2
+  done
+  st=\$(docker inspect --format '{{.State.Health.Status}}' "wichat-\${svc}-1" 2>/dev/null || echo missing)
+  [ "\$st" = "healthy" ] || { echo "infra \$svc not healthy: \$st" >&2; exit 1; }
+done
+
+echo "==> Wait for ms-user healthy"
+for i in \$(seq 1 60); do
+  if docker compose -f deploy/compose/ms-user.yml exec -T ms-user /bin/grpc-health-probe -addr=:3001 >/dev/null 2>&1 </dev/null; then
+    break
+  fi
+  sleep 2
+done
+docker compose -f deploy/compose/ms-user.yml exec -T ms-user /bin/grpc-health-probe -addr=:3001 </dev/null
+
+echo "==> Start ms-chat"
+MS_CHAT_IMAGE="\$IMAGE" docker compose -f deploy/compose/ms-chat.yml up -d --wait
+docker compose -f deploy/compose/ms-chat.yml exec -T ms-chat /bin/grpc-health-probe -addr=:3002 </dev/null
+echo "==> ms-chat healthy on :3002"
+
+# Gateway readyz should improve now that ms-chat answers: it still stays
+# degraded (503) until ms-notification deploys, so this stays a warning.
+if ! curl -fsS http://127.0.0.1:3000/api/v1/readyz; then
+  echo "==> WARNING: api-gateway readyz still degraded (expected until ms-notification deploys)" >&2
+fi
+EOF
+
 echo "==> Skip infra compose (managed on host: /home/docker-dir/wichat-infra)"
 echo "==> CD production done"

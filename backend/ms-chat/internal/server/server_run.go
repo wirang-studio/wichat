@@ -77,7 +77,9 @@ func (s *server) Run(ctx context.Context) error {
 
 	userGRPC := msUser.NewGRPC(userConn, utils.DefaultSettings, s.log)
 
-	// Kafka
+	// Kafka (outbox producer + search-index consumer share one config:
+	// SASL/TLS from KAFKA_* env via Config.KafkaConfig; Validate already
+	// failed closed on unpaired credentials / skip-verify outside dev).
 	kafkaBrokers := wikafka.ParseBrokers(s.cfg.KafkaBrokers)
 	if len(kafkaBrokers) == 0 {
 		return errors.New("KAFKA_BROKERS is required")
@@ -87,7 +89,7 @@ func (s *server) Run(ctx context.Context) error {
 		return errors.New("KAFKA_CHAT_EVENTS_TOPIC is required")
 	}
 
-	kafkaProducer, err := wikafka.NewProducer(wikafka.Config{Brokers: kafkaBrokers}, s.log)
+	kafkaProducer, err := wikafka.NewProducer(s.cfg.KafkaConfig(), s.log)
 	if err != nil {
 		return fmt.Errorf("kafka producer: %w", err)
 	}
@@ -96,7 +98,12 @@ func (s *server) Run(ctx context.Context) error {
 	}
 	defer func() { _ = kafkaProducer.Close() }()
 
-	// Elasticsearch indexer (search query API/UI deferred; index stays wired)
+	// Elasticsearch indexer (search query API/UI deferred; index stays wired).
+	// Auth/TLS from ELASTICSEARCH_* env via Config.ElasticsearchConfig;
+	// Validate already failed closed on unpaired credentials, an unknown
+	// backend, or skip-verify outside dev. The indexer proves the
+	// credentials live at startup: its first EnsureIndex call is an
+	// authenticated request, and a 401 there is logged + retried, not silent.
 	esURL := strings.TrimSpace(s.cfg.ElasticsearchURL)
 	if esURL == "" {
 		return errors.New("ELASTICSEARCH_URL is required")
@@ -106,10 +113,7 @@ func (s *server) Run(ctx context.Context) error {
 		return errors.New("ELASTICSEARCH_MESSAGES_INDEX is required")
 	}
 
-	esClient, err := elasticsearch.New(elasticsearch.Config{
-		URL:   esURL,
-		Index: esIndex,
-	}, s.log)
+	esClient, err := elasticsearch.New(s.cfg.ElasticsearchConfig(), s.log)
 	if err != nil {
 		return fmt.Errorf("elasticsearch: %w", err)
 	}
@@ -119,26 +123,14 @@ func (s *server) Run(ctx context.Context) error {
 		return errors.New("KAFKA_CONSUMER_GROUP is required")
 	}
 
-	kafkaConsumer, err := wikafka.NewConsumer(wikafka.Config{
-		Brokers: kafkaBrokers,
-		Topic:   topic,
-		GroupID: groupID,
-	}, s.log)
+	kafkaConsumer, err := wikafka.NewConsumer(s.cfg.KafkaConfig(), s.log)
 	if err != nil {
 		return fmt.Errorf("kafka consumer: %w", err)
 	}
 	defer func() { _ = kafkaConsumer.Close() }()
 
 	// MinIO (channel attachments; empty endpoint disables uploads)
-	minioClient, err := minio.New(minio.Config{
-		Endpoint:      s.cfg.MinioEndpoint,
-		AccessKey:     s.cfg.MinioAccessKey,
-		SecretKey:     s.cfg.MinioSecretKey,
-		Bucket:        s.cfg.MinioBucket,
-		PublicBaseURL: s.cfg.MinioPublicBaseURL,
-		UseSSL:        s.cfg.MinioUseSSL,
-		Region:        s.cfg.MinioRegion,
-	}, s.log)
+	minioClient, err := minio.New(s.cfg.MinioConfig(), s.log)
 	if err != nil {
 		return fmt.Errorf("minio: %w", err)
 	}
@@ -156,6 +148,18 @@ func (s *server) Run(ctx context.Context) error {
 	searchIndexer := searchkafka.NewSearchIndexer(kafkaConsumer, searchIndexSvc, s.log)
 	messageSvc := messageservice.NewService(messagePg, mentionPg, messageMinio, userGRPC.Auth, userGRPC.Channel, userGRPC.GroupRole, outboxPg, s.log)
 
+	// Health probe: Postgres + ms-user reachability, re-checked every 10s.
+	// The standard grpc health service and General.Health both report it.
+	healthCheck := func(probeCtx context.Context) error {
+		if err := sqldb.PingContext(probeCtx); err != nil {
+			return fmt.Errorf("postgres ping: %w", err)
+		}
+		if _, err := userGRPC.General.Health(probeCtx, &userv1.HealthRequest{}); err != nil {
+			return fmt.Errorf("ms-user health: %w", err)
+		}
+		return nil
+	}
+
 	// gRPC
 	addr := s.cfg.ListenAddr()
 	lis, err := net.Listen("tcp", addr)
@@ -163,10 +167,10 @@ func (s *server) Run(ctx context.Context) error {
 		return fmt.Errorf("listen %s: %w", addr, err)
 	}
 
-	grpcSrv := newGRPCServer(s.log, s.cfg.InternalGrpcToken)
+	grpcSrv, probe := newGRPCServer(ctx, s.log, s.cfg.InternalGrpcToken, healthCheck)
 	chatv1.RegisterMessageServiceServer(grpcSrv, messagegrpc.NewServer(messageSvc))
 	chatv1.RegisterSearchServiceServer(grpcSrv, searchgrpc.NewServer(searchQuerySvc, mentionSvc))
-	chatv1.RegisterGeneralServiceServer(grpcSrv, generalgrpc.NewServer("ms-chat"))
+	chatv1.RegisterGeneralServiceServer(grpcSrv, generalgrpc.NewServer("ms-chat", probe.servingStatus))
 
 	// Listen
 	go microservices.NewHealthMonitor(s.log, microservices.HealthTarget{
