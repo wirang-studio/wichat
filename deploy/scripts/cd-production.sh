@@ -91,7 +91,7 @@ docker run --rm --network wichat_default --entrypoint /usr/local/bin/goose -e "D
 
 echo "==> Start ms-user"
 MS_USER_IMAGE="\$IMAGE" docker compose -f deploy/compose/ms-user.yml up -d --wait
-docker compose -f deploy/compose/ms-user.yml exec -T ms-user /bin/grpc-health-probe -addr=:3001
+docker compose -f deploy/compose/ms-user.yml exec -T ms-user /bin/grpc-health-probe -addr=:3001 </dev/null
 echo "==> ms-user healthy on :3001"
 EOF
 
@@ -126,12 +126,12 @@ st=\$(docker inspect --format '{{.State.Health.Status}}' "wichat-kafka-1" 2>/dev
 
 echo "==> Wait for ms-user healthy"
 for i in \$(seq 1 60); do
-  if docker compose -f deploy/compose/ms-user.yml exec -T ms-user /bin/grpc-health-probe -addr=:3001 >/dev/null 2>&1; then
+  if docker compose -f deploy/compose/ms-user.yml exec -T ms-user /bin/grpc-health-probe -addr=:3001 >/dev/null 2>&1 </dev/null; then
     break
   fi
   sleep 2
 done
-docker compose -f deploy/compose/ms-user.yml exec -T ms-user /bin/grpc-health-probe -addr=:3001
+docker compose -f deploy/compose/ms-user.yml exec -T ms-user /bin/grpc-health-probe -addr=:3001 </dev/null
 
 echo "==> Start api-gateway"
 API_GATEWAY_IMAGE="\$IMAGE" docker compose -f deploy/compose/api-gateway.yml up -d --wait
