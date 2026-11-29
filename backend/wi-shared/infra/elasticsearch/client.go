@@ -43,6 +43,14 @@ type AttachmentDoc struct {
 }
 
 // Client indexes and queries chat messages.
+//
+// OpenSearch seam: this interface is the swap point for a future
+// OpenSearch/Aiven backend. go-elasticsearch/v8 does a product check and
+// rejects OpenSearch servers, so swapping backends is NOT a config change:
+// it needs a new adapter implementing Client (e.g. on opensearch-go) plus a
+// NewOpenSearch constructor. Config.Backend="opensearch" is rejected until
+// that adapter exists; do not implement it by pointing this client at an
+// OpenSearch URL.
 type Client interface {
 	EnsureIndex(ctx context.Context) error
 	IndexMessage(ctx context.Context, doc MessageDoc) error
@@ -59,7 +67,12 @@ type esClient struct {
 }
 
 // New returns a Client. Empty URL yields nil (no error).
+// Backend/auth misconfiguration (opensearch backend, unpaired credentials,
+// unreadable CA file) fails fast, before the empty-URL check.
 func New(cfg Config, log logger.Logger) (Client, error) {
+	if err := cfg.validateBasic(); err != nil {
+		return nil, err
+	}
 	url := strings.TrimSpace(cfg.URL)
 	if url == "" {
 		return nil, nil
@@ -69,7 +82,19 @@ func New(cfg Config, log logger.Logger) (Client, error) {
 		return nil, fmt.Errorf("elasticsearch: index required when url is set")
 	}
 
-	es, err := elasticsearch.NewClient(elasticsearch.Config{Addresses: []string{url}})
+	transport, err := cfg.transport()
+	if err != nil {
+		return nil, err
+	}
+	esCfg := elasticsearch.Config{
+		Addresses: []string{url},
+		Username:  strings.TrimSpace(cfg.Username),
+		Password:  cfg.Password,
+	}
+	if transport != nil {
+		esCfg.Transport = transport
+	}
+	es, err := elasticsearch.NewClient(esCfg)
 	if err != nil {
 		return nil, fmt.Errorf("elasticsearch client: %w", err)
 	}

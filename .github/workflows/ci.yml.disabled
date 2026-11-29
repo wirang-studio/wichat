@@ -8,17 +8,21 @@
 # Replaced for ms-user by: .github/workflows/ms-user.yml
 # (lint + test + coverage gate + go build + docker build, path-scoped).
 #
+# Replaced for wi-shared by: .github/workflows/wi-shared.yml
+# (lint + proto-lint + test + coverage gate + go build + dependents build,
+# path-scoped). This workflow also owns proto-lint now.
+#
 # Still to be replaced, one service at a time, each with its own
 # path-scoped workflow like ms-user.yml:
-#   - wi-shared (lint + test; proto-lint lives here for now)
 #   - api-gateway (lint + test)
 #   - ms-chat (lint + test + build + docker build)
 #   - ms-notification (lint + test + build + docker build)
 #   - frontend web-client (lint, types, build)
 #
 # Repo-wide jobs in this file still need a new home before this file is
-# deleted: repository-baseline (required files + no .env secrets check),
-# proto-lint, and the web-client job above.
+# deleted: repository-baseline (required files + no .env secrets check)
+# and the web-client job above. (proto-lint already moved to
+# .github/workflows/wi-shared.yml.)
 #
 # DELETE this file only after every service above has its own workflow and
 # the repo-wide jobs have a new home. Until then, keep it as the reference

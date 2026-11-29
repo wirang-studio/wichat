@@ -1,0 +1,102 @@
+name: wi-shared
+
+# Path-scoped CI for wi-shared only. Changes to services do not trigger this
+# workflow. The old repo-wide ci.yml is disabled (see ci.yml.disabled)
+# while CI is rewritten one service at a time — this workflow is its
+# replacement for wi-shared, so nothing double-runs. It also owns proto-lint
+# (buf), which used to live in the old CI.
+#
+# wi-shared is a shared library, not a deployable service: there is no
+# docker job here. dependents-build compiles every consumer against the
+# changed library instead (all four use
+# `replace wi-shared => ../wi-shared`, so this really builds the new code).
+on:
+  push:
+    branches: [main, release]
+    paths:
+      - backend/wi-shared/**
+      - .github/workflows/wi-shared.yml
+      - backend/scripts/coverage-gate.sh
+  pull_request:
+    branches: [main, release]
+    paths:
+      - backend/wi-shared/**
+      - .github/workflows/wi-shared.yml
+      - backend/scripts/coverage-gate.sh
+
+concurrency:
+  group: wi-shared-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: wi-shared lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.26"
+          cache-dependency-path: backend/wi-shared/go.sum
+      - name: golangci-lint
+        working-directory: backend/wi-shared
+        run: make lint
+
+  proto-lint:
+    name: wi-shared proto lint
+    runs-on: ubuntu-latest
+    needs: [lint]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: bufbuild/buf-action@v1
+        with:
+          setup_only: true
+      - name: buf lint
+        working-directory: backend/wi-shared
+        run: make buf-lint
+
+  test:
+    name: wi-shared tests
+    runs-on: ubuntu-latest
+    needs: [lint, proto-lint]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.26"
+          cache-dependency-path: backend/wi-shared/go.sum
+      - name: Test + coverage gate
+        working-directory: backend/wi-shared
+        run: make test-cover
+
+  build:
+    name: wi-shared build
+    runs-on: ubuntu-latest
+    needs: [test]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.26"
+          cache-dependency-path: backend/wi-shared/go.sum
+      - name: go build
+        working-directory: backend/wi-shared
+        run: go build ./...
+
+  dependents-build:
+    name: dependents build (${{ matrix.module }})
+    runs-on: ubuntu-latest
+    needs: [build]
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [ms-user, ms-chat, api-gateway, ms-notification]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.26"
+          cache-dependency-path: backend/${{ matrix.module }}/go.sum
+      - name: go build
+        working-directory: backend/${{ matrix.module }}
+        run: go build ./...

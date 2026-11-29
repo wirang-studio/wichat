@@ -19,6 +19,25 @@ func TestDialRejectsEmptyTarget(t *testing.T) {
 	}
 }
 
+func TestDialOptionsValidate(t *testing.T) {
+	t.Parallel()
+
+	// Validate is a startup helper only: it does not change Dial or
+	// DefaultDialOptions, so insecure dev dials keep working.
+	if err := grpcutil.DefaultDialOptions.Validate("development"); err != nil {
+		t.Fatalf("DefaultDialOptions.Validate(development) = %v, want nil", err)
+	}
+	if err := grpcutil.DefaultDialOptions.Validate("production"); err == nil {
+		t.Fatal("DefaultDialOptions.Validate(production) = nil, want error")
+	}
+	if err := grpcutil.DefaultDialOptions.Validate(""); err == nil {
+		t.Fatal("DefaultDialOptions.Validate(\"\") = nil, want error (empty env is not development)")
+	}
+	if err := (grpcutil.DialOptions{Insecure: false}).Validate("production"); err != nil {
+		t.Fatalf("secure DialOptions.Validate(production) = %v, want nil", err)
+	}
+}
+
 func TestDialBufconn(t *testing.T) {
 	t.Parallel()
 
