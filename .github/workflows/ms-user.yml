@@ -1,8 +1,9 @@
 name: ms-user
 
 # Path-scoped CI for ms-user only. Changes to other services do not trigger
-# this workflow; repo-wide checks still live in ci.yml (which no longer
-# lists ms-user in its Go matrices to avoid duplicate runs).
+# this workflow. The old repo-wide ci.yml is disabled (see
+# ci.yml.disabled) while CI is rewritten one service at a time — this
+# workflow is its replacement for ms-user, so nothing double-runs.
 on:
   push:
     branches: [main, release]
