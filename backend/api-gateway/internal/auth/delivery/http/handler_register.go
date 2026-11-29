@@ -22,11 +22,6 @@ func (h handler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.turnstile.Verify(r.Context(), body.TurnstileToken, middleware.ClientIP(r)); err != nil {
-		authHttp.WriteOutbound(w, r, h.log, err)
-		return
-	}
-
 	// Service
 	out, err := h.ms.User.GRPC.Auth.Register(r.Context(), &userv1.RegisterRequest{
 		Email:       body.Email,
@@ -54,9 +49,6 @@ func (h handler) VerifyRegister(w http.ResponseWriter, r *http.Request) {
 		authHttp.WriteOutbound(w, r, h.log, err)
 		return
 	}
-	if !h.verifyTurnstile(w, r, body.TurnstileToken) {
-		return
-	}
 
 	out, err := h.ms.User.GRPC.Auth.VerifyRegister(r.Context(), &userv1.VerifyRegisterRequest{
 		ChallengeId: body.ChallengeID,
@@ -74,9 +66,6 @@ func (h handler) ResendRegisterCode(w http.ResponseWriter, r *http.Request) {
 	var body authHttp.ResendEmailCodeBody
 	if err := authHttp.DecodeJSON(w, r, &body); err != nil {
 		authHttp.WriteOutbound(w, r, h.log, err)
-		return
-	}
-	if !h.verifyTurnstile(w, r, body.TurnstileToken) {
 		return
 	}
 

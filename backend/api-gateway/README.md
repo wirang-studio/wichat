@@ -98,7 +98,6 @@ list. Production values that matter most:
 | `MINIO_ENDPOINT` / `MINIO_BUCKET` / `MINIO_PUBLIC_BASE_URL` | `minio:9000` / `wichat-public` / `https://wichat.my.id/files/wichat-public` |
 | `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` | MinIO credentials from `wistudio/infra/minio` |
 | `ELASTICSEARCH_URL` | `http://elasticsearch:9200` |
-| `TURNSTILE_*` | Cloudflare Turnstile site/secret keys (production keys, never test keys) |
 | `TRUSTED_PROXIES` | Must include the public reverse proxy (Docker `172.16.0.0/12` is covered by the default) |
 
 **Status: the Vault path is NOT yet complete for this PR.** It currently

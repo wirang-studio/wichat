@@ -23,5 +23,4 @@ Realtime auth uses `Sec-WebSocket-Protocol: bearer.<access_token>` (preferred). 
 ## Production checklist
 
 - `WEB_ORIGIN` must be `https://…`
-- `TURNSTILE_ENABLED=true` with real secrets
 - `INTERNAL_GRPC_TOKEN` set consistently on all core services

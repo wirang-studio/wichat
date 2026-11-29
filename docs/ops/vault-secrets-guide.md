@@ -50,9 +50,6 @@ vault kv put wistudio/wichat/wichat-api-gateway \
   MS_BREAKER_FAILURE_THRESHOLD="5" \
   MS_BREAKER_OPEN_MS="30000" \
   INVITE_ONLY="false" \
-  TURNSTILE_ENABLED="true" \
-  TURNSTILE_SITE_KEY="<cloudflare-turnstile-site-key>" \
-  TURNSTILE_SECRET_KEY="<cloudflare-turnstile-secret-key>" \
   TRUSTED_PROXIES="127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
 ```
 

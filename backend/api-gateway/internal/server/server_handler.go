@@ -67,10 +67,9 @@ func (s *server) mapHandlers(mux *http.ServeMux, ms *microservices.Clients, rtHu
 
 	// APIs
 	dev := strings.EqualFold(strings.TrimSpace(s.cfg.Env), "development")
-	authdelivery.Register(mux, authdelivery.NewHandler(ms, s.log, s.cfg.SecureCookies(), s.cfg.WebOrigin, s.cfg.TurnstileVerifySecret()).
+	authdelivery.Register(mux, authdelivery.NewHandler(ms, s.log, s.cfg.SecureCookies(), s.cfg.WebOrigin).
 		WithInviteOnly(s.cfg.InviteOnly), dev)
-	userdelivery.Register(mux, userdelivery.NewHandler(ms, s.log, s.cfg.TurnstileClientSiteKey()).
-		WithTurnstileRequired(s.cfg.TurnstileEnabled).
+	userdelivery.Register(mux, userdelivery.NewHandler(ms, s.log).
 		WithInviteOnly(s.cfg.InviteOnly).
 		WithPresenceBroadcaster(rtHub))
 	groupdelivery.Register(mux, groupdelivery.NewHandler(ms, s.log))
@@ -78,7 +77,7 @@ func (s *server) mapHandlers(mux *http.ServeMux, ms *microservices.Clients, rtHu
 	grouproledelivery.Register(mux, grouproledelivery.NewHandler(ms, s.log))
 	channeldelivery.Register(mux, channeldelivery.NewHandler(ms, s.log).WithGroupBroadcaster(rtHub))
 	channelcategorydelivery.Register(mux, channelcategorydelivery.NewHandler(ms, s.log))
-	invitedelivery.Register(mux, invitedelivery.NewHandler(ms, s.log, s.cfg.WebOrigin, s.cfg.TurnstileVerifySecret()))
+	invitedelivery.Register(mux, invitedelivery.NewHandler(ms, s.log, s.cfg.WebOrigin))
 	chatdelivery.Register(mux, chatdelivery.NewHandler(ms, s.log))
 	realtimeWs.Register(mux, realtimeWs.NewHandler(ms, rtHub, s.log, s.cfg.WebOrigin))
 
