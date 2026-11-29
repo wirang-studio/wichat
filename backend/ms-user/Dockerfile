@@ -27,7 +27,7 @@ RUN cd ms-user && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -
 RUN cd ms-user && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/goose github.com/pressly/goose/v3/cmd/goose
 
 # grpc_health_probe for HEALTHCHECK (standard grpc health service).
-RUN GOBIN=/out go install github.com/grpc-ecosystem/grpc-health-probe@v0.4.63
+RUN CGO_ENABLED=0 GOBIN=/out go install github.com/grpc-ecosystem/grpc-health-probe@v0.4.63
 
 # ---- runtime ----
 FROM gcr.io/distroless/static-debian12:nonroot
