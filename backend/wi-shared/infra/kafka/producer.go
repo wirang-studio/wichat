@@ -3,6 +3,7 @@ package kafka
 import (
 	"context"
 	"fmt"
+	"net"
 	"strings"
 	"time"
 
@@ -22,7 +23,12 @@ type producer struct {
 }
 
 // NewProducer returns a Producer. Empty brokers yields a nil Producer and no error.
+// Auth/TLS misconfiguration (unpaired credentials, unsupported mechanism)
+// fails fast, before the empty-brokers check.
 func NewProducer(cfg Config, log logger.Logger) (Producer, error) {
+	if err := cfg.validateBasic(); err != nil {
+		return nil, err
+	}
 	if len(cfg.Brokers) == 0 {
 		return nil, nil
 	}
@@ -34,6 +40,13 @@ func NewProducer(cfg Config, log logger.Logger) (Producer, error) {
 		WriteTimeout: 5 * time.Second,
 		RequiredAcks: kafka.RequireAll,
 		Async:        false,
+	}
+	if d := cfg.dialer(); d != nil {
+		w.Transport = &kafka.Transport{
+			Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
+				return d.DialContext(ctx, network, address)
+			},
+		}
 	}
 	return producer{writer: w, log: log}, nil
 }

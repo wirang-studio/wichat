@@ -30,7 +30,12 @@ type consumer struct {
 }
 
 // NewConsumer returns a Consumer. Empty brokers or topic yields nil.
+// Auth/TLS misconfiguration (unpaired credentials, unsupported mechanism)
+// fails fast, before the empty-brokers check.
 func NewConsumer(cfg Config, log logger.Logger) (Consumer, error) {
+	if err := cfg.validateBasic(); err != nil {
+		return nil, err
+	}
 	if len(cfg.Brokers) == 0 {
 		return nil, nil
 	}
@@ -43,14 +48,18 @@ func NewConsumer(cfg Config, log logger.Logger) (Consumer, error) {
 		return nil, fmt.Errorf("kafka: group id required for consumer")
 	}
 
-	r := kafka.NewReader(kafka.ReaderConfig{
+	readerCfg := kafka.ReaderConfig{
 		Brokers:     cfg.Brokers,
 		Topic:       topic,
 		GroupID:     groupID,
 		MinBytes:    1,
 		MaxBytes:    1e6,
 		StartOffset: kafka.LastOffset,
-	})
+	}
+	if d := cfg.dialer(); d != nil {
+		readerCfg.Dialer = d
+	}
+	r := kafka.NewReader(readerCfg)
 	return consumer{reader: r, log: log}, nil
 }
 
