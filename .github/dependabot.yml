@@ -9,8 +9,19 @@ updates:
         patterns:
           - "*"
 
-  # Enable when manifests exist:
-  # - package-ecosystem: gomod
-  #   directory: /services/core
-  # - package-ecosystem: npm
-  #   directory: /apps/web
+  # ms-user production service (Go modules it builds against, plus its image).
+  - package-ecosystem: gomod
+    directory: /backend/ms-user
+    schedule:
+      interval: weekly
+  - package-ecosystem: gomod
+    directory: /backend/wi-shared
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /backend/ms-user
+    schedule:
+      interval: weekly
+
+  # Other services get their own entries when they become production-ready
+  # (ms-chat, ms-notification, api-gateway, frontend/apps/web).

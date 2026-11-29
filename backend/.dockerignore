@@ -1,0 +1,16 @@
+# Backend build context (shared by all backend Dockerfiles).
+# Env/secrets and local tooling never enter an image.
+**/.env
+**/.env.*
+**/tmp/
+**/coverage.out
+**/coverage.html
+**/*.test
+**/bin/
+.git
+**/.air.toml
+**/.golangci.yml
+**/coverage.scope
+**/.coverage-min
+tools/
+scripts/

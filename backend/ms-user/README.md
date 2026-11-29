@@ -33,3 +33,45 @@ Schema files: `internal/migrations/*.sql`. Goose tracks versions in `goose_db_ve
 Default listen: **`PORT=3001`** (gRPC).
 
 From `backend/`: `make dev-ms-user`.
+
+## Production
+
+Image: `backend/ms-user/Dockerfile` (multi-stage Go 1.26, distroless,
+non-root). Build context is `backend/` (ms-user + wi-shared via the replace
+directive):
+
+```bash
+make docker-build   # from backend/ms-user
+```
+
+Compose: `deploy/compose/ms-user.yml` (project `wichat`, joins the infra
+network; env from `backend/ms-user/.env`, written by CD from Vault
+`wistudio/wichat/wichat-ms-user`).
+
+Required keys in that Vault path (hosts must be the compose service names,
+not localhost):
+
+- `ENV=production`, `PORT=3001`, `GRPC_BIND=0.0.0.0`
+- `DATABASE_URL=postgres://wichat:<password>@postgres:5432/wichat?sslmode=disable`
+- `AUTH_JWT_SECRET` (32+ chars), `INTERNAL_GRPC_TOKEN` (generated; the dev
+  default is rejected when `ENV` is not `development`)
+- `REDIS_URL=redis://wichat:<password>@redis:6379/0` (default user disabled)
+- `MINIO_ENDPOINT=minio:9000` + `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` /
+  `MINIO_BUCKET` / `MINIO_PUBLIC_BASE_URL`
+- `WEB_ORIGIN=https://…`, `MFA_ENCRYPTION_KEY` (32+ chars, distinct from the
+  JWT secret), `WEBAUTHN_RP_ID` / `WEBAUTHN_RP_ORIGINS`
+- `MS_NOTIFICATION_HOST` — leave empty until ms-notification is deployed;
+  email-code flows return `UNAVAILABLE` while it is unset.
+
+Migrations are NOT run on startup. CD runs goose from the image before
+starting the service:
+
+```bash
+docker run --rm --network wichat_default <image> \
+  /usr/local/bin/goose -dir /migrations postgres "$DATABASE_URL" up
+```
+
+Health: the standard gRPC health service (`grpc.health.v1.Health/Check`,
+probed by the image `HEALTHCHECK`) and the custom `General.Health` RPC both
+reflect live Postgres + Redis reachability, re-probed every 10s. The
+standard health endpoint is exempt from the internal-token interceptor.

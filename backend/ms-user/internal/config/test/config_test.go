@@ -34,12 +34,24 @@ func TestConfigValidateProduction(t *testing.T) {
 			},
 		},
 		{
+			name: "dev grpc token rejected in prod",
+			mutate: func(c *config.Config) {
+				c.Env = "production"
+				c.WebOrigin = "https://chat.example.com"
+				c.AuthJWTSecret = jwtSecret
+				c.MFAEncryptionKey = mfaSecret
+				c.InternalGrpcToken = "dev-internal-grpc-token"
+			},
+			wantErr: true,
+		},
+		{
 			name: "http web origin rejected in prod",
 			mutate: func(c *config.Config) {
 				c.Env = "production"
 				c.WebOrigin = "http://chat.example.com"
 				c.AuthJWTSecret = jwtSecret
 				c.MFAEncryptionKey = mfaSecret
+				c.InternalGrpcToken = "prod-grpc-secret"
 			},
 			wantErr: true,
 		},
@@ -51,6 +63,7 @@ func TestConfigValidateProduction(t *testing.T) {
 				c.AuthJWTSecret = jwtSecret
 				c.MFAEncryptionKey = ""
 				c.MFAEnabled = true
+				c.InternalGrpcToken = "prod-grpc-secret"
 			},
 			wantErr: true,
 		},
@@ -71,6 +84,7 @@ func TestConfigValidateProduction(t *testing.T) {
 				c.WebOrigin = "https://chat.example.com"
 				c.AuthJWTSecret = jwtSecret
 				c.MFAEncryptionKey = jwtSecret
+				c.InternalGrpcToken = "prod-grpc-secret"
 			},
 			wantErr: true,
 		},

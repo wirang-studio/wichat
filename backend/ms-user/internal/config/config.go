@@ -38,6 +38,10 @@ type Config struct {
 }
 
 // Defaults are applied when env / .env do not set a value.
+// NotificationHost is empty by default: notifications are disabled until
+// ms-notification is deployed (email-code flows return UNAVAILABLE).
+// Note: an empty env value falls back to this default (see the wi-shared
+// config loader), so the default itself must be empty.
 var Defaults = Config{
 	Env:                   "development",
 	LogLevel:              "info",
@@ -45,7 +49,7 @@ var Defaults = Config{
 	GrpcBind:              "127.0.0.1",
 	InternalGrpcToken:     "dev-internal-grpc-token",
 	RedisURL:              "redis://localhost:6379/0",
-	NotificationHost:      "localhost:3005",
+	NotificationHost:      "",
 	WebOrigin:             "http://localhost:8080",
 	WebAuthnRPDisplayName: "WiChat",
 	MFAEnabled:            true,
