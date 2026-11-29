@@ -3,7 +3,7 @@ module github.com/wichat/wichat/backend/wi-shared
 go 1.26.0
 
 require (
-	github.com/elastic/go-elasticsearch/v8 v8.15.0
+	github.com/elastic/go-elasticsearch/v8 v8.19.7
 	github.com/minio/minio-go/v7 v7.4.1
 	github.com/segmentio/kafka-go v0.4.47
 	github.com/spf13/viper v1.20.1
@@ -15,7 +15,7 @@ require (
 require (
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
-	github.com/elastic/elastic-transport-go/v8 v8.6.0 // indirect
+	github.com/elastic/elastic-transport-go/v8 v8.9.0 // indirect
 	github.com/fsnotify/fsnotify v1.9.0 // indirect
 	github.com/go-logr/logr v1.4.3 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
