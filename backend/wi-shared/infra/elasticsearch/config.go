@@ -109,6 +109,9 @@ func (c Config) tlsConfig() (*tls.Config, error) {
 		InsecureSkipVerify: c.TLSSkipVerify,
 	}
 	if path := strings.TrimSpace(c.CACertFile); path != "" {
+		//nolint:gosec // G304: path comes from operator config
+		// (ELASTICSEARCH_CA_CERT_FILE), not from request/user input; a
+		// wrong path fails closed with an error below.
 		pem, err := os.ReadFile(path)
 		if err != nil {
 			return nil, fmt.Errorf("elasticsearch: read ELASTICSEARCH_CA_CERT_FILE %q: %w", path, err)
