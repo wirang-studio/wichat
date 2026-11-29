@@ -1,0 +1,28 @@
+# ms-notification (gRPC :3005) — app service, not infra.
+# It is stateless (SMTP only, no database): no infra dependency is
+# required beyond the network itself, but it is only reachable through
+# the api-gateway / ms-user, which call it over the Docker network.
+# This file deliberately has no depends_on across compose files — the
+# service fails fast when a dependency is down and restarts
+# (unless-stopped).
+# Env comes from the CD-written backend/ms-notification/.env (Vault:
+# wistudio/wichat/wichat-ms-notification). Run from the repo root on wistudio:
+#   MS_NOTIFICATION_IMAGE=wichat/ms-notification:<sha> docker compose -f deploy/compose/ms-notification.yml up -d --wait
+# Port 3005 is bound to 127.0.0.1 only: ms-notification is internal-only,
+# reached by the api-gateway and ms-user over the Docker network, never
+# exposed publicly.
+name: wichat
+
+services:
+  ms-notification:
+    image: ${MS_NOTIFICATION_IMAGE:-wichat/ms-notification:latest}
+    build:
+      context: ../../backend
+      dockerfile: ms-notification/Dockerfile
+    env_file:
+      - ../../backend/ms-notification/.env
+    environment:
+      GRPC_BIND: 0.0.0.0
+    ports:
+      - "127.0.0.1:3005:3005"
+    restart: unless-stopped

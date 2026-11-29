@@ -14,16 +14,22 @@ type Server interface {
 type server struct {
 	notificationv1.UnimplementedGeneralServiceServer
 	serviceName string
+	status      func() notificationv1.ServingStatus
 }
 
 // NewServer binds operational handlers for the given process name.
-func NewServer(serviceName string) Server {
-	return &server{serviceName: serviceName}
+// status reports live health; when nil it defaults to SERVING
+// (the previous behaviour, for callers without a probe).
+func NewServer(serviceName string, status func() notificationv1.ServingStatus) Server {
+	if status == nil {
+		status = func() notificationv1.ServingStatus { return notificationv1.ServingStatus_SERVING_STATUS_SERVING }
+	}
+	return &server{serviceName: serviceName, status: status}
 }
 
 func (s *server) Health(context.Context, *notificationv1.HealthRequest) (*notificationv1.HealthResponse, error) {
 	return &notificationv1.HealthResponse{
-		Status:  notificationv1.ServingStatus_SERVING_STATUS_SERVING,
+		Status:  s.status(),
 		Service: s.serviceName,
 	}, nil
 }
