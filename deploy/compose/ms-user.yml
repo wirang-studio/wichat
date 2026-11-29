@@ -1,0 +1,22 @@
+# ms-user (gRPC :3001) — app service, not infra.
+# Infra (postgres/redis/minio) is host-managed and must already be healthy;
+# this file deliberately has no depends_on across compose files — the service
+# fails fast when a dependency is down and restarts (unless-stopped).
+# Env comes from the CD-written backend/ms-user/.env (Vault:
+# wistudio/wichat/wichat-ms-user). Run from the repo root on wistudio:
+#   MS_USER_IMAGE=wichat/ms-user:<sha> docker compose -f deploy/compose/ms-user.yml up -d --wait
+name: wichat
+
+services:
+  ms-user:
+    image: ${MS_USER_IMAGE:-wichat/ms-user:latest}
+    build:
+      context: ../../backend
+      dockerfile: ms-user/Dockerfile
+    env_file:
+      - ../../backend/ms-user/.env
+    environment:
+      GRPC_BIND: 0.0.0.0
+    ports:
+      - "127.0.0.1:3001:3001"
+    restart: unless-stopped

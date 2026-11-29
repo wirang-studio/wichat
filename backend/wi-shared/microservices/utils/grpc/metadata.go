@@ -32,7 +32,9 @@ func UnaryClientInternalToken(token string) grpc.UnaryClientInterceptor {
 }
 
 // UnaryServerInternalToken rejects calls when want is set and metadata token does not match.
-// General health RPCs are typically registered on a separate server without this interceptor.
+// Health RPCs are exempt: the custom General.Health and the standard
+// grpc.health.v1.Health service must stay reachable for probes/load balancers,
+// and they only reveal up/down state.
 func UnaryServerInternalToken(want string) grpc.UnaryServerInterceptor {
 	expected := strings.TrimSpace(want)
 	if expected == "" {
@@ -41,7 +43,7 @@ func UnaryServerInternalToken(want string) grpc.UnaryServerInterceptor {
 		}
 	}
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
-		if strings.HasSuffix(info.FullMethod, "/Health") || strings.Contains(info.FullMethod, ".GeneralService/") {
+		if strings.HasSuffix(info.FullMethod, "/Health") || strings.Contains(info.FullMethod, ".GeneralService/") || strings.HasPrefix(info.FullMethod, "/grpc.health.v1.Health/") {
 			return handler(ctx, req)
 		}
 		md, ok := metadata.FromIncomingContext(ctx)

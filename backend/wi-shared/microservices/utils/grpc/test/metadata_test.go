@@ -115,4 +115,11 @@ func TestUnaryServerInternalToken(t *testing.T) {
 	if err != nil {
 		t.Fatalf("health bypass: %v", err)
 	}
+	// Standard grpc health service is exempt too, even without any metadata.
+	_, err = inter(context.Background(), struct{}{}, &grpc.UnaryServerInfo{FullMethod: "/grpc.health.v1.Health/Check"}, func(context.Context, any) (any, error) {
+		return struct{}{}, nil
+	})
+	if err != nil {
+		t.Fatalf("standard health bypass: %v", err)
+	}
 }

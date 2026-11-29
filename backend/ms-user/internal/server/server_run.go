@@ -203,6 +203,18 @@ func (s *server) Run(ctx context.Context) error {
 	}
 	authSvc = authSvc.WithActivityLog(activitySvc)
 
+	// Health probe: Postgres + Redis reachability, re-checked every 10s.
+	// The standard grpc health service and General.Health both report it.
+	healthCheck := func(probeCtx context.Context) error {
+		if err := sqldb.PingContext(probeCtx); err != nil {
+			return fmt.Errorf("postgres ping: %w", err)
+		}
+		if err := rdb.Ping(probeCtx).Err(); err != nil {
+			return fmt.Errorf("redis ping: %w", err)
+		}
+		return nil
+	}
+
 	// gRPC
 	addr := s.cfg.ListenAddr()
 	lis, err := net.Listen("tcp", addr)
@@ -210,7 +222,7 @@ func (s *server) Run(ctx context.Context) error {
 		return fmt.Errorf("listen %s: %w", addr, err)
 	}
 
-	grpcSrv := newGRPCServer(s.log, s.cfg.InternalGrpcToken)
+	grpcSrv, probe := newGRPCServer(ctx, s.log, s.cfg.InternalGrpcToken, healthCheck)
 	userv1.RegisterAuthServiceServer(grpcSrv, authgrpc.NewServer(authSvc))
 	userv1.RegisterUserServiceServer(grpcSrv, usergrpc.NewServer(userSvc).WithActivityLog(activitySvc))
 	userv1.RegisterGroupServiceServer(grpcSrv, groupgrpc.NewServer(groupSvc).WithGroupActivityLog(groupActivitySvc))
@@ -220,7 +232,7 @@ func (s *server) Run(ctx context.Context) error {
 	userv1.RegisterChannelServiceServer(grpcSrv, channelgrpc.NewServer(channelSvc))
 	userv1.RegisterChannelCategoryServiceServer(grpcSrv, categorygrpc.NewServer(categorySvc))
 	userv1.RegisterPresenceServiceServer(grpcSrv, presencegrpc.NewServer(presenceSvc))
-	userv1.RegisterGeneralServiceServer(grpcSrv, generalgrpc.NewServer("ms-user"))
+	userv1.RegisterGeneralServiceServer(grpcSrv, generalgrpc.NewServer("ms-user", probe.servingStatus))
 
 	// Listen
 	errCh := make(chan error, 1)

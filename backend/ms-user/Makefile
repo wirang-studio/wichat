@@ -18,7 +18,7 @@ BACKEND_ROOT := ..
 test-cover:
 	@bash "$(BACKEND_ROOT)/scripts/coverage-gate.sh" "$(CURDIR)" 90
 
-.PHONY: fmt lint test check dev run migrate-up migrate-down migrate-status migrate-create
+.PHONY: fmt lint test check dev run build docker-build migrate-up migrate-down migrate-status migrate-create
 
 fmt:
 	$(GOLANGCI) fmt ./...
@@ -36,6 +36,15 @@ dev:
 
 run:
 	go run ./cmd
+
+# Production binary (tmp/ is gitignored). Used by CI; the Docker image
+# builds the same ./cmd package with its own flags.
+build:
+	go build -o tmp/ms-user ./cmd
+
+# Production image. Context is backend/ (ms-user + wi-shared via replace).
+docker-build:
+	docker build -f Dockerfile -t wichat/ms-user:dev ..
 
 migrate-up:
 	$(GOOSE) -dir $(MIGRATIONS_DIR) postgres "$(DATABASE_URL)" up

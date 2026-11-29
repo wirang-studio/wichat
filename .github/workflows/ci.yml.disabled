@@ -1,5 +1,37 @@
+# DISABLED — do not re-enable by renaming this file back.
+#
+# This was the old repo-wide CI workflow. It is disabled (not deleted) while
+# CI is rewritten one service at a time, starting with ms-user (PR #30):
+# it ran on every push/PR with no paths filter, so it double-ran alongside
+# the new per-service workflows.
+#
+# Replaced for ms-user by: .github/workflows/ms-user.yml
+# (lint + test + coverage gate + go build + docker build, path-scoped).
+#
+# Still to be replaced, one service at a time, each with its own
+# path-scoped workflow like ms-user.yml:
+#   - wi-shared (lint + test; proto-lint lives here for now)
+#   - api-gateway (lint + test)
+#   - ms-chat (lint + test + build + docker build)
+#   - ms-notification (lint + test + build + docker build)
+#   - frontend web-client (lint, types, build)
+#
+# Repo-wide jobs in this file still need a new home before this file is
+# deleted: repository-baseline (required files + no .env secrets check),
+# proto-lint, and the web-client job above.
+#
+# DELETE this file only after every service above has its own workflow and
+# the repo-wide jobs have a new home. Until then, keep it as the reference
+# for what the old CI covered.
+#
+# ---------------------------------------------------------------------------
+# Original content below (unchanged except this header).
+# ---------------------------------------------------------------------------
+
 name: CI
 
+# ms-user is covered by .github/workflows/ms-user.yml (paths filter + build
+# + docker build); it is intentionally absent from the Go matrices below.
 on:
   push:
     branches: [release, main]
@@ -38,7 +70,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [wi-shared, ms-user, api-gateway]
+        module: [wi-shared, api-gateway]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -68,7 +100,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [wi-shared, ms-user, api-gateway]
+        module: [wi-shared, api-gateway]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7

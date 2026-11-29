@@ -57,5 +57,43 @@ write_env_from_vault "wichat/wichat-ms-chat" "${DEPLOY_PATH}/backend/ms-chat/.en
 write_env_from_vault "wichat/wichat-ms-notification" "${DEPLOY_PATH}/backend/ms-notification/.env"
 write_env_from_vault "wichat/wichat-frontend-web" "${DEPLOY_PATH}/frontend/apps/web/.env.local"
 
+# ms-user deploy (build image + goose migrate + compose up).
+# Infra stays host-managed; only the ms-user app service is started here.
+# The .env for ms-user was written above from Vault
+# (wistudio/wichat/wichat-ms-user); DATABASE_URL/REDIS_URL/MINIO_ENDPOINT in
+# that Vault entry must use the compose service names (postgres/redis/minio),
+# not localhost, or both the migration and the service will fail to connect.
+echo "==> Deploy ms-user (build + migrate + up)"
+ssh_deploy "bash -s" << EOF
+set -euo pipefail
+cd "${DEPLOY_PATH}"
+SHA=\$(git rev-parse --short HEAD)
+IMAGE="wichat/ms-user:\${SHA}"
+
+echo "==> Build \${IMAGE}"
+docker build -f backend/ms-user/Dockerfile -t "\${IMAGE}" -t wichat/ms-user:latest backend/
+
+echo "==> Wait for infra (postgres, redis, minio) healthy"
+for svc in postgres redis minio; do
+  for i in \$(seq 1 60); do
+    st=\$(docker inspect --format '{{.State.Health.Status}}' "wichat-\${svc}-1" 2>/dev/null || echo missing)
+    [ "\$st" = "healthy" ] && break
+    sleep 2
+  done
+  st=\$(docker inspect --format '{{.State.Health.Status}}' "wichat-\${svc}-1" 2>/dev/null || echo missing)
+  [ "\$st" = "healthy" ] || { echo "infra \$svc not healthy: \$st" >&2; exit 1; }
+done
+
+echo "==> Migrate ms-user (goose up, manual job — never on startup)"
+DATABASE_URL=\$(grep '^DATABASE_URL=' backend/ms-user/.env | cut -d= -f2-)
+[ -n "\$DATABASE_URL" ] || { echo "DATABASE_URL missing in backend/ms-user/.env" >&2; exit 1; }
+docker run --rm --network wichat_default -e "DATABASE_URL=\$DATABASE_URL" "\$IMAGE" /usr/local/bin/goose -dir /migrations postgres "\$DATABASE_URL" up
+
+echo "==> Start ms-user"
+MS_USER_IMAGE="\$IMAGE" docker compose -f deploy/compose/ms-user.yml up -d --wait
+docker compose -f deploy/compose/ms-user.yml exec -T ms-user /bin/grpc-health-probe -addr=:3001
+echo "==> ms-user healthy on :3001"
+EOF
+
 echo "==> Skip infra compose (managed on host: /home/docker-dir/wichat-infra)"
 echo "==> CD production done"
