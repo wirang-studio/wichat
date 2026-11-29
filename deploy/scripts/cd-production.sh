@@ -87,7 +87,7 @@ done
 echo "==> Migrate ms-user (goose up, manual job — never on startup)"
 DATABASE_URL=\$(grep '^DATABASE_URL=' backend/ms-user/.env | cut -d= -f2-)
 [ -n "\$DATABASE_URL" ] || { echo "DATABASE_URL missing in backend/ms-user/.env" >&2; exit 1; }
-docker run --rm --network wichat_default -e "DATABASE_URL=\$DATABASE_URL" "\$IMAGE" /usr/local/bin/goose -dir /migrations postgres "\$DATABASE_URL" up
+docker run --rm --network wichat_default --entrypoint /usr/local/bin/goose -e "DATABASE_URL=\$DATABASE_URL" "\$IMAGE" -dir /migrations postgres "\$DATABASE_URL" up
 
 echo "==> Start ms-user"
 MS_USER_IMAGE="\$IMAGE" docker compose -f deploy/compose/ms-user.yml up -d --wait
