@@ -10,7 +10,7 @@
 # container before starting the service (see deploy/scripts/cd-production.sh).
 
 # ---- build ----
-FROM golang:1.26-bookworm AS build
+FROM golang:1.27-bookworm AS build
 WORKDIR /src
 
 # Layer cache: module files first.
