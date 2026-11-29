@@ -1,0 +1,28 @@
+# ms-chat (gRPC :3002) — app service, not infra.
+# Infra (postgres/kafka/elasticsearch/minio) is host-managed and must
+# already be healthy; this file deliberately has no depends_on across
+# compose files — the service fails fast when a dependency is down and
+# restarts (unless-stopped). Kafka and Elasticsearch require auth in
+# production: without the SASL / xpack credentials ms-chat fails Validate
+# at startup (see backend/ms-chat/.env.example).
+# Env comes from the CD-written backend/ms-chat/.env (Vault:
+# wistudio/wichat/wichat-ms-chat). Run from the repo root on wistudio:
+#   MS_CHAT_IMAGE=wichat/ms-chat:<sha> docker compose -f deploy/compose/ms-chat.yml up -d --wait
+# Port 3002 is bound to 127.0.0.1 only: ms-chat is internal-only, reached
+# by the api-gateway and other services over the Docker network, never
+# exposed publicly.
+name: wichat
+
+services:
+  ms-chat:
+    image: ${MS_CHAT_IMAGE:-wichat/ms-chat:latest}
+    build:
+      context: ../../backend
+      dockerfile: ms-chat/Dockerfile
+    env_file:
+      - ../../backend/ms-chat/.env
+    environment:
+      GRPC_BIND: 0.0.0.0
+    ports:
+      - "127.0.0.1:3002:3002"
+    restart: unless-stopped

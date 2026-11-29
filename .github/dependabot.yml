@@ -33,5 +33,15 @@ updates:
     schedule:
       interval: weekly
 
+  # ms-chat production service (Go modules it builds against, plus its image).
+  - package-ecosystem: gomod
+    directory: /backend/ms-chat
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /backend/ms-chat
+    schedule:
+      interval: weekly
+
   # Other services get their own entries when they become production-ready
-  # (ms-chat, ms-notification, frontend/apps/web).
+  # (ms-notification, frontend/apps/web).
