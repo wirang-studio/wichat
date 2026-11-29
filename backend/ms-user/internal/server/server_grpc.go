@@ -33,8 +33,8 @@ func newHealthProbe(check func(context.Context) error, srv *health.Server) *heal
 	return &healthProbe{srv: srv, check: check}
 }
 
-// serving reports the last probe result.
-func (p *healthProbe) serving() bool {
+// isServing reports the last probe result.
+func (p *healthProbe) isServing() bool {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
 	return p.serving
@@ -42,7 +42,7 @@ func (p *healthProbe) serving() bool {
 
 // servingStatus maps the probe result onto the General.Health enum.
 func (p *healthProbe) servingStatus() userv1.ServingStatus {
-	if p.serving() {
+	if p.isServing() {
 		return userv1.ServingStatus_SERVING_STATUS_SERVING
 	}
 	return userv1.ServingStatus_SERVING_STATUS_NOT_SERVING
