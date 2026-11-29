@@ -1,0 +1,25 @@
+# api-gateway (HTTP :3000) — app service, not infra.
+# Infra (postgres/redis/minio/kafka/elasticsearch) is host-managed and must
+# already be healthy; this file deliberately has no depends_on across
+# compose files — the service fails fast when a dependency is down and
+# restarts (unless-stopped). Kafka is required: without SASL credentials the
+# gateway fails Validate at startup (see backend/api-gateway/.env.example).
+# Env comes from the CD-written backend/api-gateway/.env (Vault:
+# wistudio/wichat/wichat-api-gateway). Run from the repo root on wistudio:
+#   API_GATEWAY_IMAGE=wichat/api-gateway:<sha> docker compose -f deploy/compose/api-gateway.yml up -d --wait
+# Port 3000 is bound to 127.0.0.1 only: public exposure is via the reverse
+# proxy / domain (https://wichat.my.id -> FE, gateway.wichat.my.id ->
+# gateway), never by binding 0.0.0.0.
+name: wichat
+
+services:
+  api-gateway:
+    image: ${API_GATEWAY_IMAGE:-wichat/api-gateway:latest}
+    build:
+      context: ../../backend
+      dockerfile: api-gateway/Dockerfile
+    env_file:
+      - ../../backend/api-gateway/.env
+    ports:
+      - "127.0.0.1:3000:3000"
+    restart: unless-stopped

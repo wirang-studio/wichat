@@ -49,7 +49,83 @@ func TestConfigValidateProduction(t *testing.T) {
 				c.WebOrigin = "https://chat.example.com"
 				c.TurnstileSecretKey = "0x4AAAAAAA_real_secret_key"
 				c.InternalGrpcToken = "prod-grpc-secret"
+				c.KafkaUsername = "wichat"
+				c.KafkaPassword = "prod-kafka-password"
 			},
+		},
+		{
+			name: "missing kafka credentials rejected in prod",
+			mutate: func(c *config.Config) {
+				c.Env = "production"
+				c.WebOrigin = "https://chat.example.com"
+				c.TurnstileSecretKey = "0x4AAAAAAA_real_secret_key"
+				c.InternalGrpcToken = "prod-grpc-secret"
+			},
+			wantErr: true,
+		},
+		{
+			name: "half kafka credentials rejected",
+			mutate: func(c *config.Config) {
+				c.KafkaUsername = "wichat"
+			},
+			wantErr: true,
+		},
+		{
+			name: "kafka skip verify rejected in prod",
+			mutate: func(c *config.Config) {
+				c.Env = "production"
+				c.WebOrigin = "https://chat.example.com"
+				c.TurnstileSecretKey = "0x4AAAAAAA_real_secret_key"
+				c.InternalGrpcToken = "prod-grpc-secret"
+				c.KafkaUsername = "wichat"
+				c.KafkaPassword = "prod-kafka-password"
+				c.KafkaTLSEnabled = true
+				c.KafkaTLSSkipVerify = true
+			},
+			wantErr: true,
+		},
+		{
+			name: "unsupported kafka mechanism rejected",
+			mutate: func(c *config.Config) {
+				c.KafkaUsername = "wichat"
+				c.KafkaPassword = "prod-kafka-password"
+				c.KafkaSASLMechanism = "scram-sha-256"
+			},
+			wantErr: true,
+		},
+		{
+			name: "opensearch backend rejected",
+			mutate: func(c *config.Config) {
+				c.ElasticsearchBackend = "opensearch"
+			},
+			wantErr: true,
+		},
+		{
+			name: "half elasticsearch credentials rejected",
+			mutate: func(c *config.Config) {
+				c.ElasticsearchUsername = "elastic"
+			},
+			wantErr: true,
+		},
+		{
+			name: "elasticsearch skip verify rejected in prod",
+			mutate: func(c *config.Config) {
+				c.Env = "production"
+				c.WebOrigin = "https://chat.example.com"
+				c.TurnstileSecretKey = "0x4AAAAAAA_real_secret_key"
+				c.InternalGrpcToken = "prod-grpc-secret"
+				c.KafkaUsername = "wichat"
+				c.KafkaPassword = "prod-kafka-password"
+				c.ElasticsearchTLSSkipVerify = true
+			},
+			wantErr: true,
+		},
+		{
+			name: "minio endpoint without bucket rejected",
+			mutate: func(c *config.Config) {
+				c.MinioEndpoint = "minio:9000"
+			},
+			wantErr: true,
 		},
 		{
 			name: "http web origin rejected in prod",
@@ -103,5 +179,53 @@ func TestConfigValidateProduction(t *testing.T) {
 				t.Fatalf("unexpected error: %v", err)
 			}
 		})
+	}
+}
+
+func TestInfraConfigMapping(t *testing.T) {
+	t.Parallel()
+
+	cfg := config.Defaults
+	cfg.KafkaBrokers = "kafka:9092"
+	cfg.KafkaUsername = "wichat"
+	cfg.KafkaPassword = "kafka-password"
+	cfg.KafkaSASLMechanism = "plain"
+	cfg.ElasticsearchURL = "http://elasticsearch:9200"
+	cfg.ElasticsearchUsername = "elastic"
+	cfg.ElasticsearchPassword = "es-password"
+	cfg.MinioEndpoint = "minio:9000"
+	cfg.MinioAccessKey = "wichat"
+	cfg.MinioSecretKey = "minio-password"
+	cfg.MinioBucket = "wichat-public"
+	cfg.MinioPublicBaseURL = "https://wichat.my.id/files/wichat-public"
+
+	kafkaCfg := cfg.KafkaConfig()
+	if len(kafkaCfg.Brokers) != 1 || kafkaCfg.Brokers[0] != "kafka:9092" {
+		t.Fatalf("kafka brokers = %v", kafkaCfg.Brokers)
+	}
+	if !kafkaCfg.AuthEnabled() || kafkaCfg.SASLMechanism != "plain" {
+		t.Fatalf("kafka auth not mapped: %+v", kafkaCfg)
+	}
+	if cfg.KafkaConfig().Topic != "chat-events" {
+		t.Fatalf("kafka topic = %q", cfg.KafkaConfig().Topic)
+	}
+
+	esCfg := cfg.ElasticsearchConfig()
+	if esCfg.URL != "http://elasticsearch:9200" || esCfg.Username != "elastic" || esCfg.Password != "es-password" {
+		t.Fatalf("elasticsearch config not mapped: %+v", esCfg)
+	}
+
+	if !cfg.MinioEnabled() {
+		t.Fatal("minio should be enabled with endpoint + bucket")
+	}
+	minioCfg := cfg.MinioConfig()
+	if minioCfg.Endpoint != "minio:9000" || minioCfg.Bucket != "wichat-public" ||
+		minioCfg.PublicBaseURL != "https://wichat.my.id/files/wichat-public" {
+		t.Fatalf("minio config not mapped: %+v", minioCfg)
+	}
+
+	cfg.MinioEndpoint = ""
+	if cfg.MinioEnabled() {
+		t.Fatal("minio should be disabled without endpoint")
 	}
 }
