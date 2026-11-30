@@ -40,7 +40,7 @@ const contentSecurityPolicy = [
 	`script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://challenges.cloudflare.com`,
 	"style-src 'self' 'unsafe-inline'",
 	`connect-src 'self' ${apiOrigin} ${wsOrigin} ${devLoopbackConnectSrc} https://challenges.cloudflare.com`,
-	"img-src 'self' data: blob: http://127.0.0.1:9000 http://localhost:9000 https://*.googleusercontent.com",
+	"img-src 'self' data: blob: http://127.0.0.1:9000 http://localhost:9000 https://*.googleusercontent.com https://*.klipy.com https://*.giphy.com",
 	"font-src 'self'",
 	"frame-src https://challenges.cloudflare.com",
 ].join("; ");
