@@ -1,0 +1,13 @@
+# Build context is frontend/ (pnpm workspace root).
+**/node_modules
+**/.next
+**/.turbo
+**/.env*
+**/.env.local
+.git
+.gitignore
+**/e2e
+**/playwright-report
+**/test-results
+**/*.log
+**/.DS_Store

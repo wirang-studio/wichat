@@ -17,7 +17,6 @@ import { AuthMfaStep } from "@/features/auth/components/auth-mfa-step";
 import { AuthPrivacyNotice } from "@/features/auth/components/auth-privacy-notice";
 import { AuthOr } from "@/features/auth/components/auth-shell";
 import { GoogleButton } from "@/features/auth/components/google-button";
-import { TurnstileWidget } from "@/features/auth/components/turnstile-widget";
 import {
 	authFieldLabelClass,
 	authFormClass,
@@ -49,15 +48,10 @@ export function LoginForm({ authReturnTo = "/" }: { authReturnTo?: string }) {
 	const verify = useVerifyLoginMutation();
 	const resend = useResendLoginCodeMutation();
 	const { data: policy, isSuccess: policyReady } = useQuery(instancePolicyQueryOpts());
-	const turnstileSiteKey = policy?.turnstile_site_key ?? "";
 	const [challenge, setChallenge] = useState<AuthChallenge | null>(null);
 	const [mfaChallenge, setMfaChallenge] = useState<AuthChallenge | null>(null);
 	const [resendCooldown, setResendCooldown] = useState(0);
-	const [turnstileToken, setTurnstileToken] = useState("");
-	const [turnstileResetKey, setTurnstileResetKey] = useState(0);
-	const [otpTurnstileToken, setOtpTurnstileToken] = useState("");
-	const [otpTurnstileResetKey, setOtpTurnstileResetKey] = useState(0);
-	const credentialBlocked = authSubmitBlocked(policy, policyReady, turnstileToken);
+	const credentialBlocked = authSubmitBlocked(policy, policyReady);
 	const mfaFeatureEnabled = isMfaFeatureEnabled(policy);
 	const form = useForm<LoginFormValues>({
 		resolver: zodResolver(LoginFormSchema),
@@ -85,10 +79,6 @@ export function LoginForm({ authReturnTo = "/" }: { authReturnTo?: string }) {
 				challenge={challenge}
 				policy={policy}
 				policyReady={policyReady}
-				turnstileSiteKey={turnstileSiteKey}
-				turnstileToken={otpTurnstileToken}
-				onTurnstileToken={setOtpTurnstileToken}
-				turnstileResetKey={otpTurnstileResetKey}
 				leadKey="login.code_lead_generic"
 				submitKey="login.confirm_code"
 				submittingKey="login.confirming_code"
@@ -102,17 +92,12 @@ export function LoginForm({ authReturnTo = "/" }: { authReturnTo?: string }) {
 					resend.mutate(
 						{
 							challenge_id: challenge.challenge_id,
-							turnstile_token: otpTurnstileToken || undefined,
 						},
 						{
 							onSuccess: (data) => {
 								setResendCooldown(data.resend_after_seconds);
-								setOtpTurnstileToken("");
-								setOtpTurnstileResetKey((k) => k + 1);
 							},
 							onError: (err) => {
-								setOtpTurnstileToken("");
-								setOtpTurnstileResetKey((k) => k + 1);
 								const wait = resendRateLimitCooldownSec(err);
 								if (wait !== null) {
 									setResendCooldown(wait);
@@ -127,15 +112,6 @@ export function LoginForm({ authReturnTo = "/" }: { authReturnTo?: string }) {
 						{
 							challenge_id: challenge.challenge_id,
 							code,
-							turnstile_token: otpTurnstileToken || undefined,
-						},
-						{
-							onError: () => {
-								if (turnstileSiteKey) {
-									setOtpTurnstileToken("");
-									setOtpTurnstileResetKey((k) => k + 1);
-								}
-							},
 						},
 					);
 				}}
@@ -148,7 +124,6 @@ export function LoginForm({ authReturnTo = "/" }: { authReturnTo?: string }) {
 			<GoogleButton
 				label={t("auth.google")}
 				authReturnTo={authReturnTo}
-				turnstileToken={turnstileToken}
 				disabled={credentialBlocked}
 			/>
 			<AuthOr label={t("auth.or")} />
@@ -162,7 +137,6 @@ export function LoginForm({ authReturnTo = "/" }: { authReturnTo?: string }) {
 						const payload: LoginRequest = {
 							...values,
 							locale: i18n.language,
-							turnstile_token: turnstileToken || undefined,
 						};
 						login.mutate(payload, {
 							onSuccess: (step) => {
@@ -177,12 +151,6 @@ export function LoginForm({ authReturnTo = "/" }: { authReturnTo?: string }) {
 								} else if (step.kind === "challenge") {
 									setChallenge(step.challenge);
 									setResendCooldown(step.challenge.resend_after_seconds);
-								}
-							},
-							onError: () => {
-								if (turnstileSiteKey) {
-									setTurnstileToken("");
-									setTurnstileResetKey((k) => k + 1);
 								}
 							},
 						});
@@ -214,11 +182,6 @@ export function LoginForm({ authReturnTo = "/" }: { authReturnTo?: string }) {
 							</Link>
 						}
 					/>
-					<TurnstileWidget
-						siteKey={turnstileSiteKey}
-						resetKey={turnstileResetKey}
-						onToken={setTurnstileToken}
-					/>
 					{login.error ? (
 						<p role="alert" className="text-destructive text-[11px] font-medium">
 							{translateError(t, login.error)}
@@ -227,7 +190,7 @@ export function LoginForm({ authReturnTo = "/" }: { authReturnTo?: string }) {
 					<Button
 						type="submit"
 						disabled={login.isPending || credentialBlocked}
-						className={turnstileSiteKey ? authSubmitClass : `mt-2 ${authSubmitClass}`}
+						className={`mt-2 ${authSubmitClass}`}
 					>
 						{login.isPending ? t("login.submitting") : t("login.submit")}
 					</Button>

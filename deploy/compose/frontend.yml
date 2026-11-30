@@ -1,0 +1,31 @@
+# frontend (Next.js :8080) — app service, not infra.
+# api-gateway must already be healthy; this file deliberately has no
+# depends_on across compose files — the service fails fast when the gateway
+# is down and restarts (unless-stopped).
+# Env comes from the CD-written frontend/apps/web/.env.local (Vault:
+# wistudio/wichat/wichat-frontend-web). NEXT_PUBLIC_* are baked at BUILD
+# time, so the image MUST be rebuilt from that .env.local on every deploy
+# (CD passes them as --build-arg to `docker build`); the compose `build:`
+# section below is only a local fallback and must NOT be relied on for
+# production images. Server-only keys (KLIPY_APP_KEY, GIPHY_API_KEY,
+# API_GATEWAY_PROXY_TARGET) are runtime-only and come from the env_file.
+# Run from the repo root on wistudio:
+#   FRONTEND_IMAGE=wichat/frontend:<sha> docker compose -f deploy/compose/frontend.yml up -d --wait
+# Port 8080 is bound to 127.0.0.1 only: only the gateway and the public
+# reverse proxy reach it — the Next.js server itself is never exposed.
+name: wichat
+
+services:
+  frontend:
+    image: ${FRONTEND_IMAGE:-wichat/frontend:latest}
+    build:
+      context: ../../frontend
+      dockerfile: apps/web/Dockerfile
+    env_file:
+      - ../../frontend/apps/web/.env.local
+    environment:
+      PORT: 8080
+      HOSTNAME: 0.0.0.0
+    ports:
+      - "127.0.0.1:8080:8080"
+    restart: unless-stopped

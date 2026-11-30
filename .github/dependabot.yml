@@ -53,5 +53,12 @@ updates:
     schedule:
       interval: weekly
 
-  # Other services get their own entries when they become production-ready
-  # (frontend/apps/web).
+  # frontend production service (pnpm modules it builds against, plus its image).
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /frontend/apps/web
+    schedule:
+      interval: weekly

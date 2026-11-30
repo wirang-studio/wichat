@@ -11,8 +11,8 @@ export const Q_INVITE_LINK = "invite.link";
 export const Q_INVITE_PREVIEW = "invite.preview";
 export const MEMBER_PAGE_SIZE = 10;
 
-export function invitePreviewQueryKey(inviteToken: string, turnstileToken?: string) {
-	return [Q_INVITE_PREVIEW, inviteToken.trim(), turnstileToken ?? ""] as const;
+export function invitePreviewQueryKey(inviteToken: string) {
+	return [Q_INVITE_PREVIEW, inviteToken.trim()] as const;
 }
 
 export function groupMembersQueryOpts(groupId: string, cursor = "") {
@@ -30,31 +30,22 @@ export function groupMembersQueryOpts(groupId: string, cursor = "") {
 	});
 }
 
-export function groupInviteLinkQueryOpts(
-	groupId: string,
-	channelId?: string,
-	turnstileToken?: string,
-	captchaReady = true,
-) {
+export function groupInviteLinkQueryOpts(groupId: string, channelId?: string) {
 	return queryOptions({
-		queryKey: [Q_INVITE_LINK, groupId, channelId ?? "", turnstileToken ?? ""],
-		queryFn: () => getGroupInviteLink(groupId, channelId, turnstileToken),
+		queryKey: [Q_INVITE_LINK, groupId, channelId ?? ""],
+		queryFn: () => getGroupInviteLink(groupId, channelId),
 		staleTime: 60_000,
 		retry: 1,
-		enabled: Boolean(groupId) && captchaReady,
+		enabled: Boolean(groupId),
 	});
 }
 
-export function invitePreviewQueryOpts(
-	inviteToken: string,
-	turnstileToken?: string,
-	captchaReady = true,
-) {
+export function invitePreviewQueryOpts(inviteToken: string) {
 	const token = inviteToken.trim();
 	return queryOptions({
-		queryKey: invitePreviewQueryKey(token, turnstileToken),
+		queryKey: invitePreviewQueryKey(token),
 		queryFn: async () => {
-			const next = await previewInvite(token, turnstileToken);
+			const next = await previewInvite(token);
 			writeInvitePreviewCache(token, next);
 			return next;
 		},
@@ -62,6 +53,6 @@ export function invitePreviewQueryOpts(
 		gcTime: 10 * 60_000,
 		retry: 1,
 		refetchOnWindowFocus: false,
-		enabled: Boolean(token) && captchaReady,
+		enabled: Boolean(token),
 	});
 }

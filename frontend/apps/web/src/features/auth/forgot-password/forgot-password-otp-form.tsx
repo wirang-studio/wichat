@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { authFormClass, authSubmitClass } from "@/lib/form-field-styles";
 import { translateError } from "@/integrations/i18n/translate-error";
-import { TurnstileWidget } from "@/features/auth/components/turnstile-widget";
 import { ForgotPasswordResendCode } from "./forgot-password-resend-code";
 
 const OTP_LENGTH = 6;
@@ -25,9 +24,6 @@ type ForgotPasswordOtpFormProps = {
 	error?: unknown;
 	resendCooldownSec?: number;
 	submitDisabled?: boolean;
-	turnstileSiteKey?: string;
-	turnstileResetKey?: number;
-	onTurnstileToken?: (token: string) => void;
 	onResend?: () => void;
 	onSubmit: (values: ForgotPasswordOtpValues) => void;
 };
@@ -37,9 +33,6 @@ export function ForgotPasswordOtpForm({
 	error,
 	resendCooldownSec,
 	submitDisabled = false,
-	turnstileSiteKey = "",
-	turnstileResetKey = 0,
-	onTurnstileToken,
 	onResend,
 	onSubmit,
 }: ForgotPasswordOtpFormProps) {
@@ -62,13 +55,6 @@ export function ForgotPasswordOtpForm({
 				/>
 				{error ? (
 					<p className="text-destructive text-[11px] font-medium">{translateError(t, error)}</p>
-				) : null}
-				{turnstileSiteKey ? (
-					<TurnstileWidget
-						siteKey={turnstileSiteKey}
-						resetKey={turnstileResetKey}
-						onToken={(token) => onTurnstileToken?.(token)}
-					/>
 				) : null}
 				<Button
 					type="submit"

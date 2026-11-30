@@ -13,8 +13,6 @@ import {
 	previewInviteApi,
 	sendGroupInvitesByUserId,
 } from "../fixtures/invite-helpers";
-import { fetchTurnstileRequired } from "../fixtures/auth-helpers";
-import { E2E_API_BASE } from "../fixtures/api-helpers";
 
 function uniqueName(prefix: string): string {
 	return `E2E ${prefix} ${Date.now().toString(36)}`;
@@ -43,18 +41,6 @@ test.describe("invite flow", () => {
 		const preview = await previewInviteApi(request, inviteToken);
 		expect(preview.valid).toBe(true);
 		expect(preview.group_name).toContain("Invite Hub");
-	});
-
-	test("redeem requires captcha when turnstile enabled", async ({ request }) => {
-		test.skip(!(await fetchTurnstileRequired(request)), "Turnstile not enabled on gateway");
-		const joinerOnly = await createTestUser(request, "inv_cap", "Captcha Joiner");
-		const res = await request.post(`${E2E_API_BASE}/invites/redeem`, {
-			headers: { Authorization: `Bearer ${joinerOnly.accessToken}` },
-			data: { token: inviteToken },
-		});
-		expect(res.ok()).toBeFalsy();
-		const body = (await res.json()) as { error?: { code?: string } };
-		expect(body.error?.code).toBe("auth.captcha_failed");
 	});
 
 	test("API preview soft-fails for unknown token", async ({ request }) => {

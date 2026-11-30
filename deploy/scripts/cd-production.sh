@@ -243,6 +243,51 @@ echo "==> ms-notification healthy on :3005"
 curl -fsS http://127.0.0.1:3000/api/v1/readyz
 echo "==> api-gateway readyz fully ok"
 EOF
+# frontend deploy (build image with Vault NEXT_PUBLIC_* baked in + compose up).
+# The .env.local for frontend was written above from Vault
+# (wistudio/wichat/wichat-frontend-web). NEXT_PUBLIC_* are baked at build
+# time, so the image MUST be rebuilt from that .env.local on every deploy —
+# never reuse a stale image after a value change. Server-only keys
+# (KLIPY_APP_KEY, GIPHY_API_KEY, API_GATEWAY_PROXY_TARGET) are runtime-only
+# and come from the compose env_file, never as build args.
+# api-gateway must be healthy first: the UI calls it, and readyz must stay
+# fully ok after the frontend is up.
+echo "==> Deploy frontend (build + up)"
+ssh_deploy "bash -s" << EOF
+set -euo pipefail
+cd "${DEPLOY_PATH}"
+SHA=\$(git rev-parse --short HEAD)
+IMAGE="wichat/frontend:\${SHA}"
+
+echo "==> Build \${IMAGE} (NEXT_PUBLIC_* from Vault .env.local)"
+ENV_FILE="frontend/apps/web/.env.local"
+env_val() { grep "^\$1=" "\$ENV_FILE" | tail -n 1 | cut -d= -f2-; }
+[ -n "\$(env_val NEXT_PUBLIC_API_URL)" ] || { echo "NEXT_PUBLIC_API_URL missing in \$ENV_FILE" >&2; exit 1; }
+docker build -f frontend/apps/web/Dockerfile -t "\${IMAGE}" -t wichat/frontend:latest \
+  --build-arg "NEXT_PUBLIC_API_URL=\$(env_val NEXT_PUBLIC_API_URL)" \
+  --build-arg "NEXT_PUBLIC_REALTIME_WS_URL=\$(env_val NEXT_PUBLIC_REALTIME_WS_URL)" \
+  --build-arg "NEXT_PUBLIC_OBJECT_PUBLIC_BASE_URL=\$(env_val NEXT_PUBLIC_OBJECT_PUBLIC_BASE_URL)" \
+  frontend/
+
+echo "==> Wait for api-gateway healthy"
+for i in \$(seq 1 60); do
+  if curl -fsS http://127.0.0.1:3000/api/v1/healthz >/dev/null 2>&1; then
+    break
+  fi
+  sleep 2
+done
+curl -fsS http://127.0.0.1:3000/api/v1/healthz >/dev/null
+
+echo "==> Start frontend"
+FRONTEND_IMAGE="\$IMAGE" docker compose -f deploy/compose/frontend.yml up -d --wait
+curl -fsSL http://127.0.0.1:8080/ >/dev/null
+echo "==> frontend healthy on :8080"
+
+# Gateway readyz must stay fully ok: the frontend deploy must not break it.
+curl -fsS http://127.0.0.1:3000/api/v1/readyz
+echo "==> api-gateway readyz still fully ok"
+EOF
+
 echo "==> Skip infra compose (managed on host: /home/docker-dir/wichat-infra)"
 echo "==> CD production done"
 

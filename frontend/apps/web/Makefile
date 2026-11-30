@@ -1,4 +1,4 @@
-.PHONY: dev tunnel tunnel-dev check lint format
+.PHONY: dev tunnel tunnel-dev check lint format build docker-build
 
 dev:
 	pnpm dev
@@ -17,3 +17,9 @@ lint:
 
 format:
 	pnpm format
+
+build:
+	pnpm build
+
+docker-build:
+	docker build -f Dockerfile -t wichat/frontend:ci ../../
