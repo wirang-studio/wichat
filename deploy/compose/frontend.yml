@@ -13,6 +13,13 @@
 #   FRONTEND_IMAGE=wichat/frontend:<sha> docker compose -f deploy/compose/frontend.yml up -d --wait
 # Port 8080 is bound to 127.0.0.1 only: only the gateway and the public
 # reverse proxy reach it — the Next.js server itself is never exposed.
+# The host port stays on purpose: port 8080 is the reverse-proxy entry
+# point, so a second frontend container cannot bind it — the frontend
+# keeps the stop-then-start deploy (see
+# deploy/scripts/cd-production.sh) and does NOT use the rolling swap in
+# deploy/scripts/rolling-swap.sh. Its deploy gap is covered by the
+# gateway retry backoff (wi-shared) and the frontend transient-error
+# handling instead.
 name: wichat
 
 services:

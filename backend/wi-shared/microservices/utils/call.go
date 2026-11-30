@@ -45,7 +45,7 @@ func CallUnary(ctx context.Context, cfg CallConfig, log logger.Logger, method st
 			return lastErr
 		}
 
-		delay := retryDelay(attempt, cfg.RetryBackoff, lastErr)
+		delay := retryDelay(attempt, cfg.RetryBackoff)
 		if log != nil {
 			code := codes.Unknown
 			if st, ok := status.FromError(lastErr); ok {

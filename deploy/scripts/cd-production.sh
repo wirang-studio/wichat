@@ -89,9 +89,9 @@ DATABASE_URL=\$(grep '^DATABASE_URL=' backend/ms-user/.env | cut -d= -f2-)
 [ -n "\$DATABASE_URL" ] || { echo "DATABASE_URL missing in backend/ms-user/.env" >&2; exit 1; }
 docker run --rm --network wichat_default --entrypoint /usr/local/bin/goose -e "DATABASE_URL=\$DATABASE_URL" "\$IMAGE" -dir /migrations postgres "\$DATABASE_URL" up
 
-echo "==> Start ms-user"
-MS_USER_IMAGE="\$IMAGE" docker compose -f deploy/compose/ms-user.yml up -d --wait
-docker compose -f deploy/compose/ms-user.yml exec -T ms-user /bin/grpc-health-probe -addr=:3001 </dev/null
+echo "==> Start ms-user (rolling swap: new container first, swap after SERVING)"
+source deploy/scripts/rolling-swap.sh
+rolling_swap deploy/compose/ms-user.yml ms-user "MS_USER_IMAGE=\$IMAGE" :3001
 echo "==> ms-user healthy on :3001"
 EOF
 
@@ -191,9 +191,9 @@ for i in \$(seq 1 60); do
 done
 docker compose -f deploy/compose/ms-user.yml exec -T ms-user /bin/grpc-health-probe -addr=:3001 </dev/null
 
-echo "==> Start ms-chat"
-MS_CHAT_IMAGE="\$IMAGE" docker compose -f deploy/compose/ms-chat.yml up -d --wait
-docker compose -f deploy/compose/ms-chat.yml exec -T ms-chat /bin/grpc-health-probe -addr=:3002 </dev/null
+echo "==> Start ms-chat (rolling swap: new container first, swap after SERVING)"
+source deploy/scripts/rolling-swap.sh
+rolling_swap deploy/compose/ms-chat.yml ms-chat "MS_CHAT_IMAGE=\$IMAGE" :3002
 echo "==> ms-chat healthy on :3002"
 
 # Gateway readyz should improve now that ms-chat answers: it still stays
@@ -233,9 +233,9 @@ for i in \$(seq 1 60); do
 done
 docker compose -f deploy/compose/ms-user.yml exec -T ms-user /bin/grpc-health-probe -addr=:3001 </dev/null
 
-echo "==> Start ms-notification"
-MS_NOTIFICATION_IMAGE="\$IMAGE" docker compose -f deploy/compose/ms-notification.yml up -d --wait
-docker compose -f deploy/compose/ms-notification.yml exec -T ms-notification /bin/grpc-health-probe -addr=:3005 </dev/null
+echo "==> Start ms-notification (rolling swap: new container first, swap after SERVING)"
+source deploy/scripts/rolling-swap.sh
+rolling_swap deploy/compose/ms-notification.yml ms-notification "MS_NOTIFICATION_IMAGE=\$IMAGE" :3005
 echo "==> ms-notification healthy on :3005"
 
 # Gateway readyz must be fully ok now: ms-user, ms-chat, and
