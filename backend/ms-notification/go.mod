@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/wichat/wichat/backend/wi-shared v0.0.0-00010101000000-000000000000
 	github.com/wneessen/go-mail v0.7.1
-	google.golang.org/grpc v1.84.0
+	google.golang.org/grpc v1.85.0
 )
 
 require (
