@@ -32,21 +32,23 @@ type SetupBody = RegisterBody
 
 // RegisterBody is the JSON body for POST /api/v1/auth/register.
 type RegisterBody struct {
-	Email       string `json:"email"`
-	Username    string `json:"username"`
-	Password    string `json:"password"`
-	DisplayName string `json:"display_name"`
-	BirthDate   string `json:"birth_date"`
-	Locale      string `json:"locale"`
-	InviteToken string `json:"invite_token"`
+	Email          string `json:"email"`
+	Username       string `json:"username"`
+	Password       string `json:"password"`
+	DisplayName    string `json:"display_name"`
+	BirthDate      string `json:"birth_date"`
+	Locale         string `json:"locale"`
+	InviteToken    string `json:"invite_token"`
+	TurnstileToken string `json:"turnstile_token"`
 }
 
 // LoginBody is the JSON body for POST /api/v1/auth/login.
 type LoginBody struct {
-	Login    string `json:"login"`
-	Email    string `json:"email"`
-	Password string `json:"password"`
-	Locale   string `json:"locale"`
+	Login          string `json:"login"`
+	Email          string `json:"email"`
+	Password       string `json:"password"`
+	Locale         string `json:"locale"`
+	TurnstileToken string `json:"turnstile_token"`
 }
 
 // AuthChallengeBody is the email OTP or MFA step before a session is issued.
@@ -62,13 +64,15 @@ type AuthChallengeBody struct {
 
 // VerifyEmailCodeBody is POST /api/v1/auth/register/verify and login/verify.
 type VerifyEmailCodeBody struct {
-	ChallengeID string `json:"challenge_id"`
-	Code        string `json:"code"`
+	ChallengeID    string `json:"challenge_id"`
+	Code           string `json:"code"`
+	TurnstileToken string `json:"turnstile_token"`
 }
 
 // ResendEmailCodeBody is POST resend endpoints.
 type ResendEmailCodeBody struct {
-	ChallengeID string `json:"challenge_id"`
+	ChallengeID    string `json:"challenge_id"`
+	TurnstileToken string `json:"turnstile_token"`
 }
 
 // ResendEmailCodeData is resend success payload.
@@ -78,9 +82,11 @@ type ResendEmailCodeData struct {
 
 // SetupStatusBody is the JSON data for GET /api/v1/auth/setup-status (instance policy).
 type SetupStatusBody struct {
-	RegistrationMode string `json:"registration_mode"`
-	InviteOnly       bool   `json:"invite_only"`
-	MfaEnabled       bool   `json:"mfa_enabled"`
+	RegistrationMode  string `json:"registration_mode"`
+	InviteOnly        bool   `json:"invite_only"`
+	TurnstileSiteKey  string `json:"turnstile_site_key,omitempty"`
+	TurnstileRequired bool   `json:"turnstile_required,omitempty"`
+	MfaEnabled        bool   `json:"mfa_enabled"`
 }
 
 // InstanceSetupBody is POST /api/v1/auth/instance-setup.
@@ -183,10 +189,11 @@ type UpdatePasswordBody struct {
 
 // VerifyLoginMFABody is POST /api/v1/auth/login/mfa/verify.
 type VerifyLoginMFABody struct {
-	ChallengeID string          `json:"challenge_id"`
-	Method      string          `json:"method"`
-	Code        string          `json:"code"`
-	Assertion   json.RawMessage `json:"assertion"`
+	ChallengeID    string          `json:"challenge_id"`
+	Method         string          `json:"method"`
+	Code           string          `json:"code"`
+	Assertion      json.RawMessage `json:"assertion"`
+	TurnstileToken string          `json:"turnstile_token"`
 }
 
 // BeginLoginWebAuthnBody is POST /api/v1/auth/login/mfa/webauthn/begin.
@@ -573,9 +580,10 @@ type GroupInviteLinkBody struct {
 
 // SendGroupInvitesBody is POST /api/v1/groups/{id}/invites.
 type SendGroupInvitesBody struct {
-	UserIDs   []string `json:"user_ids"`
-	Emails    []string `json:"emails"`
-	ChannelID string   `json:"channel_id,omitempty"`
+	UserIDs        []string `json:"user_ids"`
+	Emails         []string `json:"emails"`
+	ChannelID      string   `json:"channel_id,omitempty"`
+	TurnstileToken string   `json:"turnstile_token"`
 }
 
 // SendGroupInvitesResultBody is the invite batch outcome.
@@ -603,7 +611,8 @@ type InvitePreviewBody struct {
 
 // RedeemInviteBody is POST /api/v1/invites/redeem.
 type RedeemInviteBody struct {
-	Token string `json:"token"`
+	Token          string `json:"token"`
+	TurnstileToken string `json:"turnstile_token"`
 }
 
 // RedeemInviteResultBody is membership after redeem.
@@ -620,14 +629,16 @@ type ForgotPasswordRequestData struct {
 
 // ForgotPasswordRequestBody is POST /api/v1/auth/forgot-password.
 type ForgotPasswordRequestBody struct {
-	Email  string `json:"email"`
-	Locale string `json:"locale"`
+	Email          string `json:"email"`
+	Locale         string `json:"locale"`
+	TurnstileToken string `json:"turnstile_token"`
 }
 
 // ForgotPasswordVerifyBody is POST /api/v1/auth/forgot-password/verify.
 type ForgotPasswordVerifyBody struct {
-	Email string `json:"email"`
-	Code  string `json:"code"`
+	Email          string `json:"email"`
+	Code           string `json:"code"`
+	TurnstileToken string `json:"turnstile_token"`
 }
 
 // ForgotPasswordResetBody is POST /api/v1/auth/forgot-password/reset.
