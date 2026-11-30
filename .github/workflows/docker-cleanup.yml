@@ -1,0 +1,48 @@
+name: Docker Cleanup
+
+# One-off + weekly prune of old WiChat app images on wistudio.
+# Keeps per service: the running image + one previous deploy (rollback).
+# Also prunes dangling images and builder cache older than 7 days.
+#
+# NEVER runs concurrently with a deploy: same concurrency group as
+# CD Production, so a cleanup waits for (or blocks) any deploy in flight
+# — pruning mid-deploy could delete the image a build is producing or a
+# container is about to start from.
+on:
+  workflow_dispatch:
+  schedule:
+    # Sundays 03:00 WIB (= Saturdays 20:00 UTC).
+    - cron: '0 20 * * 6'
+
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Prune old images on wistudio
+    runs-on: [self-hosted, wirang-studio]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Disk + images before
+        env:
+          DEPLOY_HOST: wistudio
+        run: |
+          set -euo pipefail
+          ssh -o BatchMode=yes -o IdentitiesOnly=yes "$DEPLOY_HOST" 'df -h /; docker system df; docker images'
+
+      - name: Prune old images (keep running + 1 previous) + builder cache >7d
+        env:
+          DEPLOY_HOST: wistudio
+        run: |
+          set -euo pipefail
+          ssh -o BatchMode=yes -o IdentitiesOnly=yes "$DEPLOY_HOST" 'bash -s' -- --report --prune-builder < deploy/scripts/cleanup-images.sh
+
+      - name: Disk + images after
+        env:
+          DEPLOY_HOST: wistudio
+        run: |
+          set -euo pipefail
+          ssh -o BatchMode=yes -o IdentitiesOnly=yes "$DEPLOY_HOST" 'df -h /; docker system df; docker images'

@@ -288,6 +288,15 @@ curl -fsS http://127.0.0.1:3000/api/v1/readyz
 echo "==> api-gateway readyz still fully ok"
 EOF
 
+# Post-deploy image cleanup: remove old app images, keeping the running
+# image + one previous deploy per service (rollback). Runs only after the
+# whole deploy succeeded — set -e aborts before this on any failure, so a
+# failed deploy keeps its old images for rollback. Builder cache is NOT
+# pruned here (that would slow the next build); it runs in the weekly /
+# manual docker-cleanup.yml workflow instead.
+echo "==> Prune old app images (keep running + 1 previous per service)"
+ssh_deploy "bash -s" < deploy/scripts/cleanup-images.sh
+
 echo "==> Skip infra compose (managed on host: /home/docker-dir/wichat-infra)"
 echo "==> CD production done"
 
