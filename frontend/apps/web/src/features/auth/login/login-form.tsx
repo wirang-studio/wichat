@@ -108,12 +108,10 @@ export function LoginForm({ authReturnTo = "/" }: { authReturnTo?: string }) {
 				}}
 				onSubmit={(code) => {
 					resend.reset();
-					verify.mutate(
-						{
-							challenge_id: challenge.challenge_id,
-							code,
-						},
-					);
+					verify.mutate({
+						challenge_id: challenge.challenge_id,
+						code,
+					});
 				}}
 			/>
 		);

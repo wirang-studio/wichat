@@ -261,9 +261,7 @@ export function MemberProfileDialog({
 																	<Menu.Item
 																		key={targetGroup.id}
 																		className={menuItemClass}
-																		disabled={
-																			inviteToGroupMutation.isPending
-																		}
+																		disabled={inviteToGroupMutation.isPending}
 																		onClick={() => inviteToGroupMutation.mutate(targetGroup)}
 																	>
 																		<UserAvatar
@@ -439,7 +437,6 @@ export function MemberProfileDialog({
 							/>
 						</div>
 					) : null}
-
 				</div>
 			</div>
 		</WiChatDialogBody>

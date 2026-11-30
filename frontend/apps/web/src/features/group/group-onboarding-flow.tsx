@@ -376,9 +376,7 @@ export function GroupOnboardingFlow({
 						joinByInvite.isPending ? t("group.home.joining") : t("group.home.join_code_submit")
 					}
 					primaryType="button"
-					primaryDisabled={
-						joinByInvite.isPending || !inviteCode.trim()
-					}
+					primaryDisabled={joinByInvite.isPending || !inviteCode.trim()}
 					onPrimary={() => {
 						const token = normalizeInviteToken(inviteCode);
 						if (!token) {

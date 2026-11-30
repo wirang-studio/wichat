@@ -106,7 +106,7 @@ export function AuthMfaStep({ challenge, onSuccess, onBack }: AuthMfaStepProps) 
 			await verifyMfa.mutateAsync({
 				challenge_id: challenge.challenge_id,
 				method: "webauthn",
-				assertion
+				assertion,
 			});
 			onSuccess();
 		} catch (err) {
@@ -118,14 +118,7 @@ export function AuthMfaStep({ challenge, onSuccess, onBack }: AuthMfaStepProps) 
 		} finally {
 			setWebauthnBusy(false);
 		}
-	}, [
-		beginWebAuthn,
-		challenge.challenge_id,
-		challenge.webauthn_options,
-		onSuccess,
-		t,
-		verifyMfa,
-	]);
+	}, [beginWebAuthn, challenge.challenge_id, challenge.webauthn_options, onSuccess, t, verifyMfa]);
 
 	useEffect(() => {
 		if (
@@ -145,7 +138,7 @@ export function AuthMfaStep({ challenge, onSuccess, onBack }: AuthMfaStepProps) 
 			await verifyMfa.mutateAsync({
 				challenge_id: challenge.challenge_id,
 				method: "totp",
-				code
+				code,
 			});
 			onSuccess();
 		} catch {
@@ -159,7 +152,7 @@ export function AuthMfaStep({ challenge, onSuccess, onBack }: AuthMfaStepProps) 
 			await verifyMfa.mutateAsync({
 				challenge_id: challenge.challenge_id,
 				method: "recovery",
-				code
+				code,
 			});
 			onSuccess();
 		} catch {
@@ -242,7 +235,6 @@ export function AuthMfaStep({ challenge, onSuccess, onBack }: AuthMfaStepProps) 
 					) : null}
 				</div>
 			) : null}
-
 
 			{serverError ? (
 				<p role="alert" className="text-center text-sm text-destructive">

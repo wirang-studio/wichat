@@ -55,14 +55,14 @@ runtime-only and come from the compose `env_file`, never as build args.
 CD writes the whole `.env.local` from this path; see `.env.example` for the
 full list. Production values that matter most:
 
-| Key | Production value |
-|-----|------------------|
-| `NEXT_PUBLIC_API_URL` | `https://wichat.my.id` |
-| `NEXT_PUBLIC_REALTIME_WS_URL` | `wss://gateway.wichat.my.id/api/v1/realtime` |
-| `NEXT_PUBLIC_OBJECT_PUBLIC_BASE_URL` | `https://wichat.my.id/files/wichat-public` |
-| `KLIPY_APP_KEY` | server-only, from Vault |
-| `API_GATEWAY_PROXY_TARGET` | `http://127.0.0.1:3000` (dev rewrites only) |
-| `GIPHY_API_KEY` | server-only, from Vault |
+| Key                                  | Production value                             |
+| ------------------------------------ | -------------------------------------------- |
+| `NEXT_PUBLIC_API_URL`                | `https://wichat.my.id`                       |
+| `NEXT_PUBLIC_REALTIME_WS_URL`        | `wss://gateway.wichat.my.id/api/v1/realtime` |
+| `NEXT_PUBLIC_OBJECT_PUBLIC_BASE_URL` | `https://wichat.my.id/files/wichat-public`   |
+| `KLIPY_APP_KEY`                      | server-only, from Vault                      |
+| `API_GATEWAY_PROXY_TARGET`           | `http://127.0.0.1:3000` (dev rewrites only)  |
+| `GIPHY_API_KEY`                      | server-only, from Vault                      |
 
 **Status: the Vault path is already complete (v2, 6 keys)** — no Vault change
 is needed for this PR unless a key proves missing at deploy time.
