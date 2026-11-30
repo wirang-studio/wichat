@@ -12,16 +12,17 @@ import (
 // Hub tracks WebSocket subscribers per group channel and per group for realtime fanout.
 type Hub struct {
 	mu        sync.RWMutex
-	subs      map[string]map[*websocket.Conn]struct{}
-	groupSubs map[string]map[*websocket.Conn]struct{}
+	nextSubID uint64
+	subs      map[string]map[*websocket.Conn]uint64
+	groupSubs map[string]map[*websocket.Conn]uint64
 	writeMu   map[*websocket.Conn]*sync.Mutex
 }
 
 // New builds an in-memory subscription registry.
 func New() *Hub {
 	return &Hub{
-		subs:      make(map[string]map[*websocket.Conn]struct{}),
-		groupSubs: make(map[string]map[*websocket.Conn]struct{}),
+		subs:      make(map[string]map[*websocket.Conn]uint64),
+		groupSubs: make(map[string]map[*websocket.Conn]uint64),
 		writeMu:   make(map[*websocket.Conn]*sync.Mutex),
 	}
 }
@@ -56,51 +57,49 @@ func (h *Hub) WriteText(ctx context.Context, conn *websocket.Conn, payload []byt
 	return conn.Write(ctx, websocket.MessageText, payload)
 }
 
-// Subscribe registers conn for groupID+channelID until ctx is canceled.
-func (h *Hub) Subscribe(ctx context.Context, conn *websocket.Conn, groupID, channelID string) {
-	key := realtime.ChannelKey(groupID, channelID)
-
+func (h *Hub) subscribeBucket(
+	ctx context.Context,
+	bucketMap map[string]map[*websocket.Conn]uint64,
+	key string,
+	conn *websocket.Conn,
+) {
 	h.mu.Lock()
-	if h.subs[key] == nil {
-		h.subs[key] = make(map[*websocket.Conn]struct{})
+	if ctx.Err() != nil {
+		h.mu.Unlock()
+		return
 	}
-	h.subs[key][conn] = struct{}{}
+	h.nextSubID++
+	subID := h.nextSubID
+	if bucketMap[key] == nil {
+		bucketMap[key] = make(map[*websocket.Conn]uint64)
+	}
+	bucketMap[key][conn] = subID
 	h.mu.Unlock()
 
 	<-ctx.Done()
 
 	h.mu.Lock()
-	if bucket := h.subs[key]; bucket != nil {
+	// Only remove if this goroutine still owns the active subscription for conn.
+	if bucket := bucketMap[key]; bucket != nil && bucket[conn] == subID {
 		delete(bucket, conn)
 		if len(bucket) == 0 {
-			delete(h.subs, key)
+			delete(bucketMap, key)
 		}
 	}
 	h.mu.Unlock()
+}
+
+// Subscribe registers conn for groupID+channelID until ctx is canceled.
+func (h *Hub) Subscribe(ctx context.Context, conn *websocket.Conn, groupID, channelID string) {
+	h.subscribeBucket(ctx, h.subs, realtime.ChannelKey(groupID, channelID), conn)
 }
 
 // SubscribeGroup registers conn for group-level events (e.g. presence) until ctx is canceled.
 func (h *Hub) SubscribeGroup(ctx context.Context, conn *websocket.Conn, groupID string) {
-	h.mu.Lock()
-	if h.groupSubs[groupID] == nil {
-		h.groupSubs[groupID] = make(map[*websocket.Conn]struct{})
-	}
-	h.groupSubs[groupID][conn] = struct{}{}
-	h.mu.Unlock()
-
-	<-ctx.Done()
-
-	h.mu.Lock()
-	if bucket := h.groupSubs[groupID]; bucket != nil {
-		delete(bucket, conn)
-		if len(bucket) == 0 {
-			delete(h.groupSubs, groupID)
-		}
-	}
-	h.mu.Unlock()
+	h.subscribeBucket(ctx, h.groupSubs, groupID, conn)
 }
 
-func (h *Hub) deliverToBucket(bucketMap map[string]map[*websocket.Conn]struct{}, key string, payload []byte) error {
+func (h *Hub) deliverToBucket(bucketMap map[string]map[*websocket.Conn]uint64, key string, payload []byte) error {
 	h.mu.RLock()
 	bucket := bucketMap[key]
 	targets := make([]*websocket.Conn, 0, len(bucket))
