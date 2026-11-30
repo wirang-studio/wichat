@@ -155,14 +155,16 @@ func TestConfigValidateProduction(t *testing.T) {
 			wantErr: true,
 		},
 		{
-			name: "turnstile disabled rejected in prod",
+			name: "turnstile disabled allowed in prod (temporary)",
 			mutate: func(c *config.Config) {
 				c.Env = "production"
 				c.WebOrigin = "https://chat.example.com"
 				c.TurnstileEnabled = false
 				c.TurnstileSecretKey = "0x4AAAAAAA_real_secret_key"
+				c.InternalGrpcToken = "prod-grpc-secret"
+				c.KafkaUsername = "wichat"
+				c.KafkaPassword = "prod-kafka-password"
 			},
-			wantErr: true,
 		},
 	}
 

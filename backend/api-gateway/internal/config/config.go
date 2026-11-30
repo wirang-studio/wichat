@@ -200,8 +200,12 @@ func (c Config) Validate() error {
 	if !strings.HasPrefix(origin, "https://") {
 		return fmt.Errorf("WEB_ORIGIN must use https:// when ENV=%s", c.Env)
 	}
+	// TEMPORARY (2026-11-30): Turnstile may be disabled while its widget
+	// is broken ("Invalid sitekey" on /sign-in blocks login entirely).
+	// Production normally runs with Turnstile enabled; revert this
+	// allowance once the Cloudflare widget is fixed.
 	if !c.TurnstileEnabled {
-		return fmt.Errorf("TURNSTILE_ENABLED must be true when ENV=%s", c.Env)
+		return nil
 	}
 	secret := strings.TrimSpace(c.TurnstileSecretKey)
 	if secret == "" {
