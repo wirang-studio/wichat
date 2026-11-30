@@ -240,8 +240,24 @@ echo "==> ms-notification healthy on :3005"
 
 # Gateway readyz must be fully ok now: ms-user, ms-chat, and
 # ms-notification all answer. A 503 here fails the deploy (set -e).
-curl -fsS http://127.0.0.1:3000/api/v1/readyz
-echo "==> api-gateway readyz fully ok"
+# readyz can transiently 503 right after a rolling swap: the gateway
+# needs a moment to reconnect to the swapped container (CD #32 and #34
+# both failed on a single-shot curl 9ms after the ms-notification
+# swap, while readyz was fully ok minutes later). Retry instead of
+# failing on the first 503; fail only if it is still 503 after
+# 10 attempts (~50s).
+for i in \$(seq 1 10); do
+  if curl -fsS http://127.0.0.1:3000/api/v1/readyz; then
+    echo "==> api-gateway readyz fully ok"
+    break
+  fi
+  if [ "\$i" = "10" ]; then
+    echo "api-gateway readyz still not fully ok after 10 attempts" >&2
+    exit 1
+  fi
+  echo "==> readyz not ok yet (attempt \$i/10), retrying in 5s..." >&2
+  sleep 5
+done
 EOF
 # frontend deploy (build image with Vault NEXT_PUBLIC_* baked in + compose up).
 # The .env.local for frontend was written above from Vault
@@ -284,8 +300,20 @@ curl -fsSL http://127.0.0.1:8080/ >/dev/null
 echo "==> frontend healthy on :8080"
 
 # Gateway readyz must stay fully ok: the frontend deploy must not break it.
-curl -fsS http://127.0.0.1:3000/api/v1/readyz
-echo "==> api-gateway readyz still fully ok"
+# Same transient-503 race as the check above (gateway reconnecting after
+# a swap): retry instead of failing on the first 503.
+for i in \$(seq 1 10); do
+  if curl -fsS http://127.0.0.1:3000/api/v1/readyz; then
+    echo "==> api-gateway readyz still fully ok"
+    break
+  fi
+  if [ "\$i" = "10" ]; then
+    echo "api-gateway readyz still not fully ok after 10 attempts" >&2
+    exit 1
+  fi
+  echo "==> readyz not ok yet (attempt \$i/10), retrying in 5s..." >&2
+  sleep 5
+done
 EOF
 
 # Post-deploy image cleanup: remove old app images, keeping the running
