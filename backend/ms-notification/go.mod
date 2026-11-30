@@ -1,10 +1,10 @@
 module github.com/wichat/wichat/backend/ms-notification
 
-go 1.26.0
+go 1.26.10
 
 require (
 	github.com/wichat/wichat/backend/wi-shared v0.0.0-00010101000000-000000000000
-	github.com/wneessen/go-mail v0.7.1
+	github.com/wneessen/go-mail v0.8.2
 	google.golang.org/grpc v1.85.0
 )
 
@@ -20,6 +20,7 @@ require (
 	github.com/spf13/viper v1.20.1 // indirect
 	github.com/subosito/gotenv v1.6.0 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
+	golang.org/x/crypto v0.58.0 // indirect
 	golang.org/x/net v0.61.0 // indirect
 	golang.org/x/sys v0.49.0 // indirect
 	golang.org/x/text v0.43.0 // indirect
