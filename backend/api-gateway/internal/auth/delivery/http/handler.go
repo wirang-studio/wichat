@@ -4,6 +4,9 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/wichat/wichat/backend/api-gateway/internal/middleware"
+	authHttp "github.com/wichat/wichat/backend/api-gateway/pkg/auth-http"
+	"github.com/wichat/wichat/backend/api-gateway/pkg/turnstile"
 	"github.com/wichat/wichat/backend/wi-shared/infra/logger"
 	"github.com/wichat/wichat/backend/wi-shared/microservices"
 )
@@ -35,6 +38,7 @@ type handler struct {
 	log          logger.Logger
 	secureCookie bool
 	webOrigin    string
+	turnstile    turnstile.Verifier
 	inviteOnly   bool
 }
 
@@ -45,11 +49,24 @@ func (h handler) WithInviteOnly(inviteOnly bool) Handler {
 }
 
 // NewHandler wires auth HTTP to the ms-user client.
-func NewHandler(ms *microservices.Clients, log logger.Logger, secureCookie bool, webOrigin string) Handler {
+func NewHandler(ms *microservices.Clients, log logger.Logger, secureCookie bool, webOrigin string, turnstileSecret ...string) Handler {
+	secret := ""
+	if len(turnstileSecret) > 0 {
+		secret = turnstileSecret[0]
+	}
 	return handler{
 		ms:           ms,
 		log:          log,
 		secureCookie: secureCookie,
 		webOrigin:    strings.TrimRight(strings.TrimSpace(webOrigin), "/"),
+		turnstile:    turnstile.NewVerifier(secret),
 	}
+}
+
+func (h handler) verifyTurnstile(w http.ResponseWriter, r *http.Request, token string) bool {
+	if err := h.turnstile.Verify(r.Context(), token, middleware.ClientIP(r)); err != nil {
+		authHttp.WriteOutbound(w, r, h.log, err)
+		return false
+	}
+	return true
 }

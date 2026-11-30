@@ -37,11 +37,12 @@ const contentSecurityPolicy = [
 	"base-uri 'self'",
 	"object-src 'none'",
 	"frame-ancestors 'self'",
-	`script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+	`script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://challenges.cloudflare.com`,
 	"style-src 'self' 'unsafe-inline'",
-	`connect-src 'self' ${apiOrigin} ${wsOrigin} ${devLoopbackConnectSrc}`,
+	`connect-src 'self' ${apiOrigin} ${wsOrigin} ${devLoopbackConnectSrc} https://challenges.cloudflare.com`,
 	"img-src 'self' data: blob: http://127.0.0.1:9000 http://localhost:9000 https://*.googleusercontent.com",
 	"font-src 'self'",
+	"frame-src https://challenges.cloudflare.com",
 ].join("; ");
 
 const nextConfig: NextConfig = {

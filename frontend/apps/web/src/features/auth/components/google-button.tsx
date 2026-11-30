@@ -30,10 +30,12 @@ function GoogleIcon() {
 export function GoogleButton({
 	label,
 	authReturnTo = "/",
+	turnstileToken = "",
 	disabled = false,
 }: {
 	label: string;
 	authReturnTo?: string;
+	turnstileToken?: string;
 	disabled?: boolean;
 }) {
 	return (
@@ -46,7 +48,7 @@ export function GoogleButton({
 				disabled && "pointer-events-none opacity-50",
 			)}
 			onClick={() => {
-				window.location.assign(googleStartUrl(authReturnTo));
+				window.location.assign(googleStartUrl(authReturnTo, turnstileToken || undefined));
 			}}
 		>
 			<GoogleIcon />

@@ -21,9 +21,11 @@ func (h handler) SetupStatus(w http.ResponseWriter, r *http.Request) {
 
 	// Response
 	responsehttp.WriteJSON(w, http.StatusOK, response.NewDataEnvelope(authHttp.SetupStatusBody{
-		RegistrationMode: out.GetRegistrationMode(),
-		InviteOnly:       h.inviteOnly,
-		MfaEnabled:       out.GetMfaEnabled(),
+		RegistrationMode:  out.GetRegistrationMode(),
+		InviteOnly:        h.inviteOnly,
+		TurnstileSiteKey:  h.turnstileSiteKey,
+		TurnstileRequired: h.turnstileRequired,
+		MfaEnabled:        out.GetMfaEnabled(),
 	}))
 }
 

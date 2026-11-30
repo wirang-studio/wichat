@@ -44,6 +44,8 @@ import {
 } from "@/lib/user-profile-card-layout";
 import { myGroupsQueryOpts } from "@/services/group/group.query";
 import { Q_INVITE_MEMBERS } from "@/services/invite/invite.query";
+import { TurnstileWidget } from "@/features/auth/components/turnstile-widget";
+import { useInviteTurnstile } from "@/features/invite/hooks/use-invite-turnstile";
 import { sendGroupInvites } from "@/services/invite/invite.service";
 
 type MemberProfileDialogProps = {
@@ -101,6 +103,7 @@ export function MemberProfileDialog({
 	const invitableGroups = myGroups.filter(
 		(g) => g.id !== groupId && hasGroupPermission(g, "create_invite"),
 	);
+	const captcha = useInviteTurnstile(member !== null && invitableGroups.length > 0);
 
 	const memberName = member?.display_name.trim() || t("invite.member_name_fallback");
 
@@ -112,6 +115,7 @@ export function MemberProfileDialog({
 			return sendGroupInvites(targetGroup.id, {
 				user_ids: [member.user_id],
 				emails: [],
+				turnstile_token: captcha.turnstileField,
 			});
 		},
 		onSuccess: (result, targetGroup) => {
@@ -261,7 +265,9 @@ export function MemberProfileDialog({
 																	<Menu.Item
 																		key={targetGroup.id}
 																		className={menuItemClass}
-																		disabled={inviteToGroupMutation.isPending}
+																		disabled={
+																			inviteToGroupMutation.isPending || !captcha.captchaReady
+																		}
 																		onClick={() => inviteToGroupMutation.mutate(targetGroup)}
 																	>
 																		<UserAvatar
@@ -436,6 +442,14 @@ export function MemberProfileDialog({
 								alwaysShowAdd
 							/>
 						</div>
+					) : null}
+
+					{invitableGroups.length > 0 && captcha.siteKey ? (
+						<TurnstileWidget
+							siteKey={captcha.siteKey}
+							resetKey={captcha.resetKey}
+							onToken={captcha.setToken}
+						/>
 					) : null}
 				</div>
 			</div>

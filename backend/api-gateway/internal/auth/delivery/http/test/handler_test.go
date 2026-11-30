@@ -21,6 +21,8 @@ import (
 
 const refreshSecret = "super-secret-refresh"
 
+const turnstileTestSecret = "test-turnstile-secret"
+
 func TestLoginReturnsChallengeWithoutRefreshCookie(t *testing.T) {
 	handler := authdelivery.NewHandler(testClients(msUserFakes{Auth: fakeAuth{
 		login: func(context.Context, *userv1.LoginRequest) (*userv1.LoginResponse, error) {
@@ -820,6 +822,55 @@ func TestLoginUsesEmailFieldFallback(t *testing.T) {
 	}
 }
 
+// merged from handler_turnstile_test.go
+func TestLoginRejectsMissingTurnstileWhenEnabled(t *testing.T) {
+	handler := authdelivery.NewHandler(testClients(msUserFakes{}), testLog(), false, "http://localhost:8080", turnstileTestSecret)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", strings.NewReader(`{"login":"ada","password":"secret-password12"}`))
+	rec := httptest.NewRecorder()
+	handler.Login(rec, req)
+
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "captcha_failed") {
+		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestVerifyLoginRejectsMissingTurnstileWhenEnabled(t *testing.T) {
+	handler := authdelivery.NewHandler(testClients(msUserFakes{}), testLog(), false, "http://localhost:8080", turnstileTestSecret)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login/verify", strings.NewReader(`{"challenge_id":"ch-1","code":"ABC123"}`))
+	rec := httptest.NewRecorder()
+	handler.VerifyLogin(rec, req)
+
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestRegisterRejectsMissingTurnstileWhenEnabled(t *testing.T) {
+	handler := authdelivery.NewHandler(testClients(msUserFakes{}), testLog(), false, "http://localhost:8080", turnstileTestSecret)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/register", strings.NewReader(`{"email":"a@b.com","username":"ada","password":"longpassword12","display_name":"Ada","birth_date":"2000-01-01"}`))
+	rec := httptest.NewRecorder()
+	handler.Register(rec, req)
+
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestGoogleStartRejectsMissingTurnstileWhenEnabled(t *testing.T) {
+	handler := authdelivery.NewHandler(testClients(msUserFakes{}), testLog(), false, "http://localhost:8080", turnstileTestSecret)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/google", nil)
+	rec := httptest.NewRecorder()
+	handler.GoogleStart(rec, req)
+
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestGoogleStartInviteOnlyBlocksSignUpReturn(t *testing.T) {
 	called := false
 	handler := authdelivery.NewHandler(testClients(msUserFakes{Auth: fakeAuth{
@@ -875,5 +926,65 @@ func TestGoogleCallbackRegistrationClosedRedirectsForbidden(t *testing.T) {
 
 	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "http://localhost:8080/forbidden" {
 		t.Fatalf("status %d location %q", rec.Code, rec.Header().Get("Location"))
+	}
+}
+
+func TestVerifyRegisterRejectsMissingTurnstileWhenEnabled(t *testing.T) {
+	handler := authdelivery.NewHandler(testClients(msUserFakes{}), testLog(), false, "http://localhost:8080", turnstileTestSecret)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/register/verify", strings.NewReader(`{"challenge_id":"ch-1","code":"ABC123"}`))
+	rec := httptest.NewRecorder()
+	handler.VerifyRegister(rec, req)
+
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "captcha_failed") {
+		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestResendRegisterRejectsMissingTurnstileWhenEnabled(t *testing.T) {
+	handler := authdelivery.NewHandler(testClients(msUserFakes{}), testLog(), false, "http://localhost:8080", turnstileTestSecret)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/register/resend", strings.NewReader(`{"challenge_id":"ch-1"}`))
+	rec := httptest.NewRecorder()
+	handler.ResendRegisterCode(rec, req)
+
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "captcha_failed") {
+		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestResendLoginRejectsMissingTurnstileWhenEnabled(t *testing.T) {
+	handler := authdelivery.NewHandler(testClients(msUserFakes{}), testLog(), false, "http://localhost:8080", turnstileTestSecret)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login/resend", strings.NewReader(`{"challenge_id":"ch-1"}`))
+	rec := httptest.NewRecorder()
+	handler.ResendLoginCode(rec, req)
+
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestForgotPasswordRequestRejectsMissingTurnstileWhenEnabled(t *testing.T) {
+	handler := authdelivery.NewHandler(testClients(msUserFakes{}), testLog(), false, "http://localhost:8080", turnstileTestSecret)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/forgot-password", strings.NewReader(`{"email":"ada@example.com","locale":"en"}`))
+	rec := httptest.NewRecorder()
+	handler.ForgotPasswordRequest(rec, req)
+
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "captcha_failed") {
+		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestForgotPasswordVerifyRejectsMissingTurnstileWhenEnabled(t *testing.T) {
+	handler := authdelivery.NewHandler(testClients(msUserFakes{}), testLog(), false, "http://localhost:8080", turnstileTestSecret)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/forgot-password/verify", strings.NewReader(`{"email":"ada@example.com","code":"ABC123"}`))
+	rec := httptest.NewRecorder()
+	handler.ForgotPasswordVerify(rec, req)
+
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "captcha_failed") {
+		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
 	}
 }

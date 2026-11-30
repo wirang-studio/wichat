@@ -35,6 +35,9 @@ func (h handler) VerifyLoginMFA(w http.ResponseWriter, r *http.Request) {
 		authHttp.WriteOutbound(w, r, h.log, err)
 		return
 	}
+	if !h.verifyTurnstile(w, r, body.TurnstileToken) {
+		return
+	}
 
 	out, err := h.ms.User.GRPC.Auth.VerifyLoginMFA(r.Context(), &userv1.VerifyLoginMFARequest{
 		ChallengeId:   body.ChallengeID,

@@ -13,6 +13,7 @@ import { ApiError } from "@wichat/api-client/api-error";
 import { translateError } from "@/integrations/i18n/translate-error";
 import { effectiveResendCooldownSec } from "@/features/auth/lib/resend-cooldown";
 import { ForgotPasswordResendCode } from "@/features/auth/forgot-password/forgot-password-resend-code";
+import { TurnstileWidget } from "@/features/auth/components/turnstile-widget";
 import { authSubmitBlocked } from "@/features/auth/lib/captcha-policy";
 import type { InstancePolicy } from "@wichat/contracts/auth";
 
@@ -48,6 +49,10 @@ type AuthEmailOtpStepProps = {
 	resendCooldownSec?: number;
 	policy?: InstancePolicy;
 	policyReady?: boolean;
+	turnstileSiteKey?: string;
+	turnstileToken?: string;
+	onTurnstileToken?: (token: string) => void;
+	turnstileResetKey?: number;
 };
 
 export function AuthEmailOtpStep({
@@ -64,6 +69,10 @@ export function AuthEmailOtpStep({
 	resendCooldownSec = 0,
 	policy,
 	policyReady = true,
+	turnstileSiteKey = "",
+	turnstileToken = "",
+	onTurnstileToken,
+	turnstileResetKey = 0,
 }: AuthEmailOtpStepProps) {
 	const { t } = useTranslation();
 	const resendCooldown = effectiveResendCooldownSec(
@@ -75,7 +84,8 @@ export function AuthEmailOtpStep({
 		defaultValues: { code: "" },
 	});
 	const showVerifyError = error != null && !sameApiError(error, resendError);
-	const submitBlocked = authSubmitBlocked(policy, policyReady);
+	const siteKey = turnstileSiteKey.trim();
+	const submitBlocked = authSubmitBlocked(policy, policyReady, turnstileToken);
 
 	return (
 		<Form {...form}>
@@ -106,6 +116,13 @@ export function AuthEmailOtpStep({
 				) : null}
 				{showVerifyError ? (
 					<p className="text-destructive text-[11px] font-medium">{translateError(t, error)}</p>
+				) : null}
+				{siteKey ? (
+					<TurnstileWidget
+						siteKey={siteKey}
+						resetKey={turnstileResetKey}
+						onToken={(token) => onTurnstileToken?.(token)}
+					/>
 				) : null}
 				<Button
 					type="submit"

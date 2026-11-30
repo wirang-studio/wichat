@@ -6,8 +6,10 @@ import {
 	expectRegisterRejected,
 	expectGoogleStartForbiddenForSignUp,
 	expectRegisterUnavailable,
+	expectRegisterVerifyRequiresCaptcha,
 	expectVerifyRegisterRejected,
 	fetchPolicyInviteOnly,
+	fetchTurnstileRequired,
 	registerPasswordChallenge,
 	verifyRegisterCode,
 	waitDevOtpForChallenge,
@@ -72,6 +74,13 @@ test.describe("auth register e2e", () => {
 		}) => {
 			test.skip(!(await fetchPolicyInviteOnly(request)), "INVITE_ONLY not enabled");
 			await expectGoogleStartForbiddenForSignUp(request);
+		});
+
+		test("register verify requires captcha when turnstile enabled", async ({ request }) => {
+			test.skip(!(await fetchTurnstileRequired(request)), "Turnstile not enabled on gateway");
+			test.skip(await fetchPolicyInviteOnly(request), "INVITE_ONLY enabled on gateway");
+			test.skip(!registerChallengeId, "needs register challenge from prior test");
+			await expectRegisterVerifyRequiresCaptcha(request, registerChallengeId, "000000");
 		});
 
 		test("wrong OTP then same dev shadow code still verifies", async ({ request }) => {

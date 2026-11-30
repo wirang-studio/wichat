@@ -116,8 +116,10 @@ export async function createGroupWithInvite(
 	});
 	const group = await parseEnvelope<{ id: string; name: string }>(groupRes);
 
+	const { e2eTurnstileQuery } = await import("./invite-turnstile");
+	const turnstileQs = await e2eTurnstileQuery(request);
 	const inviteRes = await request.get(
-		`${E2E_API_BASE}/groups/${encodeURIComponent(group.id)}/invite-link`,
+		`${E2E_API_BASE}/groups/${encodeURIComponent(group.id)}/invite-link${turnstileQs ? `?${turnstileQs.slice(1)}` : ""}`,
 		{
 			headers: { Authorization: `Bearer ${owner.accessToken}` },
 		},
@@ -136,9 +138,11 @@ export async function redeemInvite(
 	member: TestUser,
 	inviteCode: string,
 ) {
+	const { e2eTurnstileBody } = await import("./invite-turnstile");
+	const turnstile = await e2eTurnstileBody(request);
 	return request.post(`${E2E_API_BASE}/invites/redeem`, {
 		headers: { Authorization: `Bearer ${member.accessToken}` },
-		data: { token: inviteCode },
+		data: { token: inviteCode, ...turnstile },
 	});
 }
 
