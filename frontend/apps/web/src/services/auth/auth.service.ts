@@ -133,23 +133,42 @@ export async function getSession(): Promise<User | null> {
 	if (!token) {
 		return null;
 	}
-	try {
-		return await api.get("/auth/me", UserSchema);
-	} catch (error) {
-		if (error instanceof ApiError && error.code === "auth.unauthorized") {
-			setAccessToken(null);
-			return null;
+	// Transient gateway outage (503 while a backend is redeployed): retry
+	// twice before giving up. The session itself is still valid — do NOT
+	// clear the access token and do NOT throw: returning null lets the app
+	// treat this as "session not loaded yet" instead of crashing into the
+	// Next.js error boundary (the 30 Nov 2026 login 500). The app-level
+	// gateway watcher already flips to the "reconnecting" state on a 503
+	// (see onGatewayUnreachable in the api client), so the user sees a
+	// retryable "server unreachable" state, not a 500 page.
+	const delaysMs = [500, 1000];
+	for (let attempt = 0; attempt <= delaysMs.length; attempt++) {
+		try {
+			return await api.get("/auth/me", UserSchema);
+		} catch (error) {
+			if (error instanceof ApiError && error.code === "error.unavailable") {
+				if (attempt < delaysMs.length) {
+					await new Promise((resolve) => setTimeout(resolve, delaysMs[attempt]));
+					continue;
+				}
+				return null;
+			}
+			if (error instanceof ApiError && error.code === "auth.unauthorized") {
+				setAccessToken(null);
+				return null;
+			}
+			// Stale access token, gateway blip, or refresh cookie out of sync — treat as signed out.
+			if (
+				error instanceof ApiError &&
+				(error.code === "error.unknown" ||
+					error.code === "error.invalid_response" ||
+					error.code === "error.network")
+			) {
+				setAccessToken(null);
+				return null;
+			}
+			throw error;
 		}
-		// Stale access token, gateway blip, or refresh cookie out of sync — treat as signed out.
-		if (
-			error instanceof ApiError &&
-			(error.code === "error.unknown" ||
-				error.code === "error.invalid_response" ||
-				error.code === "error.network")
-		) {
-			setAccessToken(null);
-			return null;
-		}
-		throw error;
 	}
+	return null;
 }

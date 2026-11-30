@@ -27,11 +27,12 @@ func shouldRetry(policy RetryPolicy, err error, attempt, maxRetries int) bool {
 	return false
 }
 
-func retryDelay(attempt int, backoff time.Duration, err error) time.Duration {
-	if isTransportError(err) {
-		return 0
-	}
-
+func retryDelay(attempt int, backoff time.Duration) time.Duration {
+	// Every retriable error gets the same linear backoff, transport errors
+	// included: a 0 delay used to fire all retries back-to-back in
+	// milliseconds against the same stale address (e.g. a backend container
+	// mid-recreate), before DNS had a chance to re-resolve. With backoff,
+	// a later retry can land on the re-resolved address and succeed.
 	return time.Duration(attempt+1) * backoff
 }
 

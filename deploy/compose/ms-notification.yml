@@ -8,9 +8,12 @@
 # Env comes from the CD-written backend/ms-notification/.env (Vault:
 # wistudio/wichat/wichat-ms-notification). Run from the repo root on wistudio:
 #   MS_NOTIFICATION_IMAGE=wichat/ms-notification:<sha> docker compose -f deploy/compose/ms-notification.yml up -d --wait
-# Port 3005 is bound to 127.0.0.1 only: ms-notification is internal-only,
+# Port 3005 is NOT published to the host: ms-notification is internal-only,
 # reached by the api-gateway and ms-user over the Docker network, never
-# exposed publicly.
+# exposed publicly. No host port is also what makes the CD rolling swap
+# possible (see deploy/scripts/rolling-swap.sh): the new container runs
+# alongside the old one. Health is checked with `docker exec` +
+# grpc-health-probe, never via localhost.
 name: wichat
 
 services:
@@ -23,6 +26,4 @@ services:
       - ../../backend/ms-notification/.env
     environment:
       GRPC_BIND: 0.0.0.0
-    ports:
-      - "127.0.0.1:3005:3005"
     restart: unless-stopped

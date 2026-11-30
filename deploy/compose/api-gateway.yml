@@ -10,6 +10,12 @@
 # Port 3000 is bound to 127.0.0.1 only: public exposure is via the reverse
 # proxy / domain (https://wichat.my.id -> FE, gateway.wichat.my.id ->
 # gateway), never by binding 0.0.0.0.
+# The host port stays on purpose: port 3000 is the reverse-proxy entry
+# point, so a second gateway container cannot bind it — the gateway keeps
+# the stop-then-start deploy (see deploy/scripts/cd-production.sh) and
+# does NOT use the rolling swap in deploy/scripts/rolling-swap.sh. Its
+# deploy gap is covered by the gateway retry backoff (wi-shared) and the
+# frontend transient-error handling instead.
 name: wichat
 
 services:
