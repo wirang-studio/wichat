@@ -33,7 +33,6 @@ import {
 } from "@/services/auth/auth.mutation";
 import { useQuery } from "@tanstack/react-query";
 import { instancePolicyQueryOpts } from "@/services/auth/auth.query";
-import { TurnstileWidget } from "@/features/auth/components/turnstile-widget";
 import { authSubmitBlocked } from "@/features/auth/lib/captcha-policy";
 
 const TotpSchema = z.object({
@@ -78,18 +77,7 @@ export function AuthMfaStep({ challenge, onSuccess, onBack }: AuthMfaStepProps) 
 	const beginWebAuthn = useBeginLoginWebAuthnMutation();
 	const verifyMfa = useVerifyLoginMfaMutation();
 	const { data: policy, isSuccess: policyReady } = useQuery(instancePolicyQueryOpts());
-	const turnstileSiteKey = policy?.turnstile_site_key ?? "";
-	const [turnstileToken, setTurnstileToken] = useState("");
-	const [turnstileResetKey, setTurnstileResetKey] = useState(0);
-	const resetTurnstile = useCallback(() => {
-		if (!turnstileSiteKey) {
-			return;
-		}
-		setTurnstileToken("");
-		setTurnstileResetKey((k) => k + 1);
-	}, [turnstileSiteKey]);
-	const mfaBlocked = authSubmitBlocked(policy, policyReady, turnstileToken);
-	const turnstileField = turnstileToken.trim() !== "" ? turnstileToken : undefined;
+	const mfaBlocked = authSubmitBlocked(policy, policyReady);
 
 	const totpForm = useForm<z.infer<typeof TotpSchema>>({
 		resolver: zodResolver(TotpSchema),
@@ -119,11 +107,9 @@ export function AuthMfaStep({ challenge, onSuccess, onBack }: AuthMfaStepProps) 
 				challenge_id: challenge.challenge_id,
 				method: "webauthn",
 				assertion,
-				turnstile_token: turnstileField,
 			});
 			onSuccess();
 		} catch (err) {
-			resetTurnstile();
 			if (err instanceof Error && err.name === "NotAllowedError") {
 				setWebauthnError(t("login.mfa.webauthn_failed"));
 			} else {
@@ -132,16 +118,7 @@ export function AuthMfaStep({ challenge, onSuccess, onBack }: AuthMfaStepProps) 
 		} finally {
 			setWebauthnBusy(false);
 		}
-	}, [
-		beginWebAuthn,
-		challenge.challenge_id,
-		challenge.webauthn_options,
-		onSuccess,
-		t,
-		turnstileField,
-		verifyMfa,
-		resetTurnstile,
-	]);
+	}, [beginWebAuthn, challenge.challenge_id, challenge.webauthn_options, onSuccess, t, verifyMfa]);
 
 	useEffect(() => {
 		if (
@@ -162,11 +139,10 @@ export function AuthMfaStep({ challenge, onSuccess, onBack }: AuthMfaStepProps) 
 				challenge_id: challenge.challenge_id,
 				method: "totp",
 				code,
-				turnstile_token: turnstileField,
 			});
 			onSuccess();
 		} catch {
-			resetTurnstile();
+			// Error is surfaced via verifyMfa.isError.
 		}
 	});
 
@@ -177,11 +153,10 @@ export function AuthMfaStep({ challenge, onSuccess, onBack }: AuthMfaStepProps) 
 				challenge_id: challenge.challenge_id,
 				method: "recovery",
 				code,
-				turnstile_token: turnstileField,
 			});
 			onSuccess();
 		} catch {
-			resetTurnstile();
+			// Error is surfaced via verifyMfa.isError.
 		}
 	});
 
@@ -259,14 +234,6 @@ export function AuthMfaStep({ challenge, onSuccess, onBack }: AuthMfaStepProps) 
 						</button>
 					) : null}
 				</div>
-			) : null}
-
-			{turnstileSiteKey ? (
-				<TurnstileWidget
-					siteKey={turnstileSiteKey}
-					resetKey={turnstileResetKey}
-					onToken={setTurnstileToken}
-				/>
 			) : null}
 
 			{serverError ? (

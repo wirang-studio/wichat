@@ -23,22 +23,17 @@ export function ForgotPasswordPage({ notice }: { notice?: string }) {
 	const { t, i18n } = useTranslation();
 	const router = useRouter();
 	const { data: policy, isSuccess: policyReady } = useQuery(instancePolicyQueryOpts());
-	const turnstileSiteKey = policy?.turnstile_site_key ?? "";
 	const [step, setStep] = useState<ForgotPasswordStep>("email");
 	const [email, setEmail] = useState("");
 	const [resetToken, setResetToken] = useState("");
 	const [resendCooldownSec, setResendCooldownSec] = useState(60);
-	const [turnstileToken, setTurnstileToken] = useState("");
-	const [turnstileResetKey, setTurnstileResetKey] = useState(0);
-	const [otpTurnstileToken, setOtpTurnstileToken] = useState("");
-	const [otpTurnstileResetKey, setOtpTurnstileResetKey] = useState(0);
 
 	const requestReset = useForgotPasswordRequestMutation();
 	const verifyReset = useForgotPasswordVerifyMutation();
 	const completeReset = useForgotPasswordResetMutation();
 
-	const emailSubmitBlocked = authSubmitBlocked(policy, policyReady, turnstileToken);
-	const otpSubmitBlocked = authSubmitBlocked(policy, policyReady, otpTurnstileToken);
+	const emailSubmitBlocked = authSubmitBlocked(policy, policyReady);
+	const otpSubmitBlocked = authSubmitBlocked(policy, policyReady);
 
 	const headline =
 		step === "email"
@@ -69,20 +64,6 @@ export function ForgotPasswordPage({ notice }: { notice?: string }) {
 		}
 	};
 
-	const bumpEmailTurnstile = () => {
-		if (turnstileSiteKey) {
-			setTurnstileToken("");
-			setTurnstileResetKey((k) => k + 1);
-		}
-	};
-
-	const bumpOtpTurnstile = () => {
-		if (turnstileSiteKey) {
-			setOtpTurnstileToken("");
-			setOtpTurnstileResetKey((k) => k + 1);
-		}
-	};
-
 	return (
 		<AuthSessionLayout
 			headline={headline}
@@ -96,24 +77,18 @@ export function ForgotPasswordPage({ notice }: { notice?: string }) {
 					isPending={requestReset.isPending}
 					error={requestReset.error}
 					submitDisabled={emailSubmitBlocked}
-					turnstileSiteKey={turnstileSiteKey}
-					turnstileResetKey={turnstileResetKey}
-					onTurnstileToken={setTurnstileToken}
 					onSubmit={(values) => {
 						requestReset.mutate(
 							{
 								email: values.email,
 								locale,
-								turnstile_token: turnstileToken || undefined,
 							},
 							{
 								onSuccess: (data) => {
 									setEmail(values.email);
 									applyResendCooldown(data.resend_cooldown_seconds);
-									bumpOtpTurnstile();
 									setStep("code");
 								},
-								onError: () => bumpEmailTurnstile(),
 							},
 						);
 					}}
@@ -125,24 +100,18 @@ export function ForgotPasswordPage({ notice }: { notice?: string }) {
 					error={verifyReset.error ?? requestReset.error}
 					resendCooldownSec={resendCooldownSec}
 					submitDisabled={otpSubmitBlocked}
-					turnstileSiteKey={turnstileSiteKey}
-					turnstileResetKey={otpTurnstileResetKey}
-					onTurnstileToken={setOtpTurnstileToken}
 					onResend={() => {
 						requestReset.mutate(
 							{
 								email,
 								locale,
-								turnstile_token: otpTurnstileToken || undefined,
 							},
 							{
 								onSuccess: (data) => {
 									applyResendCooldown(data.resend_cooldown_seconds);
-									bumpOtpTurnstile();
 								},
 								onError: (err) => {
 									applyResendRateLimit(err);
-									bumpOtpTurnstile();
 								},
 							},
 						);
@@ -152,14 +121,12 @@ export function ForgotPasswordPage({ notice }: { notice?: string }) {
 							{
 								email,
 								code: values.code,
-								turnstile_token: otpTurnstileToken || undefined,
 							},
 							{
 								onSuccess: (data) => {
 									setResetToken(data.reset_token);
 									setStep("password");
 								},
-								onError: () => bumpOtpTurnstile(),
 							},
 						);
 					}}

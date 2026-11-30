@@ -24,13 +24,11 @@ export type AuthChallenge = z.infer<typeof AuthChallengeSchema>;
 export const VerifyEmailCodeSchema = z.object({
 	challenge_id: z.string().trim().min(1),
 	code: z.string().trim().min(1).max(16),
-	turnstile_token: z.string().optional(),
 });
 export type VerifyEmailCode = z.infer<typeof VerifyEmailCodeSchema>;
 
 export const ResendEmailCodeSchema = z.object({
 	challenge_id: z.string().trim().min(1),
-	turnstile_token: z.string().optional(),
 });
 export type ResendEmailCode = z.infer<typeof ResendEmailCodeSchema>;
 
@@ -51,8 +49,6 @@ export type RegistrationMode = z.infer<typeof RegistrationModeSchema>;
 export const InstancePolicySchema = z.object({
 	registration_mode: RegistrationModeSchema,
 	invite_only: z.boolean().optional().default(false),
-	turnstile_site_key: z.string().optional().default(""),
-	turnstile_required: z.boolean().optional().default(false),
 	mfa_enabled: z.boolean().optional().default(true),
 });
 export type InstancePolicy = z.infer<typeof InstancePolicySchema>;
@@ -73,7 +69,6 @@ export const LoginRequestSchema = z.object({
 	login: z.string().trim().min(1).max(254),
 	password: z.string().min(1).max(128),
 	locale: z.string().trim().optional(),
-	turnstile_token: z.string().optional(),
 });
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 
@@ -87,7 +82,6 @@ export const RegisterRequestSchema = z.object({
 	birth_date: birthDateSchema,
 	locale: z.string().trim().optional(),
 	invite_token: z.string().trim().optional(),
-	turnstile_token: z.string().optional(),
 });
 export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
 

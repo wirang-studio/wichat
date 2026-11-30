@@ -14,7 +14,6 @@ import {
 	authSubmitClass,
 } from "@/lib/form-field-styles";
 import { translateError } from "@/integrations/i18n/translate-error";
-import { TurnstileWidget } from "@/features/auth/components/turnstile-widget";
 import { ForgotPasswordBackToLogin } from "./forgot-password-back-to-login";
 
 const ForgotPasswordEmailSchema = z.object({
@@ -28,9 +27,6 @@ type ForgotPasswordEmailFormProps = {
 	isPending?: boolean;
 	error?: unknown;
 	submitDisabled?: boolean;
-	turnstileSiteKey?: string;
-	turnstileResetKey?: number;
-	onTurnstileToken?: (token: string) => void;
 	onSubmit: (values: ForgotPasswordEmailValues) => void;
 };
 
@@ -39,9 +35,6 @@ export function ForgotPasswordEmailForm({
 	isPending = false,
 	error,
 	submitDisabled = false,
-	turnstileSiteKey = "",
-	turnstileResetKey = 0,
-	onTurnstileToken,
 	onSubmit,
 }: ForgotPasswordEmailFormProps) {
 	const { t } = useTranslation();
@@ -66,13 +59,6 @@ export function ForgotPasswordEmailForm({
 				/>
 				{error ? (
 					<p className="text-destructive text-[11px] font-medium">{translateError(t, error)}</p>
-				) : null}
-				{turnstileSiteKey ? (
-					<TurnstileWidget
-						siteKey={turnstileSiteKey}
-						resetKey={turnstileResetKey}
-						onToken={(token) => onTurnstileToken?.(token)}
-					/>
 				) : null}
 				<Button
 					type="submit"
