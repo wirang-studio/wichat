@@ -13,7 +13,7 @@
 # are runtime-only: they come from the compose env_file, never as build args.
 
 # syntax=docker/dockerfile:1
-FROM node:20-alpine AS deps
+FROM node:26-alpine AS deps
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@10.12.2 --activate
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
@@ -25,7 +25,7 @@ COPY packages/i18n/package.json packages/i18n/package.json
 # Playwright browsers are not needed for the build.
 RUN pnpm install --frozen-lockfile --ignore-scripts
 
-FROM node:20-alpine AS builder
+FROM node:26-alpine AS builder
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@10.12.2 --activate
 COPY --from=deps /app/node_modules ./node_modules
@@ -44,7 +44,7 @@ ENV NEXT_PUBLIC_OBJECT_PUBLIC_BASE_URL=${NEXT_PUBLIC_OBJECT_PUBLIC_BASE_URL}
 ENV NODE_ENV=production
 RUN pnpm --filter web-client build
 
-FROM node:20-alpine AS runner
+FROM node:26-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=8080
