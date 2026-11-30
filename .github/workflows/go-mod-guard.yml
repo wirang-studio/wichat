@@ -1,0 +1,52 @@
+name: go-mod-guard
+
+# Guard against the go.mod staleness trap (seen 3x: #47 -> PR #69,
+# #48 -> PR #71, #49 -> PR #72): service CI builds with go.work, which
+# masks a stale go.mod/go.sum, but the Dockerfiles build each service as
+# a single module (no go.work in the build context) — so a Dependabot
+# bump in a shared module (ms-user, wi-shared) looks green in CI,
+# merges, and only fails in CD ("go: updates to go.mod needed; to
+# update it: go mod tidy"), costing a whole extra tidy PR cycle.
+# This workflow replays the Docker build mode (GOWORK=off) per module,
+# so a stale go.mod fails HERE, before merge, instead of in CD.
+on:
+  push:
+    branches: [main, release]
+    paths:
+      - backend/**
+      - .github/workflows/go-mod-guard.yml
+  pull_request:
+    branches: [main, release]
+    paths:
+      - backend/**
+      - .github/workflows/go-mod-guard.yml
+
+concurrency:
+  group: go-mod-guard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    name: go-mod-guard (${{ matrix.module }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [api-gateway, ms-user, ms-chat, ms-notification, wi-shared]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27"
+          cache-dependency-path: backend/${{ matrix.module }}/go.sum
+      # Docker-mode build: no go.work, single module — exactly what the
+      # Dockerfiles do. Fails with "updates to go.mod needed" when this
+      # module's go.mod/go.sum is stale relative to the shared graph.
+      - name: build without workspace (Docker mode)
+        working-directory: backend/${{ matrix.module }}
+        run: GOWORK=off go build ./...
+      # Second belt: tidy must be a no-op in module mode. Catches drift
+      # that a build alone would tolerate.
+      - name: tidy must be a no-op (module mode)
+        working-directory: backend/${{ matrix.module }}
+        run: GOWORK=off go mod tidy -diff
