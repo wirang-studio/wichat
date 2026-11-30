@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test";
 import { readLoginSuiteUser } from "../fixtures/login-suite-user";
 import {
 	e2eAuthSeedingAvailable,
+	expectForgotPasswordVerifyRequiresCaptcha,
 	expectForgotPasswordWrongCode,
+	fetchTurnstileRequired,
 	forgotPasswordRequest,
 	forgotPasswordReset,
 	forgotPasswordVerify,
@@ -46,10 +48,21 @@ test.describe("auth forgot-password e2e", () => {
 			await expectForgotPasswordWrongCode(request, resetEmail, "ZZZZZZ");
 		});
 
+		test("verify requires captcha when turnstile enabled", async ({ request }) => {
+			test.skip(!suiteUser, "needs seeded user");
+			test.skip(!(await fetchTurnstileRequired(request)), "Turnstile not enabled on gateway");
+			const code = waitDevOtpForPasswordReset(resetEmail) ?? "ABCDEF";
+			await expectForgotPasswordVerifyRequiresCaptcha(request, resetEmail, code);
+		});
+
 		test("full reset when dev Redis OTP shadow is available", async ({ request }) => {
 			test.skip(!process.env.E2E_FULL_AUTH, "set E2E_FULL_AUTH=1 to run full OTP verify");
 			test.skip(!suiteUser, "needs seeded user");
 			test.skip(!e2eAuthSeedingAvailable(), "Redis required for dev OTP shadow");
+			test.skip(
+				await fetchTurnstileRequired(request),
+				"Turnstile blocks API-only verify in this spec",
+			);
 
 			const code = waitDevOtpForPasswordReset(resetEmail);
 			expect(code, "dev Redis OTP shadow missing — restart ms-user (development)").toBeTruthy();

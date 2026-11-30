@@ -76,6 +76,3 @@ is needed for this PR unless a key proves missing at deploy time.
 - **Not verified:** live deploy (CD block runs only after merge), baked
   `NEXT_PUBLIC_*` values in the production image (verified post-deploy by
   grepping the built chunks for `https://wichat.my.id`).
-- Turnstile was removed from the frontend in this PR (widget, hooks, e2e,
-  `turnstile_token` contracts, CSP `challenges.cloudflare.com` entries) —
-  the gateway already ignores `turnstile_token`, so nothing breaks.

@@ -149,6 +149,13 @@ export async function fetchPolicyInviteOnly(request: APIRequestContext): Promise
 	return data.invite_only === true;
 }
 
+export async function fetchTurnstileRequired(request: APIRequestContext): Promise<boolean> {
+	const res = await request.get(`${E2E_API_BASE}/auth/setup-status`);
+	expect(res.ok(), await res.text()).toBeTruthy();
+	const data = await parseEnvelope<{ turnstile_required?: boolean }>(res);
+	return data.turnstile_required === true;
+}
+
 export async function expectGoogleStartForbiddenForSignUp(
 	request: APIRequestContext,
 ): Promise<void> {
@@ -156,6 +163,19 @@ export async function expectGoogleStartForbiddenForSignUp(
 	expect([302, 303, 307]).toContain(res.status());
 	const location = res.headers().location ?? "";
 	expect(location).toContain("/forbidden");
+}
+
+export async function expectRegisterVerifyRequiresCaptcha(
+	request: APIRequestContext,
+	challengeId: string,
+	code: string,
+): Promise<void> {
+	const res = await request.post(`${E2E_API_BASE}/auth/register/verify`, {
+		data: { challenge_id: challengeId, code },
+	});
+	expect(res.ok()).toBeFalsy();
+	const errCode = await parseErrorCode(res);
+	expect(errCode).toBe("auth.captcha_failed");
 }
 
 export async function registerPasswordChallenge(
@@ -252,6 +272,19 @@ export async function forgotPasswordRequest(
 	});
 	expect(res.ok(), await res.text()).toBeTruthy();
 	return parseEnvelope<{ resend_cooldown_seconds: number }>(res);
+}
+
+export async function expectForgotPasswordVerifyRequiresCaptcha(
+	request: APIRequestContext,
+	email: string,
+	code: string,
+): Promise<void> {
+	const res = await request.post(`${E2E_API_BASE}/auth/forgot-password/verify`, {
+		data: { email, code },
+	});
+	expect(res.ok()).toBeFalsy();
+	const errCode = await parseErrorCode(res);
+	expect(errCode).toBe("auth.captcha_failed");
 }
 
 export async function forgotPasswordVerify(
