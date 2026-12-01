@@ -3,17 +3,18 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { authLeadSwitchClass, authLinkClass } from "@/lib/form-field-styles";
+import { StatusScreen } from "@/components/status/status-screen";
+import { Button } from "@/components/ui/button";
 import { AuthSessionLayout } from "@/features/auth/components/auth-session-layout";
-import { RegisterForm } from "./register-form";
-import { authPathWithReturn, postAuthRedirectPath } from "@/lib/auth-invite";
 import {
 	inviteTokenFromReturnPath,
 	isInviteOnlyRegistrationBlocked,
 } from "@/features/auth/lib/registration-policy";
+import { translateError } from "@/integrations/i18n/translate-error";
+import { authPathWithReturn, postAuthRedirectPath } from "@/lib/auth-invite";
+import { authLeadSwitchClass, authLinkClass, authSubmitClass } from "@/lib/form-field-styles";
 import { instancePolicyQueryOpts } from "@/services/auth/auth.query";
-import { StatusScreen } from "@/components/status/status-screen";
-import { AuthFormSkeleton } from "@/features/auth/components/auth-form-skeleton";
+import { RegisterForm } from "./register-form";
 
 export function RegisterPage({
 	notice,
@@ -25,7 +26,13 @@ export function RegisterPage({
 	const { t } = useTranslation();
 	const fromInvite = authReturnTo.startsWith("/invite/");
 	const inviteToken = inviteTokenFromReturnPath(authReturnTo);
-	const { data: policy, isSuccess: policyReady } = useQuery(instancePolicyQueryOpts());
+	const {
+		data: policy,
+		isSuccess: policyReady,
+		isError: policyError,
+		error: policyErr,
+		refetch: refetchPolicy,
+	} = useQuery(instancePolicyQueryOpts());
 
 	const loginHref = fromInvite ? authPathWithReturn("/sign-in", authReturnTo) : "/sign-in";
 
@@ -40,15 +47,22 @@ export function RegisterPage({
 
 	const blocked = policyReady && isInviteOnlyRegistrationBlocked(policy, inviteToken);
 
-	if (!policyReady) {
+	if (policyError) {
 		return (
 			<AuthSessionLayout
 				headline={t("auth.title_register")}
-				loadingHeadline={t("auth.title_register")}
+				lead={lead}
 				notice={notice}
 				authenticatedRedirectTo={postAuthRedirectPath(authReturnTo)}
 			>
-				<AuthFormSkeleton />
+				<div className="space-y-3 text-center">
+					<p role="alert" className="text-destructive text-xs font-medium">
+						{translateError(t, policyErr)}
+					</p>
+					<Button type="button" onClick={() => void refetchPolicy()} className={authSubmitClass}>
+						{t("common.retry")}
+					</Button>
+				</div>
 			</AuthSessionLayout>
 		);
 	}
@@ -60,7 +74,6 @@ export function RegisterPage({
 	return (
 		<AuthSessionLayout
 			headline={t("auth.title_register")}
-			loadingHeadline={t("auth.title_register")}
 			lead={lead}
 			notice={notice}
 			authenticatedRedirectTo={postAuthRedirectPath(authReturnTo)}

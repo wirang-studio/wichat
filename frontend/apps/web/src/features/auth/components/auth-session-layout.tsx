@@ -7,14 +7,12 @@ import { useTranslation } from "react-i18next";
 import { getAccessToken } from "@/integrations/api-client";
 import { AuthShell } from "@/features/auth/components/auth-shell";
 import { authPageBackdropClass } from "@/lib/form-field-styles";
-import { AuthFormSkeleton } from "@/features/auth/components/auth-form-skeleton";
 import { useMounted } from "@/hooks/use-mounted";
 import { translateError } from "@/integrations/i18n/translate-error";
 import * as authQuery from "@/services/auth/auth.query";
 
 type AuthSessionLayoutProps = {
 	headline: string;
-	loadingHeadline: string;
 	lead?: ReactNode;
 	inviteBanner?: ReactNode;
 	notice?: string;
@@ -25,7 +23,6 @@ type AuthSessionLayoutProps = {
 
 export function AuthSessionLayout({
 	headline,
-	loadingHeadline,
 	lead,
 	inviteBanner,
 	notice,
@@ -68,17 +65,14 @@ export function AuthSessionLayout({
 		return <p className="text-destructive p-6 text-sm">{translateError(t, session.error)}</p>;
 	}
 
-	// Session refetch must not swap the whole card — skeleton only until client mount (SSR/hydration).
-	const shellReady = mounted;
-
 	return (
 		<AuthShell
-			headline={shellReady ? headline : loadingHeadline}
-			lead={shellReady ? lead : null}
-			inviteBanner={shellReady ? inviteBanner : null}
+			headline={headline}
+			lead={lead ?? null}
+			inviteBanner={inviteBanner ?? null}
 			notice={notice ? t(notice, { defaultValue: t("error.unknown") }) : null}
 		>
-			{shellReady ? children : <AuthFormSkeleton />}
+			{children}
 		</AuthShell>
 	);
 }

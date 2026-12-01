@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import type { AuthChallenge, LoginRequest } from "@wichat/contracts/auth";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -12,12 +13,17 @@ import { PasswordField } from "@/components/form/password-field";
 import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
-import { AuthEmailOtpStep } from "@/features/auth/components/auth-email-otp-step";
-import { AuthMfaStep } from "@/features/auth/components/auth-mfa-step";
 import { AuthPrivacyNotice } from "@/features/auth/components/auth-privacy-notice";
 import { AuthOr } from "@/features/auth/components/auth-shell";
 import { GoogleButton } from "@/features/auth/components/google-button";
 import { TurnstileWidget } from "@/features/auth/components/turnstile-widget";
+
+const AuthEmailOtpStep = dynamic(() =>
+	import("@/features/auth/components/auth-email-otp-step").then((m) => m.AuthEmailOtpStep),
+);
+const AuthMfaStep = dynamic(() =>
+	import("@/features/auth/components/auth-mfa-step").then((m) => m.AuthMfaStep),
+);
 import {
 	authFieldLabelClass,
 	authFormClass,
@@ -58,6 +64,7 @@ export function LoginForm({ authReturnTo = "/" }: { authReturnTo?: string }) {
 	const [otpTurnstileToken, setOtpTurnstileToken] = useState("");
 	const [otpTurnstileResetKey, setOtpTurnstileResetKey] = useState(0);
 	const credentialBlocked = authSubmitBlocked(policy, policyReady, turnstileToken);
+	const visualBlocked = policyReady && credentialBlocked;
 	const mfaFeatureEnabled = isMfaFeatureEnabled(policy);
 	const form = useForm<LoginFormValues>({
 		resolver: zodResolver(LoginFormSchema),
@@ -149,7 +156,7 @@ export function LoginForm({ authReturnTo = "/" }: { authReturnTo?: string }) {
 				label={t("auth.google")}
 				authReturnTo={authReturnTo}
 				turnstileToken={turnstileToken}
-				disabled={credentialBlocked}
+				disabled={visualBlocked}
 			/>
 			<AuthOr label={t("auth.or")} />
 			<Form {...form}>
@@ -226,7 +233,7 @@ export function LoginForm({ authReturnTo = "/" }: { authReturnTo?: string }) {
 					) : null}
 					<Button
 						type="submit"
-						disabled={login.isPending || credentialBlocked}
+						disabled={login.isPending || visualBlocked}
 						className={turnstileSiteKey ? authSubmitClass : `mt-2 ${authSubmitClass}`}
 					>
 						{login.isPending ? t("login.submitting") : t("login.submit")}

@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { resendRateLimitCooldownSec } from "@/features/auth/lib/resend-cooldown";
 import { authSubmitBlocked } from "@/features/auth/lib/captcha-policy";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,8 +15,13 @@ import {
 } from "@/services/auth/auth.mutation";
 import { instancePolicyQueryOpts } from "@/services/auth/auth.query";
 import { ForgotPasswordEmailForm } from "./forgot-password-email-form";
-import { ForgotPasswordNewPasswordForm } from "./forgot-password-new-password-form";
-import { ForgotPasswordOtpForm } from "./forgot-password-otp-form";
+
+const ForgotPasswordNewPasswordForm = dynamic(() =>
+	import("./forgot-password-new-password-form").then((m) => m.ForgotPasswordNewPasswordForm),
+);
+const ForgotPasswordOtpForm = dynamic(() =>
+	import("./forgot-password-otp-form").then((m) => m.ForgotPasswordOtpForm),
+);
 
 type ForgotPasswordStep = "email" | "code" | "password";
 
@@ -84,22 +90,20 @@ export function ForgotPasswordPage({ notice }: { notice?: string }) {
 	};
 
 	return (
-		<AuthSessionLayout
-			headline={headline}
-			loadingHeadline={t("forgot_password.title_email")}
-			lead={lead}
-			notice={notice}
-		>
+		<AuthSessionLayout headline={headline} lead={lead} notice={notice}>
 			{step === "email" ? (
 				<ForgotPasswordEmailForm
 					defaultEmail={email}
 					isPending={requestReset.isPending}
 					error={requestReset.error}
-					submitDisabled={emailSubmitBlocked}
+					submitDisabled={policyReady && emailSubmitBlocked}
 					turnstileSiteKey={turnstileSiteKey}
 					turnstileResetKey={turnstileResetKey}
 					onTurnstileToken={setTurnstileToken}
 					onSubmit={(values) => {
+						if (emailSubmitBlocked) {
+							return;
+						}
 						requestReset.mutate(
 							{
 								email: values.email,

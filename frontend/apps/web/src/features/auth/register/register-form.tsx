@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { displayNameSchema, usernameSchema } from "@wichat/contracts/common";
 import type { AuthChallenge, RegisterRequest } from "@wichat/contracts/auth";
 import { Check, Loader2, X } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -14,8 +15,11 @@ import { PasswordField } from "@/components/form/password-field";
 import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
-import { AuthEmailOtpStep } from "@/features/auth/components/auth-email-otp-step";
 import { AuthPrivacyNotice } from "@/features/auth/components/auth-privacy-notice";
+
+const AuthEmailOtpStep = dynamic(() =>
+	import("@/features/auth/components/auth-email-otp-step").then((m) => m.AuthEmailOtpStep),
+);
 import { AuthOr } from "@/features/auth/components/auth-shell";
 import { GoogleButton } from "@/features/auth/components/google-button";
 import { TurnstileWidget } from "@/features/auth/components/turnstile-widget";
@@ -224,7 +228,7 @@ export function RegisterForm({
 						label={t("auth.google")}
 						authReturnTo={authReturnTo}
 						turnstileToken={turnstileToken}
-						disabled={credentialBlocked}
+						disabled={policyReady && credentialBlocked}
 					/>
 					<AuthOr label={t("auth.or")} />
 				</>
@@ -347,7 +351,7 @@ export function RegisterForm({
 							register.isPending ||
 							effectiveUsernameCheck.status === "checking" ||
 							effectiveUsernameCheck.status === "taken" ||
-							credentialBlocked
+							(policyReady && credentialBlocked)
 						}
 						className={turnstileSiteKey ? authSubmitClass : `mt-2 ${authSubmitClass}`}
 					>

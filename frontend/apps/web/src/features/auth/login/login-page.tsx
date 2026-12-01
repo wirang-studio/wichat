@@ -35,7 +35,6 @@ export function LoginPage({
 	return (
 		<AuthSessionLayout
 			headline={t("auth.title_login")}
-			loadingHeadline={t("auth.title_login")}
 			lead={lead}
 			notice={notice}
 			authenticatedRedirectTo={postAuthRedirectPath(authReturnTo)}
