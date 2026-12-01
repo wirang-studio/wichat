@@ -1,7 +1,6 @@
 import {
 	AuthChallengeSchema,
 	CheckUsernameResponseSchema,
-	InstancePolicySchema,
 	parsePasswordAuthStep,
 	ResendEmailCodeResponseSchema,
 	SessionSchema,
@@ -42,10 +41,6 @@ export function googleStartUrl(returnTo?: string, turnstileToken?: string) {
 		url.searchParams.set("turnstile_token", token);
 	}
 	return url.toString();
-}
-
-export async function getInstancePolicy() {
-	return api.get("/auth/setup-status", InstancePolicySchema);
 }
 
 export async function checkUsername(username: string) {

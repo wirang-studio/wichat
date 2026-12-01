@@ -1,8 +1,7 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import { resendRateLimitCooldownSec } from "@/features/auth/lib/resend-cooldown";
-import { authSubmitBlocked } from "@/features/auth/lib/captcha-policy";
+import { authSubmitBlocked, getTurnstileSiteKey } from "@/features/auth/lib/captcha-policy";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -13,7 +12,6 @@ import {
 	useForgotPasswordResetMutation,
 	useForgotPasswordVerifyMutation,
 } from "@/services/auth/auth.mutation";
-import { instancePolicyQueryOpts } from "@/services/auth/auth.query";
 import { ForgotPasswordEmailForm } from "./forgot-password-email-form";
 
 const ForgotPasswordNewPasswordForm = dynamic(() =>
@@ -28,8 +26,7 @@ type ForgotPasswordStep = "email" | "code" | "password";
 export function ForgotPasswordPage({ notice }: { notice?: string }) {
 	const { t, i18n } = useTranslation();
 	const router = useRouter();
-	const { data: policy, isSuccess: policyReady } = useQuery(instancePolicyQueryOpts());
-	const turnstileSiteKey = policy?.turnstile_site_key ?? "";
+	const turnstileSiteKey = getTurnstileSiteKey();
 	const [step, setStep] = useState<ForgotPasswordStep>("email");
 	const [email, setEmail] = useState("");
 	const [resetToken, setResetToken] = useState("");
@@ -43,8 +40,8 @@ export function ForgotPasswordPage({ notice }: { notice?: string }) {
 	const verifyReset = useForgotPasswordVerifyMutation();
 	const completeReset = useForgotPasswordResetMutation();
 
-	const emailSubmitBlocked = authSubmitBlocked(policy, policyReady, turnstileToken);
-	const otpSubmitBlocked = authSubmitBlocked(policy, policyReady, otpTurnstileToken);
+	const emailSubmitBlocked = authSubmitBlocked(turnstileToken);
+	const otpSubmitBlocked = authSubmitBlocked(otpTurnstileToken);
 
 	const headline =
 		step === "email"
@@ -96,7 +93,7 @@ export function ForgotPasswordPage({ notice }: { notice?: string }) {
 					defaultEmail={email}
 					isPending={requestReset.isPending}
 					error={requestReset.error}
-					submitDisabled={policyReady && emailSubmitBlocked}
+					submitDisabled={emailSubmitBlocked}
 					turnstileSiteKey={turnstileSiteKey}
 					turnstileResetKey={turnstileResetKey}
 					onTurnstileToken={setTurnstileToken}

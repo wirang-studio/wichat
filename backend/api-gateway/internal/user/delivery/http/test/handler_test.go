@@ -3,7 +3,6 @@ package http_test
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -263,53 +262,6 @@ func (f fakeUser) ListUserActivityLogs(ctx context.Context, in *userv1.ListUserA
 		return f.listUserActivityLogs(ctx, in)
 	}
 	return nil, status.Error(codes.Unimplemented, "error.internal")
-}
-
-func TestSetupStatusReturnsInstancePolicy(t *testing.T) {
-	clients := &microservices.Clients{User: msUser.Service{GRPC: msUser.GRPC{
-		User: fakeUser{
-			setupStatus: func(context.Context, *userv1.SetupStatusRequest) (*userv1.SetupStatusResponse, error) {
-				return &userv1.SetupStatusResponse{
-					RegistrationMode: "invite_only",
-					MfaEnabled:       true,
-				}, nil
-			},
-		},
-	}}}
-	handler := userdelivery.NewHandler(clients, logger.New(logger.Options{Service: "gateway-test", Env: "test", Level: "error"})).
-		WithInviteOnly(true)
-
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/setup-status", nil)
-	rec := httptest.NewRecorder()
-	handler.SetupStatus(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
-	}
-
-	var body struct {
-		Data struct {
-			RegistrationMode string `json:"registration_mode"`
-			InviteOnly       bool   `json:"invite_only"`
-			MfaEnabled       bool   `json:"mfa_enabled"`
-			NeedsAccount     *bool  `json:"needs_account"`
-		} `json:"data"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
-		t.Fatal(err)
-	}
-	if body.Data.RegistrationMode != "invite_only" {
-		t.Fatalf("policy: %+v", body.Data)
-	}
-	if !body.Data.InviteOnly {
-		t.Fatalf("expected invite_only from env wiring, got %+v", body.Data)
-	}
-	if !body.Data.MfaEnabled {
-		t.Fatalf("expected mfa_enabled from ms-user, got %+v", body.Data)
-	}
-	if body.Data.NeedsAccount != nil {
-		t.Fatalf("deprecated field leaked: %+v", body.Data)
-	}
 }
 
 func TestCheckUsernameReturnsAvailability(t *testing.T) {

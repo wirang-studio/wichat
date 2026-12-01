@@ -1,25 +1,33 @@
 "use client";
 
 import { FieldLabelContent } from "@/components/form/field-label";
-import { CustomSelect } from "@/components/ui/custom-select";
 import { FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
 import { birthDateMonthOptions } from "@/lib/birth-date-options";
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
+import type { Control, FieldPath, FieldValues } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import type { FieldPath, FieldValues } from "react-hook-form";
+
+type BirthDateOption = { value: string; label: string };
 
 const currentYear = new Date().getFullYear();
-const YEARS = Array.from({ length: 100 }, (_, i) => {
+const YEARS: BirthDateOption[] = Array.from({ length: 100 }, (_, i) => {
 	const y = String(currentYear - i);
 	return { value: y, label: y };
 });
-const DAYS = Array.from({ length: 31 }, (_, i) => {
+const DAYS: BirthDateOption[] = Array.from({ length: 31 }, (_, i) => {
 	const d = String(i + 1).padStart(2, "0");
 	return { value: d, label: d };
 });
 
 type BirthDateFieldProps<T extends FieldValues> = {
-	control: import("react-hook-form").Control<T>;
+	control: Control<T>;
 	dayName: FieldPath<T>;
 	monthName: FieldPath<T>;
 	yearName: FieldPath<T>;
@@ -30,6 +38,13 @@ type BirthDateFieldProps<T extends FieldValues> = {
 	labelClassName?: string;
 	selectClassName: string;
 	required?: boolean;
+};
+
+type BirthDatePartConfig<T extends FieldValues> = {
+	name: FieldPath<T>;
+	options: BirthDateOption[];
+	placeholder: string;
+	showMessage?: boolean;
 };
 
 export function BirthDateField<T extends FieldValues>({
@@ -46,69 +61,62 @@ export function BirthDateField<T extends FieldValues>({
 	required = false,
 }: BirthDateFieldProps<T>) {
 	const { i18n } = useTranslation();
+	const labelId = useId();
 	const months = useMemo(() => birthDateMonthOptions(i18n.language), [i18n.language]);
 
+	const parts: BirthDatePartConfig<T>[] = [
+		{ name: dayName, options: DAYS, placeholder: dayPlaceholder },
+		{ name: monthName, options: months, placeholder: monthPlaceholder },
+		{ name: yearName, options: YEARS, placeholder: yearPlaceholder, showMessage: true },
+	];
+
 	return (
-		<div className="@container flex min-w-0 flex-col gap-1 sm:gap-1.5">
-			<span className={labelClassName}>
+		<div
+			role="group"
+			aria-labelledby={labelId}
+			className="@container flex min-w-0 flex-col gap-1 sm:gap-1.5"
+		>
+			<span id={labelId} className={labelClassName}>
 				<FieldLabelContent required={required}>{label}</FieldLabelContent>
 			</span>
 			<div className="grid min-w-0 grid-cols-[minmax(0,0.8fr)_minmax(0,1.4fr)_minmax(0,0.95fr)] gap-1 sm:gap-2">
-				<FormField
-					control={control}
-					name={dayName}
-					render={({ field }) => (
-						<FormItem className="gap-0">
-							<FormControl>
-								<CustomSelect
-									options={DAYS}
-									value={field.value}
-									placeholder={dayPlaceholder}
-									onChange={field.onChange}
-									triggerClassName={selectClassName}
-									typeahead
-								/>
-							</FormControl>
-						</FormItem>
-					)}
-				/>
-				<FormField
-					control={control}
-					name={monthName}
-					render={({ field }) => (
-						<FormItem className="gap-0">
-							<FormControl>
-								<CustomSelect
-									options={months}
-									value={field.value}
-									placeholder={monthPlaceholder}
-									onChange={field.onChange}
-									triggerClassName={selectClassName}
-									typeahead
-								/>
-							</FormControl>
-						</FormItem>
-					)}
-				/>
-				<FormField
-					control={control}
-					name={yearName}
-					render={({ field }) => (
-						<FormItem className="gap-0">
-							<FormControl>
-								<CustomSelect
-									options={YEARS}
-									value={field.value}
-									placeholder={yearPlaceholder}
-									onChange={field.onChange}
-									triggerClassName={selectClassName}
-									typeahead
-								/>
-							</FormControl>
-							<FormMessage />
-						</FormItem>
-					)}
-				/>
+				{parts.map((part) => (
+					<FormField
+						key={part.name}
+						control={control}
+						name={part.name}
+						render={({ field }) => (
+							<FormItem className="gap-0">
+								<Select
+									value={field.value || null}
+									items={part.options}
+									modal={false}
+									onValueChange={(nextValue) => {
+										field.onChange(nextValue ?? "");
+									}}
+								>
+									<FormControl>
+										<SelectTrigger
+											className={selectClassName}
+											aria-label={part.placeholder}
+											aria-required={required}
+										>
+											<SelectValue placeholder={part.placeholder} />
+										</SelectTrigger>
+									</FormControl>
+									<SelectContent className="min-w-[max(var(--anchor-width),5.5rem)]">
+										{part.options.map((opt) => (
+											<SelectItem key={opt.value} value={opt.value}>
+												{opt.label}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+								{part.showMessage ? <FormMessage /> : null}
+							</FormItem>
+						)}
+					/>
+				))}
 			</div>
 		</div>
 	);

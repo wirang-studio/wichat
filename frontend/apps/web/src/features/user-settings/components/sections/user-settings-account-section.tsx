@@ -20,7 +20,6 @@ import {
 	settingsSectionDividerWrapClass,
 } from "@/lib/settings-chrome";
 import { isMfaFeatureEnabled } from "@/features/auth/lib/mfa-policy";
-import { instancePolicyQueryOpts } from "@/services/auth/auth.query";
 import { myMfaStatusQueryOptions } from "@/services/user/user.query";
 
 type UserSettingsAccountSectionProps = {
@@ -54,8 +53,7 @@ export function UserSettingsAccountSection({
 	const [mfaOpen, setMfaOpen] = useState(false);
 	const [accountStatusMode, setAccountStatusMode] = useState<AccountStatusDialogMode | null>(null);
 
-	const { data: policy } = useQuery(instancePolicyQueryOpts());
-	const mfaFeatureEnabled = isMfaFeatureEnabled(policy);
+	const mfaFeatureEnabled = isMfaFeatureEnabled();
 	const { data: mfaStatus } = useQuery(myMfaStatusQueryOptions(mfaFeatureEnabled));
 	const userMfaActive = Boolean(
 		mfaStatus?.totp_enabled || (mfaStatus?.security_keys?.length ?? 0) > 0,

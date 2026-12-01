@@ -33,7 +33,6 @@ type Config struct {
 	WebAuthnRPOrigins     string `mapstructure:"webauthn_rp_origins"`
 	WebAuthnRPDisplayName string `mapstructure:"webauthn_rp_display_name"`
 	InternalGrpcToken     string `mapstructure:"internal_grpc_token"`
-	InviteOnly            bool   `mapstructure:"invite_only"`
 	MFAEnabled            bool   `mapstructure:"mfa_enabled"`
 }
 
@@ -52,7 +51,7 @@ var Defaults = Config{
 	NotificationHost:      "",
 	WebOrigin:             "http://localhost:8080",
 	WebAuthnRPDisplayName: "WiChat",
-	MFAEnabled:            true,
+	MFAEnabled:            false,
 }
 
 // Load reads configuration from defaults, optional envFile, and environment.

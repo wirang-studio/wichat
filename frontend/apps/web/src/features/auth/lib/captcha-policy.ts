@@ -1,20 +1,15 @@
-import type { InstancePolicy } from "@wichat/contracts/auth";
+import { env } from "@/lib/env";
 
-/** Fail-closed until policy is loaded and any required Turnstile token is present. */
-export function authSubmitBlocked(
-	policy: InstancePolicy | undefined,
-	policyReady: boolean,
-	turnstileToken: string,
-): boolean {
-	if (!policyReady || !policy) {
-		return true;
+/** Public Turnstile site key when `NEXT_PUBLIC_TURNSTILE_ENABLED=true`, else empty. */
+export function getTurnstileSiteKey(): string {
+	if (env.NEXT_PUBLIC_TURNSTILE_ENABLED !== "true") {
+		return "";
 	}
-	if (policy.turnstile_required && !policy.turnstile_site_key?.trim()) {
-		return true;
-	}
-	const siteKey = policy.turnstile_site_key?.trim() ?? "";
-	if (siteKey !== "" && turnstileToken.trim() === "") {
-		return true;
-	}
-	return false;
+	return env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ?? "";
+}
+
+/** Fail-closed when Turnstile is enabled on the client and no token has been solved yet. */
+export function authSubmitBlocked(turnstileToken: string): boolean {
+	const siteKey = getTurnstileSiteKey();
+	return siteKey !== "" && turnstileToken.trim() === "";
 }

@@ -39,7 +39,6 @@ type Notifier interface {
 
 // Service is the user/workspace use-case API.
 type Service interface {
-	SetupStatus(ctx context.Context) (*models.SetupStatus, error)
 	CompleteInstanceSetup(ctx context.Context, accessToken string, in models.CompleteInstanceSetupInput) error
 	CheckUsername(ctx context.Context, raw string) (models.CheckUsernameResult, error)
 	SearchUsers(ctx context.Context, accessToken, query string, limit int, groupPublicID string) ([]models.UserSearchHit, error)
@@ -69,7 +68,6 @@ type Service interface {
 	ListRelationships(ctx context.Context, accessToken string) ([]models.UserRelationship, error)
 	SetRelationship(ctx context.Context, accessToken, targetUserID, kind string) (string, error)
 	WithActivityLog(r activitysvc.Recorder) Service
-	WithInviteOnly(inviteOnly bool) Service
 	WithMFAEnabled(mfaEnabled bool) Service
 }
 
@@ -90,7 +88,6 @@ type service struct {
 	secret      []byte
 	log         logger.Logger
 	now         func() time.Time
-	inviteOnly  bool
 	mfaEnabled  bool
 }
 
@@ -155,13 +152,7 @@ func (s service) WithActivityLog(r activitysvc.Recorder) Service {
 	return s
 }
 
-// WithInviteOnly mirrors INVITE_ONLY for setup-status registration_mode.
-func (s service) WithInviteOnly(inviteOnly bool) Service {
-	s.inviteOnly = inviteOnly
-	return s
-}
-
-// WithMFAEnabled mirrors MFA_ENABLED for setup-status and enrollment gates.
+// WithMFAEnabled mirrors MFA_ENABLED for enrollment gates.
 func (s service) WithMFAEnabled(mfaEnabled bool) Service {
 	s.mfaEnabled = mfaEnabled
 	return s
@@ -182,18 +173,6 @@ func (s service) recordActivity(ctx context.Context, entry models.UserActivityLo
 		entry.CreatedAt = s.now()
 	}
 	s.activity.Record(ctx, entry)
-}
-
-func (s service) SetupStatus(ctx context.Context) (*models.SetupStatus, error) {
-	mode := constants.RegistrationOpen
-	if s.inviteOnly {
-		mode = constants.RegistrationInviteOnly
-	}
-
-	return &models.SetupStatus{
-		RegistrationMode: mode,
-		MfaEnabled:       s.mfaEnabled,
-	}, nil
 }
 
 func (s service) CompleteInstanceSetup(ctx context.Context, accessToken string, in models.CompleteInstanceSetupInput) error {

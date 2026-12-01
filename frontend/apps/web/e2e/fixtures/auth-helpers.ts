@@ -142,29 +142,6 @@ export type RegisterPayload = {
 	locale: string;
 };
 
-export async function fetchPolicyInviteOnly(request: APIRequestContext): Promise<boolean> {
-	const res = await request.get(`${E2E_API_BASE}/auth/setup-status`);
-	expect(res.ok(), await res.text()).toBeTruthy();
-	const data = await parseEnvelope<{ invite_only?: boolean }>(res);
-	return data.invite_only === true;
-}
-
-export async function fetchTurnstileRequired(request: APIRequestContext): Promise<boolean> {
-	const res = await request.get(`${E2E_API_BASE}/auth/setup-status`);
-	expect(res.ok(), await res.text()).toBeTruthy();
-	const data = await parseEnvelope<{ turnstile_required?: boolean }>(res);
-	return data.turnstile_required === true;
-}
-
-export async function expectGoogleStartForbiddenForSignUp(
-	request: APIRequestContext,
-): Promise<void> {
-	const res = await request.get(`${E2E_API_BASE}/auth/google?next=/sign-up`, { maxRedirects: 0 });
-	expect([302, 303, 307]).toContain(res.status());
-	const location = res.headers().location ?? "";
-	expect(location).toContain("/forbidden");
-}
-
 export async function expectRegisterVerifyRequiresCaptcha(
 	request: APIRequestContext,
 	challengeId: string,

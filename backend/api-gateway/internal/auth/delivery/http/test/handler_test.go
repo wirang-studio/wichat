@@ -871,53 +871,12 @@ func TestGoogleStartRejectsMissingTurnstileWhenEnabled(t *testing.T) {
 	}
 }
 
-func TestGoogleStartInviteOnlyBlocksSignUpReturn(t *testing.T) {
-	called := false
-	handler := authdelivery.NewHandler(testClients(msUserFakes{Auth: fakeAuth{
-		googleStart: func(context.Context, *userv1.GoogleStartRequest) (*userv1.GoogleStartResponse, error) {
-			called = true
-			return nil, nil
-		},
-	}}), testLog(), false, "http://localhost:8080").WithInviteOnly(true)
-
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/google?next=/sign-up", nil)
-	rec := httptest.NewRecorder()
-	handler.GoogleStart(rec, req)
-
-	if called {
-		t.Fatal("expected gateway to block before gRPC")
-	}
-	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "http://localhost:8080/forbidden" {
-		t.Fatalf("status %d location %q", rec.Code, rec.Header().Get("Location"))
-	}
-}
-
-func TestGoogleStartInviteOnlyAllowsInviteReturn(t *testing.T) {
-	handler := authdelivery.NewHandler(testClients(msUserFakes{Auth: fakeAuth{
-		googleStart: func(context.Context, *userv1.GoogleStartRequest) (*userv1.GoogleStartResponse, error) {
-			return &userv1.GoogleStartResponse{
-				AuthorizationUrl: "https://accounts.google.com/o/oauth2/auth",
-				State:            "state-1",
-				CodeVerifier:     "verifier-1",
-			}, nil
-		},
-	}}), testLog(), false, "http://localhost:8080").WithInviteOnly(true)
-
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/google?next=/invite/abcdefgh", nil)
-	rec := httptest.NewRecorder()
-	handler.GoogleStart(rec, req)
-
-	if rec.Code != http.StatusFound || !strings.Contains(rec.Header().Get("Location"), "accounts.google.com") {
-		t.Fatalf("status %d location %q", rec.Code, rec.Header().Get("Location"))
-	}
-}
-
 func TestGoogleCallbackRegistrationClosedRedirectsForbidden(t *testing.T) {
 	handler := authdelivery.NewHandler(testClients(msUserFakes{Auth: fakeAuth{
 		googleFinish: func(context.Context, *userv1.GoogleFinishRequest) (*userv1.GoogleFinishResponse, error) {
 			return nil, status.Error(codes.PermissionDenied, string(exception.MsgRegistrationClosed))
 		},
-	}}), testLog(), false, "http://localhost:8080").WithInviteOnly(true)
+	}}), testLog(), false, "http://localhost:8080")
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/google/callback?code=abc&state=state-1", nil)
 	req.AddCookie(&http.Cookie{Name: "wichat_oauth", Value: "state-1.verifier-1"})

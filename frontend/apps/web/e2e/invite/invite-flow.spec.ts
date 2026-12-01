@@ -13,7 +13,6 @@ import {
 	previewInviteApi,
 	sendGroupInvitesByUserId,
 } from "../fixtures/invite-helpers";
-import { fetchTurnstileRequired } from "../fixtures/auth-helpers";
 import { E2E_API_BASE } from "../fixtures/api-helpers";
 
 function uniqueName(prefix: string): string {
@@ -46,7 +45,7 @@ test.describe("invite flow", () => {
 	});
 
 	test("redeem requires captcha when turnstile enabled", async ({ request }) => {
-		test.skip(!(await fetchTurnstileRequired(request)), "Turnstile not enabled on gateway");
+		test.skip(process.env.NEXT_PUBLIC_TURNSTILE_ENABLED !== "true", "Turnstile not enabled");
 		const joinerOnly = await createTestUser(request, "inv_cap", "Captcha Joiner");
 		const res = await request.post(`${E2E_API_BASE}/invites/redeem`, {
 			headers: { Authorization: `Bearer ${joinerOnly.accessToken}` },

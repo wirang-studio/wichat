@@ -7,10 +7,8 @@ import { WiChatDialogFooter } from "@/components/ui/wichat-dialog";
 import { shareDialogFooterButtonClass } from "@/features/invite/lib/share-dialog-chrome";
 import { authSubmitClass, authSubmitGhostClass } from "@/lib/form-field-styles";
 import { cn } from "@/lib/utils";
-import type { RegistrationMode } from "@wichat/contracts/auth";
 
 type ShareDialogFooterProps = {
-	currentMode: RegistrationMode | undefined;
 	onCopyLink: () => void;
 	copyDisabled: boolean;
 	linkCopied?: boolean;
@@ -18,25 +16,13 @@ type ShareDialogFooterProps = {
 };
 
 export function ShareDialogFooter({
-	currentMode,
 	onCopyLink,
 	copyDisabled,
 	linkCopied = false,
 	showCopy,
 }: ShareDialogFooterProps) {
 	const { t } = useTranslation();
-	const mode = currentMode ?? "invite_only";
-
-	const labelFor = (m: RegistrationMode) => {
-		switch (m) {
-			case "open":
-				return t("invite.access_open");
-			case "approval_required":
-				return t("invite.access_approval");
-			default:
-				return t("invite.access_invite_only");
-		}
-	};
+	const accessLabel = t("invite.access_invite_only");
 
 	return (
 		<WiChatDialogFooter>
@@ -47,10 +33,10 @@ export function ShareDialogFooter({
 						shareDialogFooterButtonClass,
 						"inline-flex items-center gap-2",
 					)}
-					aria-label={t("invite.access_policy_label", { mode: labelFor(mode) })}
+					aria-label={t("invite.access_policy_label", { mode: accessLabel })}
 				>
 					<Lock className="size-4 shrink-0" aria-hidden />
-					<span className="truncate">{labelFor(mode)}</span>
+					<span className="truncate">{accessLabel}</span>
 				</div>
 
 				{showCopy ? (

@@ -32,18 +32,6 @@ func (s *Server) WithActivityLog(activitySvc activitysvc.Service) *Server {
 	return s
 }
 
-func (s *Server) SetupStatus(ctx context.Context, _ *userv1.SetupStatusRequest) (*userv1.SetupStatusResponse, error) {
-	out, err := s.svc.SetupStatus(ctx)
-	if err != nil {
-		return nil, responsegrpc.ToStatus(err)
-	}
-
-	return &userv1.SetupStatusResponse{
-		RegistrationMode: out.RegistrationMode,
-		MfaEnabled:       out.MfaEnabled,
-	}, nil
-}
-
 func (s *Server) CompleteInstanceSetup(ctx context.Context, req *userv1.CompleteInstanceSetupRequest) (*userv1.CompleteInstanceSetupResponse, error) {
 	in := models.CompleteInstanceSetupInput{
 		Name:             req.GetName(),

@@ -4,7 +4,6 @@ import {
 	e2eAuthSeedingAvailable,
 	expectForgotPasswordVerifyRequiresCaptcha,
 	expectForgotPasswordWrongCode,
-	fetchTurnstileRequired,
 	forgotPasswordRequest,
 	forgotPasswordReset,
 	forgotPasswordVerify,
@@ -19,12 +18,8 @@ test.describe("auth forgot-password e2e", () => {
 	let resetToken = "";
 
 	test.describe("forgot password flow", () => {
-		test("forgot-password page loads and setup-status succeeds", async ({ page }) => {
-			const setupStatus = page.waitForResponse(
-				(res) => res.url().includes("/auth/setup-status") && res.ok(),
-			);
+		test("forgot-password page loads", async ({ page }) => {
 			await page.goto("/forgot-password");
-			await setupStatus;
 			await expect(
 				page.getByRole("heading", { name: /reset|forgot|lupa|password|kata sandi/i }),
 			).toBeVisible();
@@ -50,7 +45,7 @@ test.describe("auth forgot-password e2e", () => {
 
 		test("verify requires captcha when turnstile enabled", async ({ request }) => {
 			test.skip(!suiteUser, "needs seeded user");
-			test.skip(!(await fetchTurnstileRequired(request)), "Turnstile not enabled on gateway");
+			test.skip(process.env.NEXT_PUBLIC_TURNSTILE_ENABLED !== "true", "Turnstile not enabled");
 			const code = waitDevOtpForPasswordReset(resetEmail) ?? "ABCDEF";
 			await expectForgotPasswordVerifyRequiresCaptcha(request, resetEmail, code);
 		});
@@ -60,7 +55,7 @@ test.describe("auth forgot-password e2e", () => {
 			test.skip(!suiteUser, "needs seeded user");
 			test.skip(!e2eAuthSeedingAvailable(), "Redis required for dev OTP shadow");
 			test.skip(
-				await fetchTurnstileRequired(request),
+				process.env.NEXT_PUBLIC_TURNSTILE_ENABLED === "true",
 				"Turnstile blocks API-only verify in this spec",
 			);
 

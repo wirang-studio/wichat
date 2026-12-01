@@ -83,6 +83,7 @@ func TestConfigValidateProduction(t *testing.T) {
 				c.Env = "production"
 				c.WebOrigin = "https://chat.example.com"
 				c.AuthJWTSecret = jwtSecret
+				c.MFAEnabled = true
 				c.MFAEncryptionKey = jwtSecret
 				c.InternalGrpcToken = "prod-grpc-secret"
 			},

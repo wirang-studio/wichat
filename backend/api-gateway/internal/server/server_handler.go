@@ -67,11 +67,8 @@ func (s *server) mapHandlers(mux *http.ServeMux, ms *microservices.Clients, rtHu
 
 	// APIs
 	dev := strings.EqualFold(strings.TrimSpace(s.cfg.Env), "development")
-	authdelivery.Register(mux, authdelivery.NewHandler(ms, s.log, s.cfg.SecureCookies(), s.cfg.WebOrigin, s.cfg.TurnstileVerifySecret()).
-		WithInviteOnly(s.cfg.InviteOnly), dev)
-	userdelivery.Register(mux, userdelivery.NewHandler(ms, s.log, s.cfg.TurnstileClientSiteKey()).
-		WithTurnstileRequired(s.cfg.TurnstileEnabled).
-		WithInviteOnly(s.cfg.InviteOnly).
+	authdelivery.Register(mux, authdelivery.NewHandler(ms, s.log, s.cfg.SecureCookies(), s.cfg.WebOrigin, s.cfg.TurnstileVerifySecret()), dev)
+	userdelivery.Register(mux, userdelivery.NewHandler(ms, s.log).
 		WithPresenceBroadcaster(rtHub))
 	groupdelivery.Register(mux, groupdelivery.NewHandler(ms, s.log))
 	groupmemberdelivery.Register(mux, groupmemberdelivery.NewHandler(ms, s.log))

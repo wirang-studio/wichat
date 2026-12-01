@@ -11,7 +11,6 @@ import (
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 	authrepo "github.com/wichat/wichat/backend/ms-user/internal/auth/repository"
-	inviterepo "github.com/wichat/wichat/backend/ms-user/internal/invite/repository"
 	"github.com/wichat/wichat/backend/ms-user/internal/models"
 	activitysvc "github.com/wichat/wichat/backend/ms-user/internal/user-activity-log/service"
 	userrepo "github.com/wichat/wichat/backend/ms-user/internal/user/repository"
@@ -77,9 +76,7 @@ type service struct {
 	now        func() time.Time
 	dummy      string
 	google     google.Config
-	inviteOnly bool
 	mfaEnabled bool
-	invites    inviterepo.PgRepository
 }
 
 // Options overrides auth service wiring (tests and optional MFA).
@@ -90,9 +87,7 @@ type Options struct {
 	MFAKey     [32]byte
 	DevE2EOTP  bool
 	DevOTP     authrepo.DevOTPStore
-	InviteOnly bool
 	MFAEnabled *bool
-	Invites    inviterepo.PgRepository
 }
 
 // NewService builds the auth use cases. secret is the HMAC key and must be at least 32 bytes.
@@ -136,14 +131,10 @@ func NewService(
 
 	devE2EOTP := false
 	var devOTP authrepo.DevOTPStore
-	inviteOnly := false
 	mfaEnabled := true
-	var invites inviterepo.PgRepository
 	if opts != nil {
 		devE2EOTP = opts.DevE2EOTP
 		devOTP = opts.DevOTP
-		inviteOnly = opts.InviteOnly
-		invites = opts.Invites
 		if opts.MFAEnabled != nil {
 			mfaEnabled = *opts.MFAEnabled
 		}
@@ -167,9 +158,7 @@ func NewService(
 		now:        now,
 		dummy:      dummy,
 		google:     google.Prepare(googleCfg),
-		inviteOnly: inviteOnly,
 		mfaEnabled: mfaEnabled,
-		invites:    invites,
 	}, nil
 }
 
@@ -213,9 +202,6 @@ func (s service) Register(ctx context.Context, in models.RegisterInput) (*models
 		return nil, err
 	}
 
-	if err := s.assertRegistrationAllowed(ctx, email, in.InviteToken); err != nil {
-		return nil, err
-	}
 	if err := s.requireEmailAuth(); err != nil {
 		return nil, err
 	}
@@ -1109,16 +1095,6 @@ func (s service) GoogleFinish(ctx context.Context, code, verifier string, meta m
 		return nil, exception.Unauthenticated(exception.MsgGoogleDenied, nil)
 	}
 
-	if s.inviteOnly {
-		if _, err := s.users.FindUserByEmail(ctx, email); errors.Is(err, constants.ErrNotFound) {
-			if err := s.assertRegistrationAllowed(ctx, email, ""); err != nil {
-				return nil, err
-			}
-		} else if err != nil {
-			return nil, err
-		}
-	}
-
 	if err := s.sessions.DeleteExpired(ctx, s.now()); err != nil {
 		return nil, err
 	}
@@ -1167,46 +1143,6 @@ func (s service) GoogleFinish(ctx context.Context, code, verifier string, meta m
 
 func registerUnavailable() error {
 	return exception.InvalidInput(exception.MsgRegisterUnavailable, nil)
-}
-
-func (s service) assertRegistrationAllowed(ctx context.Context, email, inviteToken string) error {
-	if !s.inviteOnly {
-		return nil
-	}
-
-	n, err := s.users.CountUsers(ctx)
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return nil
-	}
-
-	token := strings.TrimSpace(inviteToken)
-	if token == "" {
-		return exception.PermissionDenied(exception.MsgRegistrationClosed, nil)
-	}
-	if s.invites == nil {
-		return exception.PermissionDenied(exception.MsgRegistrationClosed, nil)
-	}
-
-	row, err := s.invites.FindByToken(ctx, token)
-	if err != nil {
-		return exception.PermissionDenied(exception.MsgRegistrationClosed, nil)
-	}
-
-	now := s.now()
-	if row.RedeemedAt != nil || !row.ExpiresAt.After(now) {
-		return exception.PermissionDenied(exception.MsgRegistrationClosed, nil)
-	}
-	if row.Email != nil {
-		bound := strings.TrimSpace(*row.Email)
-		if bound != "" && !strings.EqualFold(bound, email) {
-			return exception.PermissionDenied(exception.MsgRegistrationClosed, nil)
-		}
-	}
-
-	return nil
 }
 
 func ensureAccountActive(user models.User) error {

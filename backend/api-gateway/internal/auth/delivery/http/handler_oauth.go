@@ -16,11 +16,6 @@ func (h handler) GoogleStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if h.inviteOnly && authHttp.OAuthSignupReturnBlocked(r.URL.Query().Get("next")) {
-		authHttp.RedirectForbidden(w, r, h.webOrigin)
-		return
-	}
-
 	// Service
 	out, err := h.ms.User.GRPC.Auth.GoogleStart(r.Context(), &userv1.GoogleStartRequest{})
 	if err != nil {

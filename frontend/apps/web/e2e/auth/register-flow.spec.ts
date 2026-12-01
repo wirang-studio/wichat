@@ -3,13 +3,9 @@ import { createTestUser } from "../fixtures/api-helpers";
 import { writeLoginSuiteUser } from "../fixtures/login-suite-user";
 import {
 	e2eAuthSeedingAvailable,
-	expectRegisterRejected,
-	expectGoogleStartForbiddenForSignUp,
 	expectRegisterUnavailable,
 	expectRegisterVerifyRequiresCaptcha,
 	expectVerifyRegisterRejected,
-	fetchPolicyInviteOnly,
-	fetchTurnstileRequired,
 	registerPasswordChallenge,
 	verifyRegisterCode,
 	waitDevOtpForChallenge,
@@ -40,17 +36,8 @@ test.describe("auth register e2e", () => {
 	let registerChallengeId = "";
 
 	test.describe("auth register flow", () => {
-		test("sign-up page loads and policy request succeeds", async ({ page, request }) => {
-			const inviteOnly = await fetchPolicyInviteOnly(request);
-			const setupStatus = page.waitForResponse(
-				(res) => res.url().includes("/auth/setup-status") && res.ok(),
-			);
+		test("sign-up page loads", async ({ page }) => {
 			await page.goto("/sign-up");
-			await setupStatus;
-			if (inviteOnly) {
-				await expect(page.getByRole("heading", { name: /^403$/ })).toBeVisible();
-				return;
-			}
 			await expect(
 				page.getByRole("heading", { name: /create your account|buat akun|register|daftar/i }),
 			).toBeVisible();
@@ -58,34 +45,19 @@ test.describe("auth register e2e", () => {
 
 		test("register returns email OTP challenge", async ({ request }) => {
 			test.skip(!e2eAuthSeedingAvailable(), "Redis required for dev OTP shadow");
-			test.skip(await fetchPolicyInviteOnly(request), "INVITE_ONLY enabled on gateway");
 			const body = registerPayload("regchal");
 			registerChallengeId = await registerPasswordChallenge(request, body);
 			expect(registerChallengeId.length).toBeGreaterThan(0);
 		});
 
-		test("register rejected without invite when INVITE_ONLY", async ({ request }) => {
-			test.skip(!(await fetchPolicyInviteOnly(request)), "INVITE_ONLY not enabled");
-			await expectRegisterRejected(request, registerPayload("invclosed"));
-		});
-
-		test("google start redirects to forbidden when INVITE_ONLY and sign-up return", async ({
-			request,
-		}) => {
-			test.skip(!(await fetchPolicyInviteOnly(request)), "INVITE_ONLY not enabled");
-			await expectGoogleStartForbiddenForSignUp(request);
-		});
-
 		test("register verify requires captcha when turnstile enabled", async ({ request }) => {
-			test.skip(!(await fetchTurnstileRequired(request)), "Turnstile not enabled on gateway");
-			test.skip(await fetchPolicyInviteOnly(request), "INVITE_ONLY enabled on gateway");
+			test.skip(process.env.NEXT_PUBLIC_TURNSTILE_ENABLED !== "true", "Turnstile not enabled");
 			test.skip(!registerChallengeId, "needs register challenge from prior test");
 			await expectRegisterVerifyRequiresCaptcha(request, registerChallengeId, "000000");
 		});
 
 		test("wrong OTP then same dev shadow code still verifies", async ({ request }) => {
 			test.skip(!e2eAuthSeedingAvailable(), "Redis required for dev OTP shadow");
-			test.skip(await fetchPolicyInviteOnly(request), "INVITE_ONLY enabled on gateway");
 			test.skip(!process.env.E2E_FULL_AUTH, "set E2E_FULL_AUTH=1 to run OTP verify");
 			const body = registerPayload("otp-retry");
 			const ch = await registerPasswordChallenge(request, body);
@@ -98,13 +70,11 @@ test.describe("auth register e2e", () => {
 		});
 
 		test("wrong register OTP code is rejected", async ({ request }) => {
-			test.skip(await fetchPolicyInviteOnly(request), "INVITE_ONLY enabled on gateway");
 			test.skip(!registerChallengeId, "needs register challenge from prior test");
 			await expectVerifyRegisterRejected(request, registerChallengeId, "ZZZZZZ");
 		});
 
 		test("register verify succeeds when dev Redis OTP shadow is available", async ({ request }) => {
-			test.skip(await fetchPolicyInviteOnly(request), "INVITE_ONLY enabled on gateway");
 			test.skip(!process.env.E2E_FULL_AUTH, "set E2E_FULL_AUTH=1 to run full OTP verify");
 			test.skip(!registerChallengeId, "needs register challenge from prior test");
 
@@ -118,7 +88,6 @@ test.describe("auth register e2e", () => {
 
 		test("duplicate email register returns neutral error", async ({ request }) => {
 			test.skip(!e2eAuthSeedingAvailable(), "Redis required for dev OTP shadow");
-			test.skip(await fetchPolicyInviteOnly(request), "INVITE_ONLY enabled on gateway");
 			test.skip(!process.env.E2E_FULL_AUTH, "set E2E_FULL_AUTH=1 for duplicate-email register");
 			const body = registerPayload("neutral-dup");
 			const ch = await registerPasswordChallenge(request, body);
@@ -131,7 +100,6 @@ test.describe("auth register e2e", () => {
 
 		test("second register challenge for same email is rejected", async ({ request }) => {
 			test.skip(!e2eAuthSeedingAvailable(), "Redis required for dev OTP shadow");
-			test.skip(await fetchPolicyInviteOnly(request), "INVITE_ONLY enabled on gateway");
 			const body = registerPayload("one-chal");
 			const ch = await registerPasswordChallenge(request, body);
 			test.skip(!ch, "register rate limited on gateway");
@@ -140,7 +108,6 @@ test.describe("auth register e2e", () => {
 		});
 
 		test("seeds login suite user for login-flow e2e", async ({ request }) => {
-			test.skip(await fetchPolicyInviteOnly(request), "INVITE_ONLY enabled on gateway");
 			test.skip(!e2eAuthSeedingAvailable(), "Redis required for dev OTP shadow");
 			const user = await createTestUser(request, "login_suite");
 			writeLoginSuiteUser(user);
