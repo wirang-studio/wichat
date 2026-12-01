@@ -1,21 +1,15 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { authSubmitBlocked } from "@/features/auth/lib/captcha-policy";
-import { instancePolicyQueryOpts } from "@/services/auth/auth.query";
+import { authSubmitBlocked, getTurnstileSiteKey } from "@/features/auth/lib/captcha-policy";
 
-/** Turnstile state for invite create/preview/redeem calls when instance policy requires it. */
+/** Turnstile state for invite create/preview/redeem calls when Turnstile is enabled. */
 export function useInviteTurnstile(active: boolean) {
-	const { data: policy, isSuccess: policyReady } = useQuery({
-		...instancePolicyQueryOpts(),
-		enabled: active,
-	});
 	const [token, setToken] = useState("");
 	const [resetKey, setResetKey] = useState(0);
 
-	const siteKey = policy?.turnstile_site_key ?? "";
-	const blocked = active && authSubmitBlocked(policy, policyReady, token);
+	const siteKey = getTurnstileSiteKey();
+	const blocked = active && authSubmitBlocked(token);
 	const turnstileField = token.trim() !== "" ? token.trim() : undefined;
 
 	const bumpReset = () => setResetKey((key) => key + 1);
@@ -26,7 +20,7 @@ export function useInviteTurnstile(active: boolean) {
 		setToken,
 		resetKey,
 		bumpReset,
-		captchaReady: active && policyReady && !blocked,
+		captchaReady: active && !blocked,
 		turnstileField,
 	};
 }

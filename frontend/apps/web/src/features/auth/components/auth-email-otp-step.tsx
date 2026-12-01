@@ -15,7 +15,6 @@ import { effectiveResendCooldownSec } from "@/features/auth/lib/resend-cooldown"
 import { ForgotPasswordResendCode } from "@/features/auth/forgot-password/forgot-password-resend-code";
 import { TurnstileWidget } from "@/features/auth/components/turnstile-widget";
 import { authSubmitBlocked } from "@/features/auth/lib/captcha-policy";
-import type { InstancePolicy } from "@wichat/contracts/auth";
 
 const OTP_LENGTH = 6;
 
@@ -47,8 +46,6 @@ type AuthEmailOtpStepProps = {
 	onSubmit: (code: string) => void;
 	onResend: () => void;
 	resendCooldownSec?: number;
-	policy?: InstancePolicy;
-	policyReady?: boolean;
 	turnstileSiteKey?: string;
 	turnstileToken?: string;
 	onTurnstileToken?: (token: string) => void;
@@ -67,8 +64,6 @@ export function AuthEmailOtpStep({
 	onSubmit,
 	onResend,
 	resendCooldownSec = 0,
-	policy,
-	policyReady = true,
 	turnstileSiteKey = "",
 	turnstileToken = "",
 	onTurnstileToken,
@@ -85,7 +80,7 @@ export function AuthEmailOtpStep({
 	});
 	const showVerifyError = error != null && !sameApiError(error, resendError);
 	const siteKey = turnstileSiteKey.trim();
-	const submitBlocked = authSubmitBlocked(policy, policyReady, turnstileToken);
+	const submitBlocked = authSubmitBlocked(turnstileToken);
 
 	return (
 		<Form {...form}>

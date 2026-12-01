@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQuery } from "@tanstack/react-query";
 import type { AuthChallenge, LoginRequest } from "@wichat/contracts/auth";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -38,8 +37,7 @@ import {
 	useResendLoginCodeMutation,
 	useVerifyLoginMutation,
 } from "@/services/auth/auth.mutation";
-import { instancePolicyQueryOpts } from "@/services/auth/auth.query";
-import { authSubmitBlocked } from "@/features/auth/lib/captcha-policy";
+import { authSubmitBlocked, getTurnstileSiteKey } from "@/features/auth/lib/captcha-policy";
 import { isMfaFeatureEnabled } from "@/features/auth/lib/mfa-policy";
 
 const LoginFormSchema = z.object({
@@ -54,8 +52,7 @@ export function LoginForm({ authReturnTo = "/" }: { authReturnTo?: string }) {
 	const login = useLoginMutation();
 	const verify = useVerifyLoginMutation();
 	const resend = useResendLoginCodeMutation();
-	const { data: policy, isSuccess: policyReady } = useQuery(instancePolicyQueryOpts());
-	const turnstileSiteKey = policy?.turnstile_site_key ?? "";
+	const turnstileSiteKey = getTurnstileSiteKey();
 	const [challenge, setChallenge] = useState<AuthChallenge | null>(null);
 	const [mfaChallenge, setMfaChallenge] = useState<AuthChallenge | null>(null);
 	const [resendCooldown, setResendCooldown] = useState(0);
@@ -63,9 +60,8 @@ export function LoginForm({ authReturnTo = "/" }: { authReturnTo?: string }) {
 	const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 	const [otpTurnstileToken, setOtpTurnstileToken] = useState("");
 	const [otpTurnstileResetKey, setOtpTurnstileResetKey] = useState(0);
-	const credentialBlocked = authSubmitBlocked(policy, policyReady, turnstileToken);
-	const visualBlocked = policyReady && credentialBlocked;
-	const mfaFeatureEnabled = isMfaFeatureEnabled(policy);
+	const credentialBlocked = authSubmitBlocked(turnstileToken);
+	const mfaFeatureEnabled = isMfaFeatureEnabled();
 	const form = useForm<LoginFormValues>({
 		resolver: zodResolver(LoginFormSchema),
 		defaultValues: { login: "", password: "" },
@@ -90,8 +86,6 @@ export function LoginForm({ authReturnTo = "/" }: { authReturnTo?: string }) {
 		return (
 			<AuthEmailOtpStep
 				challenge={challenge}
-				policy={policy}
-				policyReady={policyReady}
 				turnstileSiteKey={turnstileSiteKey}
 				turnstileToken={otpTurnstileToken}
 				onTurnstileToken={setOtpTurnstileToken}
@@ -156,7 +150,7 @@ export function LoginForm({ authReturnTo = "/" }: { authReturnTo?: string }) {
 				label={t("auth.google")}
 				authReturnTo={authReturnTo}
 				turnstileToken={turnstileToken}
-				disabled={visualBlocked}
+				disabled={credentialBlocked}
 			/>
 			<AuthOr label={t("auth.or")} />
 			<Form {...form}>
@@ -233,7 +227,7 @@ export function LoginForm({ authReturnTo = "/" }: { authReturnTo?: string }) {
 					) : null}
 					<Button
 						type="submit"
-						disabled={login.isPending || visualBlocked}
+						disabled={login.isPending || credentialBlocked}
 						className={turnstileSiteKey ? authSubmitClass : `mt-2 ${authSubmitClass}`}
 					>
 						{login.isPending ? t("login.submitting") : t("login.submit")}

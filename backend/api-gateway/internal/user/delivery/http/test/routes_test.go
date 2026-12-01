@@ -10,8 +10,6 @@ import (
 
 type userRouteStub struct{}
 
-func (userRouteStub) SetupStatus(http.ResponseWriter, *http.Request)              {}
-func (userRouteStub) InstanceSetup(http.ResponseWriter, *http.Request)            {}
 func (userRouteStub) CheckUsername(http.ResponseWriter, *http.Request)            {}
 func (userRouteStub) SearchUsers(http.ResponseWriter, *http.Request)              {}
 func (userRouteStub) UploadAvatar(http.ResponseWriter, *http.Request)             {}
@@ -46,15 +44,7 @@ func (s userRouteStub) WithPresenceBroadcaster(userhttp.PresenceBroadcaster) use
 	return s
 }
 
-func (s userRouteStub) WithTurnstileRequired(bool) userhttp.Handler {
-	return s
-}
-
-func (s userRouteStub) WithInviteOnly(bool) userhttp.Handler {
-	return s
-}
-
-func TestRegisterMountsSetupStatus(t *testing.T) {
+func TestRegisterMountsMFARoutes(t *testing.T) {
 	mux := http.NewServeMux()
 	userhttp.Register(mux, userRouteStub{})
 
@@ -62,7 +52,6 @@ func TestRegisterMountsSetupStatus(t *testing.T) {
 		method string
 		path   string
 	}{
-		{http.MethodGet, "/api/v1/auth/setup-status"},
 		{http.MethodGet, "/api/v1/users/me/mfa"},
 		{http.MethodPost, "/api/v1/users/me/mfa/totp/begin"},
 		{http.MethodPost, "/api/v1/users/me/mfa/totp/confirm"},

@@ -28,8 +28,6 @@ func (routeStub) ForgotPasswordRequest(http.ResponseWriter, *http.Request) {}
 func (routeStub) ForgotPasswordVerify(http.ResponseWriter, *http.Request)  {}
 func (routeStub) ForgotPasswordReset(http.ResponseWriter, *http.Request)   {}
 
-func (s routeStub) WithInviteOnly(bool) authhttp.Handler { return s }
-
 func TestRegisterMountsLogin(t *testing.T) {
 	mux := http.NewServeMux()
 	authhttp.Register(mux, routeStub{}, true)

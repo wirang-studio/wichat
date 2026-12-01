@@ -31,10 +31,8 @@ import {
 	useBeginLoginWebAuthnMutation,
 	useVerifyLoginMfaMutation,
 } from "@/services/auth/auth.mutation";
-import { useQuery } from "@tanstack/react-query";
-import { instancePolicyQueryOpts } from "@/services/auth/auth.query";
 import { TurnstileWidget } from "@/features/auth/components/turnstile-widget";
-import { authSubmitBlocked } from "@/features/auth/lib/captcha-policy";
+import { authSubmitBlocked, getTurnstileSiteKey } from "@/features/auth/lib/captcha-policy";
 
 const TotpSchema = z.object({
 	code: z.string().regex(/^\d{6}$/, "validation.otp"),
@@ -77,8 +75,7 @@ export function AuthMfaStep({ challenge, onSuccess, onBack }: AuthMfaStepProps) 
 
 	const beginWebAuthn = useBeginLoginWebAuthnMutation();
 	const verifyMfa = useVerifyLoginMfaMutation();
-	const { data: policy, isSuccess: policyReady } = useQuery(instancePolicyQueryOpts());
-	const turnstileSiteKey = policy?.turnstile_site_key ?? "";
+	const turnstileSiteKey = getTurnstileSiteKey();
 	const [turnstileToken, setTurnstileToken] = useState("");
 	const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 	const resetTurnstile = useCallback(() => {
@@ -88,7 +85,7 @@ export function AuthMfaStep({ challenge, onSuccess, onBack }: AuthMfaStepProps) 
 		setTurnstileToken("");
 		setTurnstileResetKey((k) => k + 1);
 	}, [turnstileSiteKey]);
-	const mfaBlocked = authSubmitBlocked(policy, policyReady, turnstileToken);
+	const mfaBlocked = authSubmitBlocked(turnstileToken);
 	const turnstileField = turnstileToken.trim() !== "" ? turnstileToken : undefined;
 
 	const totpForm = useForm<z.infer<typeof TotpSchema>>({

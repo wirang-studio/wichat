@@ -10,22 +10,15 @@ func TestTurnstileVerifySecretToggle(t *testing.T) {
 	t.Parallel()
 
 	cfg := config.Defaults
+	cfg.TurnstileEnabled = true
 	cfg.TurnstileSecretKey = "secret-key"
-	cfg.TurnstileSiteKey = "site-key"
 	if got := cfg.TurnstileVerifySecret(); got != "secret-key" {
 		t.Fatalf("enabled: got %q", got)
-	}
-	if got := cfg.TurnstileClientSiteKey(); got != "site-key" {
-		t.Fatalf("enabled site key: got %q", got)
 	}
 
 	cfg.TurnstileEnabled = false
 	if got := cfg.TurnstileVerifySecret(); got != "" {
 		t.Fatalf("disabled verify secret: got %q", got)
-	}
-	cfg.TurnstileSiteKey = "site-key"
-	if got := cfg.TurnstileClientSiteKey(); got != "" {
-		t.Fatalf("disabled client site key: got %q", got)
 	}
 }
 

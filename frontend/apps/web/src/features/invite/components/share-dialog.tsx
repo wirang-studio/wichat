@@ -21,7 +21,6 @@ import type { RecipientChip } from "@/features/invite/lib/recipient-chip";
 import { parseEmailChip } from "@/features/invite/lib/recipient-chip";
 import { shareDialogShellClass } from "@/features/invite/lib/share-dialog-chrome";
 import { ShareDialogSection } from "@/features/invite/lib/share-dialog-section";
-import { instancePolicyQueryOpts } from "@/services/auth/auth.query";
 import { Q_MY_GROUPS } from "@/services/group/group.key";
 import { myGroupsQueryOpts } from "@/services/group/group.query";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
@@ -73,7 +72,6 @@ export function ShareDialog({ open, onOpenChange, target }: ShareDialogProps) {
 
 	const cursor = cursorStack[cursorStack.length - 1] ?? "";
 
-	const { data: policy } = useQuery({ ...instancePolicyQueryOpts(), enabled: open });
 	const captcha = useInviteTurnstile(open);
 	const { data: myGroups = [] } = useQuery({ ...myGroupsQueryOpts(), enabled: open });
 	const currentGroup = myGroups.find((g) => g.id === groupId);
@@ -272,7 +270,6 @@ export function ShareDialog({ open, onOpenChange, target }: ShareDialogProps) {
 				</ShareDialogSection>
 			</WiChatDialogBody>
 			<ShareDialogFooter
-				currentMode={policy?.registration_mode}
 				showCopy={canInviteAndCopy}
 				copyDisabled={linkCopied || inviteLinkQuery.isLoading}
 				linkCopied={linkCopied}

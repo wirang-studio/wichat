@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQuery } from "@tanstack/react-query";
 import { displayNameSchema, usernameSchema } from "@wichat/contracts/common";
 import type { AuthChallenge, RegisterRequest } from "@wichat/contracts/auth";
 import { Check, Loader2, X } from "lucide-react";
@@ -37,8 +36,7 @@ import {
 	useResendRegisterCodeMutation,
 	useVerifyRegisterMutation,
 } from "@/services/auth/auth.mutation";
-import { instancePolicyQueryOpts } from "@/services/auth/auth.query";
-import { authSubmitBlocked } from "@/features/auth/lib/captcha-policy";
+import { authSubmitBlocked, getTurnstileSiteKey } from "@/features/auth/lib/captcha-policy";
 import { checkUsername } from "@/services/auth/auth.service";
 
 const birthDaySchema = z.string().regex(/^\d{2}$/);
@@ -94,16 +92,15 @@ export function RegisterForm({
 	const register = useRegisterMutation();
 	const verify = useVerifyRegisterMutation();
 	const resend = useResendRegisterCodeMutation();
-	const { data: policy, isSuccess: policyReady } = useQuery(instancePolicyQueryOpts());
-	const turnstileSiteKey = policy?.turnstile_site_key ?? "";
+	const turnstileSiteKey = getTurnstileSiteKey();
 	const [challenge, setChallenge] = useState<AuthChallenge | null>(null);
 	const [resendCooldown, setResendCooldown] = useState(0);
 	const [turnstileToken, setTurnstileToken] = useState("");
 	const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 	const [otpTurnstileToken, setOtpTurnstileToken] = useState("");
 	const [otpTurnstileResetKey, setOtpTurnstileResetKey] = useState(0);
-	const credentialBlocked = authSubmitBlocked(policy, policyReady, turnstileToken);
-	const showGoogle = !policy?.invite_only || Boolean(inviteToken?.trim());
+	const credentialBlocked = authSubmitBlocked(turnstileToken);
+	const showGoogle = true;
 	const [usernameCheck, setUsernameCheck] = useState<{
 		query: string;
 		result: UsernameCheckState;
@@ -160,8 +157,6 @@ export function RegisterForm({
 		return (
 			<AuthEmailOtpStep
 				challenge={challenge}
-				policy={policy}
-				policyReady={policyReady}
 				turnstileSiteKey={turnstileSiteKey}
 				turnstileToken={otpTurnstileToken}
 				onTurnstileToken={setOtpTurnstileToken}
@@ -228,7 +223,7 @@ export function RegisterForm({
 						label={t("auth.google")}
 						authReturnTo={authReturnTo}
 						turnstileToken={turnstileToken}
-						disabled={policyReady && credentialBlocked}
+						disabled={credentialBlocked}
 					/>
 					<AuthOr label={t("auth.or")} />
 				</>
@@ -278,28 +273,30 @@ export function RegisterForm({
 							labelClassName={authFieldLabelClass}
 							inputClassName={authInputClass}
 						/>
-						{effectiveUsernameCheck.status === "checking" ? (
-							<p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-								<Loader2 className="size-3 shrink-0 animate-spin" aria-hidden />
-								<span>{t("register.username_checking")}</span>
-							</p>
-						) : null}
-						{effectiveUsernameCheck.status === "available" ? (
-							<p className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-500 dark:text-emerald-400">
-								<Check className="size-3.5 shrink-0" aria-hidden />
-								<span>
-									{t("register.username_available", {
-										username: effectiveUsernameCheck.normalized,
-									})}
-								</span>
-							</p>
-						) : null}
-						{effectiveUsernameCheck.status === "taken" ? (
-							<p className="flex items-center gap-1.5 text-[11px] font-medium text-destructive">
-								<X className="size-3.5 shrink-0" aria-hidden />
-								<span>{t("register.username_taken")}</span>
-							</p>
-						) : null}
+						<div aria-live="polite" aria-atomic="true">
+							{effectiveUsernameCheck.status === "checking" ? (
+								<p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+									<Loader2 className="size-3 shrink-0 animate-spin" aria-hidden />
+									<span>{t("register.username_checking")}</span>
+								</p>
+							) : null}
+							{effectiveUsernameCheck.status === "available" ? (
+								<p className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-500 dark:text-emerald-400">
+									<Check className="size-3.5 shrink-0" aria-hidden />
+									<span>
+										{t("register.username_available", {
+											username: effectiveUsernameCheck.normalized,
+										})}
+									</span>
+								</p>
+							) : null}
+							{effectiveUsernameCheck.status === "taken" ? (
+								<p className="flex items-center gap-1.5 text-[11px] font-medium text-destructive">
+									<X className="size-3.5 shrink-0" aria-hidden />
+									<span>{t("register.username_taken")}</span>
+								</p>
+							) : null}
+						</div>
 					</div>
 					<TextField
 						control={form.control}
@@ -351,7 +348,7 @@ export function RegisterForm({
 							register.isPending ||
 							effectiveUsernameCheck.status === "checking" ||
 							effectiveUsernameCheck.status === "taken" ||
-							(policyReady && credentialBlocked)
+							credentialBlocked
 						}
 						className={turnstileSiteKey ? authSubmitClass : `mt-2 ${authSubmitClass}`}
 					>

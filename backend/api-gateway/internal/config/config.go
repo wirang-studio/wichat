@@ -62,7 +62,6 @@ type Config struct {
 	TurnstileSiteKey   string         `mapstructure:"turnstile_site_key"`
 	TurnstileSecretKey string         `mapstructure:"turnstile_secret_key"`
 	InternalGrpcToken  string         `mapstructure:"internal_grpc_token"`
-	InviteOnly         bool           `mapstructure:"invite_only"`
 	Microservices      utils.Settings `mapstructure:",squash"`
 }
 
@@ -79,7 +78,7 @@ var Defaults = Config{
 	KafkaChatEventsTopic:       "chat-events",
 	KafkaRealtimeConsumerGroup: "api-gateway-realtime",
 	InstanceID:                 "local",
-	TurnstileEnabled:           true,
+	TurnstileEnabled:           false,
 	Microservices:              utils.DefaultSettings,
 	InternalGrpcToken:          "dev-internal-grpc-token",
 }
@@ -117,14 +116,6 @@ func (c Config) TurnstileVerifySecret() string {
 		return ""
 	}
 	return strings.TrimSpace(c.TurnstileSecretKey)
-}
-
-// TurnstileClientSiteKey is exposed to the web client; empty when Turnstile is disabled.
-func (c Config) TurnstileClientSiteKey() string {
-	if !c.TurnstileEnabled {
-		return ""
-	}
-	return strings.TrimSpace(c.TurnstileSiteKey)
 }
 
 // KafkaConfig maps gateway config onto the wi-shared Kafka consumer config.

@@ -31,11 +31,6 @@ func TestUserGRPCServer(t *testing.T) {
 	srv := usergrpc.NewServer(userSvc).WithActivityLog(actSvc)
 	ctx := context.Background()
 
-	statusRes, err := srv.SetupStatus(ctx, &userv1.SetupStatusRequest{})
-	if err != nil || statusRes.GetRegistrationMode() == "" {
-		t.Fatalf("SetupStatus: %v, res: %+v", err, statusRes)
-	}
-
 	checkRes, err := srv.CheckUsername(ctx, &userv1.CheckUsernameRequest{Username: "fresh.user"})
 	if err != nil || !checkRes.GetAvailable() || checkRes.GetNormalized() != "fresh.user" {
 		t.Fatalf("CheckUsername: %v, res: %+v", err, checkRes)

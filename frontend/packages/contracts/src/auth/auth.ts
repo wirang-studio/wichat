@@ -41,27 +41,6 @@ export type ResendEmailCodeResponse = z.infer<
 	typeof ResendEmailCodeResponseSchema
 >;
 
-export const RegistrationModeSchema = z.enum([
-	"invite_only",
-	"approval_required",
-	"open",
-]);
-export type RegistrationMode = z.infer<typeof RegistrationModeSchema>;
-
-export const InstancePolicySchema = z.object({
-	registration_mode: RegistrationModeSchema,
-	invite_only: z.boolean().optional().default(false),
-	turnstile_site_key: z.string().optional().default(""),
-	turnstile_required: z.boolean().optional().default(false),
-	mfa_enabled: z.boolean().optional().default(true),
-});
-export type InstancePolicy = z.infer<typeof InstancePolicySchema>;
-
-/** @deprecated Use InstancePolicySchema */
-export const SetupStatusSchema = InstancePolicySchema;
-/** @deprecated Use InstancePolicy */
-export type SetupStatus = InstancePolicy;
-
 export const CheckUsernameResponseSchema = z.object({
 	available: z.boolean(),
 	normalized: z.string(),

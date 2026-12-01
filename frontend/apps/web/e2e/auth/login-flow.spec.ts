@@ -39,12 +39,8 @@ test.describe("auth login e2e", () => {
 			expect(location).toMatch(/accounts\.google\.com|google/i);
 		});
 
-		test("sign-in page loads and submit stays disabled until policy loads", async ({ page }) => {
-			const setupStatus = page.waitForResponse(
-				(res) => res.url().includes("/auth/setup-status") && res.ok(),
-			);
+		test("sign-in page loads and submit is enabled", async ({ page }) => {
 			await page.goto("/sign-in");
-			await setupStatus;
 			const submit = page.getByRole("button", { name: /sign in|masuk/i });
 			await expect(submit).toBeEnabled();
 		});

@@ -80,22 +80,6 @@ type ResendEmailCodeData struct {
 	ResendAfterSeconds int32 `json:"resend_after_seconds"`
 }
 
-// SetupStatusBody is the JSON data for GET /api/v1/auth/setup-status (instance policy).
-type SetupStatusBody struct {
-	RegistrationMode  string `json:"registration_mode"`
-	InviteOnly        bool   `json:"invite_only"`
-	TurnstileSiteKey  string `json:"turnstile_site_key,omitempty"`
-	TurnstileRequired bool   `json:"turnstile_required,omitempty"`
-	MfaEnabled        bool   `json:"mfa_enabled"`
-}
-
-// InstanceSetupBody is POST /api/v1/auth/instance-setup.
-type InstanceSetupBody struct {
-	Name             string `json:"name"`
-	LogoURL          string `json:"logo_url"`
-	RegistrationMode string `json:"registration_mode"`
-}
-
 // CheckUsernameBody is GET /api/v1/users/check-username.
 type CheckUsernameBody struct {
 	Available  bool   `json:"available"`
@@ -1067,15 +1051,6 @@ func GRPCMessageCode(err error) string {
 	}
 
 	return string(parsed.Code)
-}
-
-// OAuthSignupReturnBlocked reports whether Google OAuth must not start a new signup when invite-only is on.
-func OAuthSignupReturnBlocked(returnPath string) bool {
-	path := SafeReturnPath(returnPath)
-	if strings.HasPrefix(path, "/invite/") {
-		return false
-	}
-	return path == "/sign-up"
 }
 
 // SafeReturnPath allows only same-app absolute paths (no open redirect).

@@ -51,48 +51,6 @@ func codeOf(t *testing.T, err error) string {
 	return string(ex.Code)
 }
 
-func TestSetupStatusDefaultsBeforeWizard(t *testing.T) {
-	st := usermock.NewState()
-	_, _, _, userSvc, _, _ := testSupport.NewAuthService(t, st, nil)
-	ctx := context.Background()
-
-	status, err := userSvc.SetupStatus(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if status.RegistrationMode != constants.RegistrationOpen {
-		t.Fatalf("%+v", status)
-	}
-}
-
-func TestSetupStatusMfaDisabled(t *testing.T) {
-	st := usermock.NewState()
-	_, _, _, userSvc, _, _ := testSupport.NewAuthService(t, st, nil, false, false)
-	ctx := context.Background()
-
-	status, err := userSvc.SetupStatus(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if status.MfaEnabled {
-		t.Fatalf("expected mfa disabled, got %+v", status)
-	}
-}
-
-func TestSetupStatusInviteOnlyFromEnv(t *testing.T) {
-	st := usermock.NewState()
-	_, _, _, userSvc, _, _ := testSupport.NewAuthService(t, st, nil, true)
-	ctx := context.Background()
-
-	status, err := userSvc.SetupStatus(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if status.RegistrationMode != constants.RegistrationInviteOnly {
-		t.Fatalf("%+v", status)
-	}
-}
-
 func TestCheckUsernameAvailability(t *testing.T) {
 	st := usermock.NewState()
 	authSvc, notify, _, userSvc, _, _ := testSupport.NewAuthService(t, st, nil)
@@ -163,11 +121,6 @@ func TestCompleteInstanceSetupCreatesFirstGroup(t *testing.T) {
 	member, err := members.FindGroupMember(ctx, group.ID, owner.User.ID)
 	if err != nil || member.Role != constants.GroupRoleOwner {
 		t.Fatalf("membership: %+v err %v", member, err)
-	}
-
-	status, err := userSvc.SetupStatus(ctx)
-	if err != nil || status.RegistrationMode != constants.RegistrationOpen {
-		t.Fatalf("status: %v %+v", err, status)
 	}
 }
 

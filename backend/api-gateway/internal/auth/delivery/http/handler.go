@@ -30,7 +30,6 @@ type Handler interface {
 	ForgotPasswordRequest(w http.ResponseWriter, r *http.Request)
 	ForgotPasswordVerify(w http.ResponseWriter, r *http.Request)
 	ForgotPasswordReset(w http.ResponseWriter, r *http.Request)
-	WithInviteOnly(inviteOnly bool) Handler
 }
 
 type handler struct {
@@ -39,13 +38,6 @@ type handler struct {
 	secureCookie bool
 	webOrigin    string
 	turnstile    turnstile.Verifier
-	inviteOnly   bool
-}
-
-// WithInviteOnly mirrors INVITE_ONLY for OAuth redirect handling on the HTTP edge.
-func (h handler) WithInviteOnly(inviteOnly bool) Handler {
-	h.inviteOnly = inviteOnly
-	return h
 }
 
 // NewHandler wires auth HTTP to the ms-user client.
