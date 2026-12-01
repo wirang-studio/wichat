@@ -129,11 +129,15 @@ export function TurnstileWidget({ siteKey, resetKey = 0, onToken }: TurnstileWid
 		return null;
 	}
 
+	const reservedHeight = Math.round(TURNSTILE_BASE_HEIGHT * scale);
+
 	return (
 		<div
 			ref={outerRef}
 			className="my-2 w-0 min-w-full overflow-hidden"
-			style={scale < 1 ? { height: `${Math.round(TURNSTILE_BASE_HEIGHT * scale)}px` } : undefined}
+			style={
+				scale < 1 ? { height: `${reservedHeight}px` } : { minHeight: `${TURNSTILE_BASE_HEIGHT}px` }
+			}
 		>
 			<div
 				ref={containerRef}
