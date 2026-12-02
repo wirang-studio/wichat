@@ -1,7 +1,10 @@
 "use client";
 
+import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 import { useQueryClient } from "@tanstack/react-query";
-import { Download, Plus, Store } from "lucide-react";
+import { Compass, Download, Plus } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
 import { useChannelNavigation } from "@/features/channel/channel-navigation-provider";
 import { useTranslation } from "react-i18next";
 import { ICON_RAIL_WIDTH_PX } from "@/components/layout/shell-chrome-context";
@@ -10,13 +13,20 @@ import {
 	shellRailAsideInnerClass,
 	shellRailChromeState,
 } from "@/components/layout/shell-rail/shell-rail-aside";
-import { IconRailActionRow } from "@/components/layout/shell-rail/icon-rail-row";
-import { IconRailTooltipTile } from "@/components/layout/shell-rail/icon-rail-tile-button";
+import {
+	IconRailActionRow,
+	IconRailWorkspaceRow,
+} from "@/components/layout/shell-rail/icon-rail-row";
 import { useGroupOnboarding } from "@/features/group/group-onboarding-provider";
 import { GroupRailAddGroupContextMenu } from "@/features/shell/components/group-rail-add-group-context-menu";
+import {
+	createGroupRailTooltipHandle,
+	GroupRailHoverTooltip,
+	GroupRailTooltipTile,
+} from "@/features/shell/components/group-rail-hover-card";
 import { ShellGroupRailList } from "@/features/shell/components/shell-group-rail-list";
 import { useMyGroupsQuery } from "@/hooks/use-my-groups-query";
-import { APP_DOWNLOADS_PATH } from "@/lib/app-routes";
+import { APP_DISCOVERY_PATH, APP_DOWNLOADS_PATH } from "@/lib/app-routes";
 import { readLastChannel } from "@/lib/last-channel-storage";
 import { cn } from "@/lib/utils";
 import * as channelQuery from "@/services/channel/channel.query";
@@ -28,6 +38,7 @@ type ShellGroupRailProps = {
 	open: boolean;
 	activeGroupId?: string;
 	activeChannelId?: string;
+	onSelectGroup?: () => void;
 	className?: string;
 };
 
@@ -35,14 +46,20 @@ export function ShellGroupRail({
 	open,
 	activeGroupId,
 	activeChannelId,
+	onSelectGroup,
 	className,
 }: ShellGroupRailProps) {
 	const { t } = useTranslation();
+	const router = useRouter();
+	const pathname = usePathname();
 	const queryClient = useQueryClient();
 	const { navigateToChannel } = useChannelNavigation();
 	const { openOnboarding } = useGroupOnboarding();
 	const myGroups = useMyGroupsQuery();
 	const groups = myGroups.data ?? [];
+	const onDiscovery = !activeGroupId && pathname === APP_DISCOVERY_PATH;
+	const [tooltipHandle] = useState(createGroupRailTooltipHandle);
+	const [isDraggingGroup, setIsDraggingGroup] = useState(false);
 
 	const resolveChannelId = (groupId: string, defaultChannelId: string) => {
 		const last = readLastChannel();
@@ -61,59 +78,79 @@ export function ShellGroupRail({
 
 	const navigateGroup = (group: MyGroup) => {
 		if (group.id === activeGroupId) {
+			onSelectGroup?.();
 			return;
 		}
 		const channelId = resolveChannelId(group.id, group.default_channel_id);
 		void queryClient.prefetchQuery(channelQuery.groupChannelsQueryOpts(group.id));
 		navigateToChannel(group.id, channelId);
+		onSelectGroup?.();
 	};
 
 	return (
-		<aside
-			className={cn(shellRailAsideClass(), className)}
-			data-state={shellRailChromeState(open)}
-			aria-label={t("shell.group_rail_label")}
-			aria-hidden={!open}
-		>
-			<div className={shellRailAsideInnerClass()}>
-				<ShellGroupRailList
-					groups={groups}
-					activeGroupId={activeGroupId}
-					activeChannelId={activeChannelId}
-					onNavigate={navigateGroup}
-					onPrefetchGroup={prefetchGroupChannels}
-				/>
-			</div>
-			<div className={shellRailAsideInnerClass()}>
-				<IconRailActionRow>
-					<GroupRailAddGroupContextMenu
-						onJoin={() => openOnboarding("join")}
-						onCreate={() => openOnboarding("create")}
-					>
-						<IconRailTooltipTile
-							variant="muted"
-							label={t("shell.add_group")}
-							onClick={() => openOnboarding("pick")}
+		<TooltipPrimitive.Provider delay={0} closeDelay={0}>
+			<aside
+				className={cn(shellRailAsideClass(), className)}
+				data-state={shellRailChromeState(open)}
+				aria-label={t("shell.group_rail_label")}
+				aria-hidden={!open}
+			>
+				<div className={shellRailAsideInnerClass()}>
+					<ShellGroupRailList
+						groups={groups}
+						activeGroupId={activeGroupId}
+						activeChannelId={activeChannelId}
+						tooltipHandle={tooltipHandle}
+						onDraggingChange={setIsDraggingGroup}
+						onNavigate={navigateGroup}
+						onPrefetchGroup={prefetchGroupChannels}
+					/>
+				</div>
+				<div className={shellRailAsideInnerClass()}>
+					<IconRailActionRow>
+						<GroupRailAddGroupContextMenu
+							onJoin={() => openOnboarding("join")}
+							onCreate={() => openOnboarding("create")}
 						>
-							<Plus aria-hidden className="size-[18px]" strokeWidth={2} />
-						</IconRailTooltipTile>
-					</GroupRailAddGroupContextMenu>
-				</IconRailActionRow>
-				<IconRailActionRow>
-					<IconRailTooltipTile variant="muted" label={t("shell.marketplace")}>
-						<Store aria-hidden className="size-[18px]" strokeWidth={2} />
-					</IconRailTooltipTile>
-				</IconRailActionRow>
-				<IconRailActionRow>
-					<IconRailTooltipTile
-						variant="muted"
-						label={t("shell.download_apps")}
-						onClick={() => window.open(APP_DOWNLOADS_PATH, "_blank", "noopener,noreferrer")}
-					>
-						<Download aria-hidden className="size-[18px]" strokeWidth={2} />
-					</IconRailTooltipTile>
-				</IconRailActionRow>
-			</div>
-		</aside>
+							<GroupRailTooltipTile
+								variant="muted"
+								label={t("shell.add_group")}
+								tooltipHandle={tooltipHandle}
+								onClick={() => openOnboarding("pick")}
+							>
+								<Plus aria-hidden className="size-[18px]" strokeWidth={2} />
+							</GroupRailTooltipTile>
+						</GroupRailAddGroupContextMenu>
+					</IconRailActionRow>
+					<IconRailWorkspaceRow selected={onDiscovery}>
+						<GroupRailTooltipTile
+							variant={onDiscovery ? "primary" : "muted"}
+							label={t("shell.discovery")}
+							tooltipHandle={tooltipHandle}
+							aria-current={onDiscovery ? "page" : undefined}
+							onClick={() => {
+								if (!onDiscovery) {
+									router.push(APP_DISCOVERY_PATH);
+								}
+								onSelectGroup?.();
+							}}
+						>
+							<Compass aria-hidden className="size-[18px]" strokeWidth={2} />
+						</GroupRailTooltipTile>
+					</IconRailWorkspaceRow>
+					<IconRailActionRow>
+						<GroupRailTooltipTile
+							variant="muted"
+							label={t("shell.download_apps")}
+							tooltipHandle={tooltipHandle}
+							onClick={() => window.open(APP_DOWNLOADS_PATH, "_blank", "noopener,noreferrer")}
+						>
+							<Download aria-hidden className="size-[18px]" strokeWidth={2} />
+						</GroupRailTooltipTile>
+					</IconRailActionRow>
+				</div>
+			</aside>
+			<GroupRailHoverTooltip handle={tooltipHandle} disabled={isDraggingGroup} />
+		</TooltipPrimitive.Provider>
 	);
 }

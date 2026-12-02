@@ -116,7 +116,7 @@ test.describe("Group settings delete group", () => {
 		expect(deleteRes.ok()).toBeTruthy();
 
 		await expect(dialog).toBeHidden();
-		await expect(page).toHaveURL(/\/home(?:\?|$)/, { timeout: 15_000 });
+		await expect(page).toHaveURL(/\/discover(?:\?|$)/, { timeout: 15_000 });
 
 		const groupIds = await fetchMyGroupIds(request, owner);
 		expect(groupIds).toEqual([]);

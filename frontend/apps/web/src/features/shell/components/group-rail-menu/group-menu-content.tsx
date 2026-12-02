@@ -1,8 +1,9 @@
 "use client";
 
 import type { Group } from "@wichat/contracts/group";
-import { Fingerprint } from "lucide-react";
+import { Fingerprint, UserPlus } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useInviteDialog } from "@/features/invite/invite-dialog-provider";
 import { GroupRailMenuCheckboxItem } from "@/features/shell/components/group-rail-menu/group-rail-menu-checkbox-item";
 import { GroupRailMoveSubmenu } from "@/features/shell/components/group-rail-menu/group-rail-move-submenu";
 import { GroupRailMuteSubmenu } from "@/features/shell/components/group-rail-menu/group-rail-mute-submenu";
@@ -26,7 +27,9 @@ export function GroupMenuContent({
 }: GroupMenuContentProps) {
 	const { t } = useTranslation();
 	const kit = useGroupMenuKit();
+	const { openInvite } = useInviteDialog();
 	const {
+		canInvite,
 		showMemberLeave,
 		openLeaveDialog,
 		hideMutedChannels,
@@ -39,6 +42,26 @@ export function GroupMenuContent({
 
 	return (
 		<>
+			{canInvite ? (
+				<>
+					<kit.Item
+						className={menuItemClass}
+						onClick={() => {
+							openInvite({
+								scope: "group",
+								groupId: group.id,
+								groupName: group.name,
+							});
+							closeMenu();
+						}}
+					>
+						<UserPlus className="size-3.5 shrink-0 opacity-70" aria-hidden />
+						{t("shell.group_header_menu.invite")}
+					</kit.Item>
+					<kit.Separator className={menuSeparatorClass} />
+				</>
+			) : null}
+
 			<kit.Item className={menuItemClass} onClick={showComingSoon}>
 				{t("shell.group_rail_menu.mark_as_read")}
 			</kit.Item>

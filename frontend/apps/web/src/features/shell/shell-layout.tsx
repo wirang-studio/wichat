@@ -5,7 +5,10 @@ import { usePersistedShellRailOpen } from "@/hooks/use-persisted-shell-rail-open
 import { ShellMainPane } from "@/components/layout/shell-main-pane";
 import { shellChromeBodyClass } from "@/components/layout/shell-rail/shell-rail-aside";
 import { ShellRailTrack } from "@/components/layout/shell-rail/shell-rail-track";
-import { ShellChromeProvider } from "@/components/layout/shell-chrome-context";
+import {
+	ShellChromeProvider,
+	ShellRailOpenProvider,
+} from "@/components/layout/shell-chrome-context";
 import { ShellTopBar } from "@/components/layout/shell-top-bar";
 import { WorkspacePanel } from "@/components/layout/workspace-panel";
 import { ProductionChannelSidebar } from "@/features/channel/components/production-channel-sidebar";
@@ -33,46 +36,79 @@ function ShellInviteEffects() {
 	return null;
 }
 
-export function ShellLayout({ children, groupId, channelId, quickView }: ShellLayoutProps) {
+function ShellRailFrame({
+	groupId,
+	channelId,
+	inWorkspace,
+	children,
+}: {
+	groupId?: string;
+	channelId?: string;
+	inWorkspace: boolean;
+	children: ReactNode;
+}) {
 	const [railOpen, setRailOpen] = usePersistedShellRailOpen();
 
+	const closeMobileRail = () => {
+		if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) {
+			setRailOpen(false);
+		}
+	};
+
+	return (
+		<ShellRailOpenProvider railOpen={railOpen}>
+			<div className={shellChromeBodyClass(inWorkspace ? "relative" : undefined)}>
+				<ShellTopBar railOpen={railOpen} onRailOpenChange={setRailOpen} />
+
+				<ShellRailTrack
+					open={railOpen}
+					onClose={() => setRailOpen(false)}
+					rail={
+						<ShellGroupRail
+							open={railOpen}
+							activeGroupId={groupId}
+							activeChannelId={channelId}
+							onSelectGroup={closeMobileRail}
+						/>
+					}
+				>
+					<ShellMainPane railOpen={railOpen}>{children}</ShellMainPane>
+				</ShellRailTrack>
+			</div>
+		</ShellRailOpenProvider>
+	);
+}
+
+export function ShellLayout({ children, groupId, channelId, quickView }: ShellLayoutProps) {
 	const inWorkspace = Boolean(groupId && (channelId || quickView));
+
+	const workspaceContent =
+		inWorkspace && groupId ? (
+			<WorkspacePanel
+				groupId={groupId}
+				channelId={channelId}
+				quickView={quickView}
+				sidebar={
+					<ProductionChannelSidebar
+						groupId={groupId}
+						activeChannelId={channelId ?? ""}
+						activeQuickView={quickView}
+						panelResizeHandle
+					/>
+				}
+			>
+				<ShellMembershipGate groupId={groupId}>{children}</ShellMembershipGate>
+			</WorkspacePanel>
+		) : (
+			children
+		);
 
 	const chrome = (
 		<div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-background text-foreground">
-			<ShellChromeProvider railOpen={railOpen}>
-				<div className={shellChromeBodyClass(inWorkspace ? "relative" : undefined)}>
-					<ShellTopBar railOpen={railOpen} onRailOpenChange={setRailOpen} />
-
-					<ShellRailTrack
-						open={railOpen}
-						rail={
-							<ShellGroupRail open={railOpen} activeGroupId={groupId} activeChannelId={channelId} />
-						}
-					>
-						<ShellMainPane railOpen={railOpen}>
-							{inWorkspace && groupId ? (
-								<WorkspacePanel
-									groupId={groupId}
-									channelId={channelId}
-									quickView={quickView}
-									sidebar={
-										<ProductionChannelSidebar
-											groupId={groupId}
-											activeChannelId={channelId ?? ""}
-											activeQuickView={quickView}
-											panelResizeHandle
-										/>
-									}
-								>
-									<ShellMembershipGate groupId={groupId}>{children}</ShellMembershipGate>
-								</WorkspacePanel>
-							) : (
-								children
-							)}
-						</ShellMainPane>
-					</ShellRailTrack>
-				</div>
+			<ShellChromeProvider>
+				<ShellRailFrame groupId={groupId} channelId={channelId} inWorkspace={inWorkspace}>
+					{workspaceContent}
+				</ShellRailFrame>
 			</ShellChromeProvider>
 		</div>
 	);

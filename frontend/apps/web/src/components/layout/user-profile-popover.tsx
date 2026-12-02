@@ -213,7 +213,7 @@ export function UserProfilePopover({
 							</Menu.Trigger>
 							<Menu.Portal>
 								<WiChatMenuPositioner side="right" align="end" sideOffset={8}>
-									<Menu.Popup className="w-[248px] rounded-xl border border-border bg-card p-1.5 text-card-foreground shadow-elevated outline-none">
+									<Menu.Popup className="w-[248px] rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-elevated outline-none">
 										<div className="space-y-0.5">
 											{USER_STATUS_OPTIONS.map((option) => {
 												const selected = option.id === status;

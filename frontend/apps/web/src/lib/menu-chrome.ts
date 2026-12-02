@@ -6,8 +6,8 @@ export const menuPositionerClass = "z-[100] outline-none";
 /** Menus: use `WiChatMenuPositioner` / `WiChatContextMenuPositioner` (`components/ui/menu-positioner.tsx`) for viewport flip/shift. */
 
 export const menuPopupClass = cn(
-	"thin-scroll z-[100] w-max min-w-[13rem] max-w-[14.5rem] rounded-lg border border-border bg-card px-2 py-2.5 text-[13px] font-medium leading-snug",
-	"text-card-foreground shadow-elevated outline-none",
+	"thin-scroll z-[100] w-max min-w-[13rem] max-w-[14.5rem] rounded-lg border border-border bg-popover px-2 py-2.5 text-[13px] font-medium leading-snug",
+	"text-popover-foreground shadow-elevated outline-none",
 );
 
 export const menuItemClass = cn(

@@ -1,5 +1,8 @@
-/** Signed-in hub when the user has no group membership (create / join). */
-export const APP_HOME_PATH = "/home";
+/** Default signed-in discovery / fallback hub when no group is selected. */
+export const APP_DISCOVERY_PATH = "/discover";
+
+/** Alias for `APP_DISCOVERY_PATH` (legacy `/home` redirects to `/discover`). */
+export const APP_HOME_PATH = APP_DISCOVERY_PATH;
 
 export const APP_DOWNLOADS_PATH = "/downloads";
 

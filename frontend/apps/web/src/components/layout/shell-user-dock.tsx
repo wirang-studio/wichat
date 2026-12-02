@@ -7,7 +7,11 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { SetStatusDialog } from "@/components/layout/set-status-dialog";
-import { ICON_RAIL_WIDTH_PX, useShellChrome } from "@/components/layout/shell-chrome-context";
+import {
+	ICON_RAIL_WIDTH_PX,
+	useShellChrome,
+	useShellRailOpen,
+} from "@/components/layout/shell-chrome-context";
 import { useLivePresence } from "@/hooks/use-live-presence";
 import { CHANNEL_SIDEBAR_MIN_WIDTH } from "@/hooks/use-resizable-sidebar-width";
 import { UserProfileButton } from "@/components/layout/user-profile-button";
@@ -47,7 +51,8 @@ function initialsForName(name: string): string {
 
 export function ShellUserDock() {
 	const { t, i18n } = useTranslation();
-	const { railOpen, sidebarWidth } = useShellChrome();
+	const railOpen = useShellRailOpen();
+	const { sidebarWidth } = useShellChrome();
 	const { data: user } = useQuery(sessionQueryOpts());
 	const { manualStatus, avatarDot: avatarIndicator } = useLivePresence(Boolean(user));
 	const updatePresence = useUpdateMyPresenceMutation();
