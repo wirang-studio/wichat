@@ -97,19 +97,19 @@ func TestNewProducerWithAuthWiresTransport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 	go func() {
 		c, err := ln.Accept()
 		if err != nil {
 			return
 		}
-		c.Close()
+		_ = c.Close()
 	}()
 	conn, err := transport.Dial(t.Context(), "tcp", ln.Addr().String())
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	if _, isKafkaConn := conn.(*kafka.Conn); isKafkaConn {
 		t.Fatal("writer.Transport.Dial returned a *kafka.Conn, want a raw *net.TCPConn")
 	}
