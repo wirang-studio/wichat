@@ -15,7 +15,7 @@ export function WorkspaceHeaderIconButton({
 		<button
 			type="button"
 			className={cn(
-				"flex size-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground md:size-9",
+				"flex size-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground md:size-9",
 				className,
 			)}
 			{...props}
@@ -25,4 +25,4 @@ export function WorkspaceHeaderIconButton({
 	);
 }
 
-export const workspaceHeaderIconClass = "size-[19px] md:size-[17px]";
+export const workspaceHeaderIconClass = "size-5 md:size-[17px]";

@@ -41,7 +41,7 @@ export function ConversationHeader({
 	return (
 		<div
 			className={cn(
-				"flex h-[52px] shrink-0 items-center gap-3 bg-chat-surface px-4 md:h-[46px]",
+				"flex h-[calc(56px+env(safe-area-inset-top))] min-h-[56px] shrink-0 items-center gap-3 bg-chat-surface px-4 pt-[env(safe-area-inset-top)] md:h-[46px] md:min-h-[46px] md:pt-0",
 				showBottomDivider && "border-b border-black",
 			)}
 		>

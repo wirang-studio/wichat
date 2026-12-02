@@ -38,7 +38,7 @@ export function ShellTopBar({
 	return (
 		<header
 			className={cn(
-				"grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 bg-transparent px-3 py-1.5 text-sidebar-foreground md:grid-cols-[1fr_minmax(0,min(54vw,32rem))_1fr] md:gap-3 md:px-4 lg:grid-cols-[1fr_minmax(0,min(56vw,40rem))_1fr]",
+				"grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 bg-transparent px-3 pt-[calc(0.375rem+env(safe-area-inset-top))] pb-1.5 text-sidebar-foreground md:grid-cols-[1fr_minmax(0,min(54vw,32rem))_1fr] md:gap-3 md:px-4 md:py-1.5 lg:grid-cols-[1fr_minmax(0,min(56vw,40rem))_1fr]",
 				hiddenOnMobile && "hidden md:grid",
 				className,
 			)}

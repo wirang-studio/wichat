@@ -12,7 +12,7 @@ const SHELL_SEARCH_ICON_INSET = "left-3 md:left-5";
 const SHELL_SEARCH_PL = "pl-9 md:pl-11";
 
 const shellSearchFieldChrome = cn(
-	"h-9 w-full bg-[#f5f5f6] text-[13px] shadow-none",
+	"h-10 w-full bg-[#f5f5f6] text-base shadow-none md:h-9 md:text-[13px]",
 	"focus-visible:bg-[#f5f5f6] focus-visible:ring-0 dark:bg-[#242424] dark:focus-visible:bg-[#242424]",
 	SHELL_SEARCH_PAD_X,
 	SHELL_SEARCH_PL,
@@ -26,7 +26,7 @@ export const shellSearchFieldClass = cn(
 
 /** Open search: flat bottom — panel continues below as one block (matches context menu surface). */
 export const shellSearchFieldAttachedClass = cn(
-	"h-9 w-full rounded-t-md rounded-b-none border-0 bg-popover text-[13px] text-popover-foreground shadow-none",
+	"h-10 w-full rounded-t-md rounded-b-none border-0 bg-popover text-base text-popover-foreground shadow-none md:h-9 md:text-[13px]",
 	"focus-visible:border-0 focus-visible:ring-0",
 	SHELL_SEARCH_PAD_X,
 	SHELL_SEARCH_PL,

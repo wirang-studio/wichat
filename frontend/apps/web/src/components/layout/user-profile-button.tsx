@@ -42,11 +42,11 @@ export function UserProfileButton({
 				statusRingClassName={statusRingClassName}
 			/>
 			<div className="flex min-w-0 flex-1 flex-col gap-0.5">
-				<p className="truncate text-[14.5px] font-semibold leading-tight text-foreground md:text-[13px]">
+				<p className="truncate text-[15px] font-semibold leading-tight text-foreground md:text-[13px]">
 					{displayName}
 				</p>
 				<p
-					className="truncate text-xs leading-tight text-muted-foreground md:text-[11px]"
+					className="truncate text-[13px] leading-tight text-muted-foreground md:text-[11px]"
 					suppressHydrationWarning
 				>
 					{secondaryText}

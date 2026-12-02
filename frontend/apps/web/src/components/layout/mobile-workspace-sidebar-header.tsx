@@ -96,7 +96,7 @@ export function MobileWorkspaceSidebarHeader({
 	return (
 		<header
 			className={cn(
-				"flex h-[52px] w-full shrink-0 items-center justify-between gap-2 bg-sidebar px-3.5 text-sidebar-foreground",
+				"flex h-[calc(56px+env(safe-area-inset-top))] min-h-[56px] w-full shrink-0 items-center justify-between gap-2 bg-sidebar px-3.5 pt-[env(safe-area-inset-top)] text-sidebar-foreground",
 				className,
 			)}
 		>
