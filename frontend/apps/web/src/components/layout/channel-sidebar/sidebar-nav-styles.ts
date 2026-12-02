@@ -29,4 +29,4 @@ export const sidebarCategoryInnerButtonClass =
 
 export const sidebarRowTextClass = "truncate text-base md:text-sm";
 
-export const sidebarNestedListClass = "flex flex-col gap-0 pl-2.5";
+export const sidebarNestedListClass = "flex flex-col gap-0 md:pl-2.5";
