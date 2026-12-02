@@ -735,9 +735,8 @@ func (r pgRepository) ListLatestByChannelPublicIDs(ctx context.Context, channelP
 	var rows []models.ChannelLastMessageRow
 	err := r.db.NewSelect().
 		TableExpr("messages AS m").
-		ColumnExpr("DISTINCT ON (c.public_id) m.public_id, c.public_id AS channel_public_id, COALESCE(u.public_id, '') AS sender_public_id, m.body, m.created_at").
+		ColumnExpr("DISTINCT ON (c.public_id) m.public_id, c.public_id AS channel_public_id, m.author_id::text AS sender_public_id, m.body, m.created_at").
 		Join("JOIN channels AS c ON c.id = m.channel_id").
-		Join("LEFT JOIN users AS u ON u.id = m.author_id").
 		Where("c.public_id IN (?)", bun.List(channelPublicIDs)).
 		OrderExpr("c.public_id, m.channel_seq DESC, m.id DESC").
 		Scan(ctx, &rows)

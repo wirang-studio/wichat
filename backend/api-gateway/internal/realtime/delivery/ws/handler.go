@@ -216,6 +216,7 @@ func (h Handler) Realtime(w http.ResponseWriter, r *http.Request) {
 			isFirstHeartbeat := authedUserID == ""
 			authedUserID = tr.GetUserId()
 			userIDMu.Unlock()
+			h.hub.SetConnUser(conn, tr.GetUserId())
 			if isFirstHeartbeat || tr.GetEffectiveStatus() != tr.GetPreviousStatus() {
 				if selfPayload, mErr := json.Marshal(presenceUpdatedEvent{
 					Type:           "presence.updated",
