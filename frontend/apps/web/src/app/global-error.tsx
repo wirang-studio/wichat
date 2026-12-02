@@ -1,17 +1,12 @@
 "use client";
 
 import { I18nProvider } from "@wichat/i18n";
-import { Geist_Mono } from "next/font/google";
 import { useEffect } from "react";
 import { StatusScreen } from "@/components/status/status-screen";
 import { ThemeProvider } from "@/components/theme-provider";
 import { appSans } from "@/lib/fonts/app-sans";
+import { geistMono } from "@/lib/fonts/geist-mono";
 import "./globals.css";
-
-const geistMono = Geist_Mono({
-	variable: "--font-geist-mono",
-	subsets: ["latin"],
-});
 
 export default function GlobalErrorPage({
 	error,

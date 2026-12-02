@@ -1,18 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Geist_Mono } from "next/font/google";
 import { cookies } from "next/headers";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { LOCALE_COOKIE, localeFromCookie } from "@/integrations/i18n/locale";
 import { AppProviders } from "@/integrations/tanstack-query/providers";
 import { appSans } from "@/lib/fonts/app-sans";
+import { geistMono } from "@/lib/fonts/geist-mono";
 import { I18nProvider } from "@wichat/i18n";
 import "./globals.css";
-
-const geistMono = Geist_Mono({
-	variable: "--font-geist-mono",
-	subsets: ["latin"],
-});
 
 export const viewport: Viewport = {
 	width: "device-width",

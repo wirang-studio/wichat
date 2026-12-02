@@ -16,6 +16,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # Full history: cd-production.sh diffs each service's deployed
+          # image SHA against HEAD to decide what to deploy (selective CD).
+          fetch-depth: 0
 
       # Infra stack lives on host (/home/docker-dir/wichat-infra) — not touched here.
       - name: Deploy (git sync + Vault → env)
