@@ -67,7 +67,7 @@ export function SidebarFullRow({
 				onMouseEnter={onPrefetch}
 				onFocus={onPrefetchIntent}
 				className={cn(
-					"flex w-full items-start gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-sidebar-accent",
+					"flex w-full items-start gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-sidebar-accent md:py-2",
 					selected && "bg-sidebar-accent",
 				)}
 			>
@@ -78,9 +78,10 @@ export function SidebarFullRow({
 							alt={label}
 							initials={userInitials(label)}
 							size="md"
+							className="size-10 md:size-9"
 						/>
 					) : (
-						<div className="flex size-9 items-center justify-center rounded-full bg-muted/80 [&>*]:!size-9 [&>*]:!rounded-full">
+						<div className="flex size-10 items-center justify-center rounded-full bg-muted/80 md:size-9 [&>*]:!size-10 md:[&>*]:!size-9 [&>*]:!rounded-full">
 							{icon}
 						</div>
 					)}
@@ -90,20 +91,20 @@ export function SidebarFullRow({
 					<div className="flex items-center justify-between gap-2">
 						<span
 							className={cn(
-								"min-w-0 truncate text-[13.5px] leading-tight text-sidebar-foreground",
+								"min-w-0 truncate text-[15px] leading-tight text-sidebar-foreground md:text-[13.5px]",
 								selected || unread ? "font-semibold" : "font-medium",
 							)}
 						>
 							{label}
 						</span>
 						{timeLabel ? (
-							<span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+							<span className="shrink-0 text-xs tabular-nums text-muted-foreground md:text-[11px]">
 								{timeLabel}
 							</span>
 						) : null}
 					</div>
 
-					<p className="line-clamp-1 text-xs leading-snug text-muted-foreground">
+					<p className="line-clamp-1 text-[13px] leading-snug text-muted-foreground md:text-xs">
 						{lastMessage ? (
 							<>
 								{isMine ? <span className="font-medium text-foreground/90">You: </span> : null}

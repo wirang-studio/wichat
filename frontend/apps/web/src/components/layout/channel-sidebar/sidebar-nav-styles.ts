@@ -8,7 +8,7 @@ export function sidebarRowLabelClass(unread?: boolean) {
 }
 
 export const sidebarRowShellClass =
-	"group/row relative flex h-[36px] min-h-[36px] items-center rounded-md transition-colors hover:bg-sidebar-accent";
+	"group/row relative flex h-11 min-h-11 items-center rounded-md transition-colors hover:bg-sidebar-accent md:h-[36px] md:min-h-[36px]";
 
 export function sidebarRowMoreRailClass(menuOpen: boolean) {
 	return cn(
@@ -21,12 +21,12 @@ export const sidebarRowPersistentActionClass =
 	"absolute top-0 right-0 z-[1] flex h-full w-8 items-center justify-end pr-0.5";
 
 export const sidebarRowInnerButtonClass =
-	"flex h-[36px] min-h-[36px] w-full min-w-0 items-center gap-2 rounded-md px-1.5";
+	"flex h-11 min-h-11 w-full min-w-0 items-center gap-2.5 rounded-md px-2 md:h-[36px] md:min-h-[36px] md:gap-2 md:px-1.5";
 
 /** Category header: same row height, chevron flush left (items indent via nested list). */
 export const sidebarCategoryInnerButtonClass =
-	"flex h-[36px] min-h-[36px] w-full min-w-0 flex-1 items-center gap-1 rounded-md pl-0.5 pr-8";
+	"flex h-11 min-h-11 w-full min-w-0 flex-1 items-center gap-1 rounded-md pl-0.5 pr-8 md:h-[36px] md:min-h-[36px]";
 
-export const sidebarRowTextClass = "truncate text-sm";
+export const sidebarRowTextClass = "truncate text-[15px] md:text-sm";
 
 export const sidebarNestedListClass = "flex flex-col gap-0 pl-2.5";

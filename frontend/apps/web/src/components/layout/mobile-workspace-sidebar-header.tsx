@@ -96,7 +96,7 @@ export function MobileWorkspaceSidebarHeader({
 	return (
 		<header
 			className={cn(
-				"flex h-[46px] w-full shrink-0 items-center justify-between gap-2 bg-sidebar px-3 text-sidebar-foreground",
+				"flex h-[52px] w-full shrink-0 items-center justify-between gap-2 bg-sidebar px-3.5 text-sidebar-foreground",
 				className,
 			)}
 		>
@@ -112,7 +112,7 @@ export function MobileWorkspaceSidebarHeader({
 					</WorkspaceHeaderIconButton>
 				) : null}
 				{activeGroup?.name ? (
-					<span className="truncate select-none text-[15px] font-bold tracking-tight text-sidebar-foreground">
+					<span className="truncate select-none text-[17px] font-bold tracking-tight text-sidebar-foreground">
 						{activeGroup.name}
 					</span>
 				) : null}
