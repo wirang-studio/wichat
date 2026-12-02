@@ -290,26 +290,35 @@ type UpdateGroupProfileBody struct {
 
 // ChannelBody is channel metadata in JSON responses.
 type ChannelBody struct {
-	ID                    string   `json:"id"`
-	Name                  string   `json:"name"`
-	Type                  string   `json:"type"`
-	SidebarSection        string   `json:"sidebar_section"`
-	ImageURL              string   `json:"image_url"`
-	IsPrivate             bool     `json:"is_private"`
-	CategoryID            string   `json:"category_id"`
-	Position              int      `json:"position"`
-	SlowmodeSeconds       int      `json:"slowmode_seconds"`
-	ThreadSlowmodeSeconds int      `json:"thread_slowmode_seconds"`
-	ContentVisibility     string   `json:"content_visibility"`
-	ForumDefaultLayout    string   `json:"forum_default_layout"`
-	ForumSortOrder        string   `json:"forum_sort_order"`
-	ForumTagMatching      string   `json:"forum_tag_matching"`
-	BitrateKbps           int      `json:"bitrate_kbps"`
-	VideoQuality          string   `json:"video_quality"`
-	UserLimit             int      `json:"user_limit"`
-	RTCRegion             string   `json:"rtc_region"`
-	CallerPermissions     []string `json:"caller_permissions"`
-	DmPeerUserID          string   `json:"dm_peer_user_id,omitempty"`
+	ID                    string                  `json:"id"`
+	Name                  string                  `json:"name"`
+	Type                  string                  `json:"type"`
+	SidebarSection        string                  `json:"sidebar_section"`
+	ImageURL              string                  `json:"image_url"`
+	IsPrivate             bool                    `json:"is_private"`
+	CategoryID            string                  `json:"category_id"`
+	Position              int                     `json:"position"`
+	SlowmodeSeconds       int                     `json:"slowmode_seconds"`
+	ThreadSlowmodeSeconds int                     `json:"thread_slowmode_seconds"`
+	ContentVisibility     string                  `json:"content_visibility"`
+	ForumDefaultLayout    string                  `json:"forum_default_layout"`
+	ForumSortOrder        string                  `json:"forum_sort_order"`
+	ForumTagMatching      string                  `json:"forum_tag_matching"`
+	BitrateKbps           int                     `json:"bitrate_kbps"`
+	VideoQuality          string                  `json:"video_quality"`
+	UserLimit             int                     `json:"user_limit"`
+	RTCRegion             string                  `json:"rtc_region"`
+	CallerPermissions     []string                `json:"caller_permissions"`
+	DmPeerUserID          string                  `json:"dm_peer_user_id,omitempty"`
+	LastMessage           *ChannelLastMessageBody `json:"last_message,omitempty"`
+}
+
+// ChannelLastMessageBody summarizes the latest message in a channel for sidebar previews.
+type ChannelLastMessageBody struct {
+	ID          string `json:"id"`
+	SenderID    string `json:"sender_id"`
+	BodyPreview string `json:"body_preview"`
+	CreatedAt   string `json:"created_at"`
 }
 
 // UpdateGroupChannelBody is PATCH /api/v1/groups/{id}/channels/{channelId}.

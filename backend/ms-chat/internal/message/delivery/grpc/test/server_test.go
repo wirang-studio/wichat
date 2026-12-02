@@ -27,6 +27,15 @@ func (stubService) ResolveMessageChannelSeq(context.Context, *models.ResolveMess
 	}, nil
 }
 
+func (stubService) GetLatestChannelMessages(context.Context, *models.GetLatestChannelMessagesInput) ([]models.ChannelLastMessage, error) {
+	return []models.ChannelLastMessage{{
+		ID:          "m1",
+		ChannelID:   "bbbbbbbbbbbbbbbbbbbbbbbb",
+		SenderID:    "u1",
+		BodyPreview: "latest",
+	}}, nil
+}
+
 func TestListChannelMessages_deliveryBind(t *testing.T) {
 	srv := messagegrpc.NewServer(stubService{})
 	res, err := srv.ListChannelMessages(context.Background(), &chatv1.ListChannelMessagesRequest{
@@ -54,6 +63,21 @@ func TestResolveMessageChannelSeq_deliveryBind(t *testing.T) {
 		t.Fatal(err)
 	}
 	if res.GetChannelSeq() != 99 || res.GetMessageId() != "m1" {
+		t.Fatalf("unexpected %+v", res)
+	}
+}
+
+func TestGetLatestChannelMessages_deliveryBind(t *testing.T) {
+	srv := messagegrpc.NewServer(stubService{})
+	res, err := srv.GetLatestChannelMessages(context.Background(), &chatv1.GetLatestChannelMessagesRequest{
+		AccessToken: "tok",
+		GroupId:     "aaaaaaaaaaaaaaaaaaaaaaaa",
+		ChannelIds:  []string{"bbbbbbbbbbbbbbbbbbbbbbbb"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.GetMessages()) != 1 || res.GetMessages()[0].GetBodyPreview() != "latest" {
 		t.Fatalf("unexpected %+v", res)
 	}
 }

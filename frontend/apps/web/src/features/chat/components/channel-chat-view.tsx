@@ -798,7 +798,7 @@ function ChannelChatViewBody({
 	return (
 		<div className="relative flex h-full min-w-0 flex-1 flex-col bg-chat-surface text-foreground">
 			{!embedInWorkspace ? (
-				<div className="lg:hidden">
+				<div className="md:hidden">
 					<ConversationHeader active={active} onOpenSidebar={onOpenSidebar} />
 				</div>
 			) : null}

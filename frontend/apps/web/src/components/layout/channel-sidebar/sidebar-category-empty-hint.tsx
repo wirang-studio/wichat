@@ -12,7 +12,7 @@ export function SidebarCategoryEmptyHint({ children, className }: SidebarCategor
 		<p
 			className={cn(
 				sidebarNestedListClass,
-				"py-1.5 text-[12px] leading-snug text-muted-foreground lg:text-[13px]",
+				"py-1.5 text-[13px] leading-snug text-muted-foreground",
 				className,
 			)}
 		>

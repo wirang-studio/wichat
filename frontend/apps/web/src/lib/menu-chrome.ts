@@ -32,8 +32,7 @@ export const menuDropdownTriggerChevronClass = "size-3.5 shrink-0 text-muted-for
 
 /** Matches `WorkspaceGroupHeaderMenu` title dropdown trigger. */
 export const menuDropdownTriggerClass = cn(
-	"flex h-fit w-fit max-w-full min-w-0 items-center gap-1.5 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-sidebar-accent",
-	"min-h-[34px] lg:min-h-[36px] lg:h-[36px]",
+	"flex h-[34px] min-h-[34px] w-fit max-w-full min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-left transition-colors hover:bg-sidebar-accent",
 );
 
 export const menuDropdownTriggerOpenClass = "bg-sidebar-accent";

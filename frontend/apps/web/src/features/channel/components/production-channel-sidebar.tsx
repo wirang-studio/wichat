@@ -22,7 +22,7 @@ import {
 } from "@dnd-kit/sortable";
 import { type Channel, creatableChannelKindSchema } from "@wichat/contracts/chat/channel";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AtSign, Compass, FileText, Users } from "lucide-react";
+import { AtSign, Clock, Compass, FileText, LayoutGrid, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useChannelNavigation } from "@/features/channel/channel-navigation-provider";
 import { groupMentionsUnreadCountQueryOpts } from "@/services/mentions/mentions.query";
@@ -30,9 +30,17 @@ import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { ChannelListIcon } from "@/components/layout/channel-list-icon";
+import {
+	MobileQuickViewsStrip,
+	type QuickViewStripItem,
+} from "@/components/layout/channel-sidebar/mobile-quick-views-strip";
+import { useShellChrome } from "@/components/layout/shell-chrome-context";
 import { SidebarCategoryContextMenu } from "@/components/layout/channel-sidebar/sidebar-category-context-menu";
 import { SidebarCategoryEmptyHint } from "@/components/layout/channel-sidebar/sidebar-category-empty-hint";
 import { SidebarCategoryRow } from "@/components/layout/channel-sidebar/sidebar-category-row";
+import { SidebarFullRow } from "@/components/layout/channel-sidebar/sidebar-full-row";
+import { SidebarStaticCategoryRow } from "@/components/layout/channel-sidebar/sidebar-static-category-row";
+import { useIsMobileViewport, useSidebarViewMode } from "@/lib/sidebar-view-mode-storage";
 import { SidebarChannelRow } from "@/components/layout/channel-sidebar/sidebar-channel-row";
 import { SidebarNavItem } from "@/components/layout/channel-sidebar/sidebar-nav-item";
 import {
@@ -95,7 +103,23 @@ export function ProductionChannelSidebar({
 	const queryClient = useQueryClient();
 	const { t } = useTranslation();
 	const router = useRouter();
-	const { navigateToChannel, navigateToQuickView } = useChannelNavigation();
+	const { navigateToChannel: rawNavigateToChannel, navigateToQuickView: rawNavigateToQuickView } =
+		useChannelNavigation();
+	const { setMobilePane } = useShellChrome();
+	const navigateToChannel = useCallback(
+		(targetGroupId: string, targetChannelId: string) => {
+			setMobilePane("detail");
+			rawNavigateToChannel(targetGroupId, targetChannelId);
+		},
+		[rawNavigateToChannel, setMobilePane],
+	);
+	const navigateToQuickView = useCallback(
+		(targetGroupId: string, targetQuickView: QuickViewId) => {
+			setMobilePane("detail");
+			rawNavigateToQuickView(targetGroupId, targetQuickView);
+		},
+		[rawNavigateToQuickView, setMobilePane],
+	);
 	const { openCreateChannel } = useCreateChannelDialog();
 	const { openCategorySettings } = useCategorySettings();
 	const { openChannelSettings } = useChannelSettings();
@@ -133,6 +157,10 @@ export function ProductionChannelSidebar({
 	const [collapsedCategories, setCollapsedCategories] = useState<Record<string, boolean>>({});
 	const [chatsOpen, setChatsOpen] = useState(true);
 	const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
+	const [mobileListOrder, setMobileListOrder] = useState<"recent" | "sections">("recent");
+	const { effectiveMode: sidebarViewMode } = useSidebarViewMode();
+	const isMobileViewport = useIsMobileViewport();
+	const isRecentMobile = isMobileViewport && mobileListOrder === "recent";
 
 	const channelList = channels.data?.channels ?? [];
 	const categories = channels.data?.categories ?? [];
@@ -240,6 +268,8 @@ export function ProductionChannelSidebar({
 		<SortableChannelRow
 			key={ch.id}
 			channel={ch}
+			viewMode={sidebarViewMode}
+			selfUserId={sessionUser?.id}
 			categories={categories}
 			categoryId={categoryId}
 			selected={!activeQuickView && ch.id === activeChannelId}
@@ -487,6 +517,65 @@ export function ProductionChannelSidebar({
 		reorderCategories.mutate(next);
 	};
 
+	const quickViewItems: QuickViewStripItem[] = [
+		{
+			id: "mentions",
+			menuId: "qv-mentions",
+			label: t("shell.sidebar.mentions"),
+			icon: AtSign,
+			selected: activeQuickView === "mentions",
+			badgeCount: mentionsUnread.data?.count,
+			onSelect: () => navigateToQuickView(groupId, "mentions"),
+		},
+		{
+			id: "discover",
+			menuId: "qv-discover",
+			label: t("shell.sidebar.discover"),
+			icon: Compass,
+			selected: activeQuickView === "discover",
+			onSelect: () => navigateToQuickView(groupId, "discover"),
+		},
+		{
+			id: "drafts",
+			menuId: "qv-drafts",
+			label: t("shell.sidebar.drafts"),
+			icon: FileText,
+			selected: activeQuickView === "drafts",
+			onSelect: () => navigateToQuickView(groupId, "drafts"),
+		},
+		...(isGroupOwner
+			? [
+					{
+						id: "members",
+						menuId: "qv-members",
+						label: t("shell.sidebar.members"),
+						icon: Users,
+						selected: activeQuickView === "members",
+						onSelect: () => navigateToQuickView(groupId, "members"),
+					},
+				]
+			: []),
+	];
+
+	const recentSortedChannels = useMemo(() => {
+		return [...displayedChannels].sort((a, b) => {
+			const ta = a.last_message?.created_at ? Date.parse(a.last_message.created_at) : 0;
+			const tb = b.last_message?.created_at ? Date.parse(b.last_message.created_at) : 0;
+			return tb - ta;
+		});
+	}, [displayedChannels]);
+
+	const mobileQuickViewItems: QuickViewStripItem[] = [
+		{
+			id: "list-order",
+			menuId: "qv-list-order",
+			label: mobileListOrder === "recent" ? "Sections" : "Recent",
+			icon: mobileListOrder === "recent" ? LayoutGrid : Clock,
+			onSelect: () => setMobileListOrder((prev) => (prev === "recent" ? "sections" : "recent")),
+		},
+		...quickViewItems,
+	];
+
 	return (
 		<div
 			className={cn(
@@ -497,8 +586,9 @@ export function ProductionChannelSidebar({
 		>
 			<div className="flex min-h-0 flex-1 flex-col pt-1">
 				<div className="thin-scroll flex-1 overflow-y-auto pb-20">
+					<MobileQuickViewsStrip items={mobileQuickViewItems} />
 					<div className={SIDEBAR_INSET_X}>
-						<div className="group/cat">
+						<div className="group/cat hidden md:block">
 							<SidebarCategoryContextMenu
 								categoryName={t("shell.sidebar.quick_views")}
 								open={quickViewsOpen}
@@ -516,217 +606,276 @@ export function ProductionChannelSidebar({
 							</SidebarCategoryContextMenu>
 							{quickViewsOpen ? (
 								<nav className={sidebarNestedListClass}>
-									<SidebarNavItem
-										menuId="qv-mentions"
-										activeMenuId={activeMenuId}
-										onActiveMenuIdChange={setActiveMenuId}
-										selected={activeQuickView === "mentions"}
-										onSelect={() => navigateToQuickView(groupId, "mentions")}
-										icon={<AtSign className={sidebarNavGlyphIconClass} strokeWidth={2} />}
-										label={t("shell.sidebar.mentions")}
-										badgeCount={mentionsUnread.data?.count}
-									/>
-									<SidebarNavItem
-										menuId="qv-discover"
-										activeMenuId={activeMenuId}
-										onActiveMenuIdChange={setActiveMenuId}
-										selected={activeQuickView === "discover"}
-										onSelect={() => navigateToQuickView(groupId, "discover")}
-										icon={<Compass className={sidebarNavGlyphIconClass} strokeWidth={2} />}
-										label={t("shell.sidebar.discover")}
-									/>
-									<SidebarNavItem
-										menuId="qv-drafts"
-										activeMenuId={activeMenuId}
-										onActiveMenuIdChange={setActiveMenuId}
-										selected={activeQuickView === "drafts"}
-										onSelect={() => navigateToQuickView(groupId, "drafts")}
-										icon={<FileText className={sidebarNavGlyphIconClass} strokeWidth={2} />}
-										label={t("shell.sidebar.drafts")}
-									/>
-									{isGroupOwner ? (
-										<SidebarNavItem
-											menuId="qv-members"
-											activeMenuId={activeMenuId}
-											onActiveMenuIdChange={setActiveMenuId}
-											selected={activeQuickView === "members"}
-											onSelect={() => navigateToQuickView(groupId, "members")}
-											icon={<Users className={sidebarNavGlyphIconClass} strokeWidth={2} />}
-											label={t("shell.sidebar.members")}
-										/>
-									) : null}
+									{quickViewItems.map((item) => {
+										const Icon = item.icon;
+										return (
+											<SidebarNavItem
+												key={item.id}
+												menuId={item.menuId}
+												activeMenuId={activeMenuId}
+												onActiveMenuIdChange={setActiveMenuId}
+												selected={item.selected}
+												onSelect={item.onSelect}
+												icon={<Icon className={sidebarNavGlyphIconClass} strokeWidth={2} />}
+												label={item.label}
+												badgeCount={item.badgeCount}
+											/>
+										);
+									})}
 								</nav>
 							) : null}
 						</div>
-						<DndContext
-							sensors={sensors}
-							collisionDetection={collisionDetection}
-							onDragStart={onDragStart}
-							onDragOver={onDragOver}
-							onDragEnd={onDragEnd}
-							onDragCancel={resetDragState}
-						>
-							{uncategorizedChannels.length > 0 ? (
-								<SortableContext
-									items={uncategorizedChannels.map((ch) => ch.id)}
-									strategy={verticalListSortingStrategy}
+						{isRecentMobile ? (
+							<div className="mt-1">
+								<SidebarStaticCategoryRow title="Recent" />
+								<ul className="flex flex-col gap-0">
+									{recentSortedChannels.map((ch) => {
+										const isDm = isChatsSidebarChannel(ch);
+										const peer = isDm
+											? (dmMembersById.get(ch.dm_peer_user_id ?? "") ??
+												dmSidebarPeerMember(ch, dmMembersQuery.data?.members, sessionUser?.id))
+											: undefined;
+										const label = isDm
+											? dmPeerDisplayLabel(ch.name, peer)
+											: formatChannelDisplayName(ch.name);
+										const selected = !activeQuickView && ch.id === activeChannelId;
+										const icon = isDm ? (
+											<DmSidebarChannelIcon channel={ch} peer={peer} />
+										) : (
+											<ChannelListIcon
+												type={ch.type}
+												channelName={ch.name}
+												imageUrl={ch.image_url}
+												variant={sidebarViewMode === "full" ? "header" : "list"}
+											/>
+										);
+										return sidebarViewMode === "full" ? (
+											<SidebarFullRow
+												key={ch.id}
+												menuId={`recent-${ch.id}`}
+												activeMenuId={activeMenuId}
+												onActiveMenuIdChange={setActiveMenuId}
+												isDm={isDm}
+												dmAvatarUrl={peer?.avatar_url}
+												icon={icon}
+												label={label}
+												lastMessage={ch.last_message}
+												selfUserId={sessionUser?.id}
+												selected={selected}
+												onSelect={() => navigateToChannel(groupId, ch.id)}
+												onPrefetch={() => prefetchChannel(ch.id)}
+												onPrefetchIntent={() => prefetchChannelIntent(ch.id)}
+											/>
+										) : (
+											<SidebarChannelRow
+												key={ch.id}
+												menuId={`recent-${ch.id}`}
+												activeMenuId={activeMenuId}
+												onActiveMenuIdChange={setActiveMenuId}
+												icon={icon}
+												label={label}
+												selected={selected}
+												onSelect={() => navigateToChannel(groupId, ch.id)}
+												onPrefetch={() => prefetchChannel(ch.id)}
+												onPrefetchIntent={() => prefetchChannelIntent(ch.id)}
+											/>
+										);
+									})}
+								</ul>
+							</div>
+						) : (
+							<>
+								<DndContext
+									sensors={sensors}
+									collisionDetection={collisionDetection}
+									onDragStart={onDragStart}
+									onDragOver={onDragOver}
+									onDragEnd={onDragEnd}
+									onDragCancel={resetDragState}
 								>
-									<div className={cn(sidebarNestedListClass, "mt-2")}>
-										{uncategorizedChannels.map((ch, idx) =>
-											renderChannelRow(ch, idx, uncategorizedChannels.length, ""),
-										)}
-									</div>
-								</SortableContext>
-							) : null}
-							<SortableContext items={orderedCategoryIds} strategy={verticalListSortingStrategy}>
-								{categories.map((cat, index) => {
-									const isOpen = !collapsedCategories[cat.id];
-									const catChannels = displayedChannels.filter(
-										(ch) => ch.category_id === cat.id && !isChatsSidebarChannel(ch),
-									);
-									const toggleCategory = () =>
-										setCollapsedCategories((prev) => ({
-											...prev,
-											[cat.id]: isOpen,
-										}));
-									return (
-										<SortableCategoryItem
-											key={cat.id}
-											categoryId={cat.id}
-											categoryName={cat.name}
-											open={isOpen}
-											canManage={canManageChannels}
-											isFirst={index === 0}
-											isLast={index === categories.length - 1}
-											addLabel={t("channel_category.context_menu.create_channel")}
-											onToggle={toggleCategory}
-											onCollapseAll={collapseAllCategories}
-											onAddClick={
-												canManageChannels
-													? () =>
-															openCreateChannel({
-																groupId,
-																groupName: currentGroup?.name,
-																defaultCategoryId: cat.id,
-															})
-													: undefined
-											}
-											onMoveToTop={() => moveCategory(cat.id, "first")}
-											onMoveToBottom={() => moveCategory(cat.id, "last")}
-											onEditCategory={
-												canManageChannels
-													? () =>
-															openCategorySettings({
-																groupId,
-																categoryId: cat.id,
-																categoryName: cat.name,
-																isPrivate: cat.is_private,
-															})
-													: undefined
-											}
-											onDeleteCategory={
-												canManageChannels
-													? () => setPendingDeleteCategory({ id: cat.id, name: cat.name })
-													: undefined
-											}
+									{uncategorizedChannels.length > 0 ? (
+										<SortableContext
+											items={uncategorizedChannels.map((ch) => ch.id)}
+											strategy={verticalListSortingStrategy}
 										>
-											{isOpen ? (
-												catChannels.length > 0 ? (
-													<SortableContext
-														items={catChannels.map((ch) => ch.id)}
-														strategy={verticalListSortingStrategy}
-													>
-														<div className={sidebarNestedListClass}>
-															{catChannels.map((ch, idx) =>
-																renderChannelRow(ch, idx, catChannels.length, cat.id),
-															)}
-														</div>
-													</SortableContext>
-												) : channels.isPending ? null : (
-													<SidebarCategoryEmptyHint>
-														{t("shell.sidebar.empty_channels")}
-													</SidebarCategoryEmptyHint>
-												)
-											) : null}
-										</SortableCategoryItem>
-									);
-								})}
-							</SortableContext>
-							<DragOverlay dropAnimation={null}>
-								{activeDrag?.type === "category" ? (
-									<div className="rounded-md bg-sidebar/95 shadow-md ring-1 ring-border">
-										<SidebarCategoryRow
-											title={activeDrag.name}
-											open={activeDrag.open}
-											onToggle={() => {}}
-										/>
-									</div>
-								) : activeDrag?.type === "channel" ? (
-									<div className="rounded-md bg-sidebar/95 shadow-md ring-1 ring-border">
-										<SidebarChannelRow
-											menuId={`drag-${activeDrag.channel.id}`}
-											activeMenuId={null}
-											onActiveMenuIdChange={() => {}}
-											icon={
-												<ChannelListIcon
-													type={activeDrag.channel.type}
-													channelName={activeDrag.channel.name}
-													imageUrl={activeDrag.channel.image_url}
-												/>
-											}
-											label={formatChannelDisplayName(activeDrag.channel.name)}
-											selected={!activeQuickView && activeDrag.channel.id === activeChannelId}
-											onSelect={() => {}}
-										/>
-									</div>
-								) : null}
-							</DragOverlay>
-						</DndContext>
-						<div className="group/cat mt-2">
-							<SidebarCategoryContextMenu
-								categoryName={t("shell.sidebar.chats")}
-								open={chatsOpen}
-								onToggle={() => setChatsOpen((o) => !o)}
-								onCollapseAll={collapseAllCategories}
-							>
-								<SidebarCategoryRow
-									title={t("shell.sidebar.chats")}
-									open={chatsOpen}
-									onToggle={() => setChatsOpen((o) => !o)}
-									onAddClick={() => toast.info(t("shell.sidebar.chats"))}
-									addLabel={t("shell.sidebar.chats")}
-								/>
-							</SidebarCategoryContextMenu>
-							{chatsOpen ? (
-								dmChannels.length === 0 ? (
-									<SidebarCategoryEmptyHint>
-										{t("shell.sidebar.empty_chats")}
-									</SidebarCategoryEmptyHint>
-								) : (
-									<ul className={cn(sidebarNestedListClass, SIDEBAR_INSET_X)}>
-										{dmChannels.map((ch) => {
-											const peer =
-												dmMembersById.get(ch.dm_peer_user_id ?? "") ??
-												dmSidebarPeerMember(ch, dmMembersQuery.data?.members, sessionUser?.id);
+											<div className={cn(sidebarNestedListClass, "mt-2")}>
+												{uncategorizedChannels.map((ch, idx) =>
+													renderChannelRow(ch, idx, uncategorizedChannels.length, ""),
+												)}
+											</div>
+										</SortableContext>
+									) : null}
+									<SortableContext
+										items={orderedCategoryIds}
+										strategy={verticalListSortingStrategy}
+									>
+										{categories.map((cat, index) => {
+											const isOpen = !collapsedCategories[cat.id];
+											const catChannels = displayedChannels.filter(
+												(ch) => ch.category_id === cat.id && !isChatsSidebarChannel(ch),
+											);
+											const toggleCategory = () =>
+												setCollapsedCategories((prev) => ({
+													...prev,
+													[cat.id]: isOpen,
+												}));
 											return (
-												<SidebarChannelRow
-													key={ch.id}
-													menuId={`dm-${ch.id}`}
-													activeMenuId={activeMenuId}
-													onActiveMenuIdChange={setActiveMenuId}
-													icon={<DmSidebarChannelIcon channel={ch} peer={peer} />}
-													label={dmPeerDisplayLabel(ch.name, peer)}
-													selected={!activeQuickView && ch.id === activeChannelId}
-													onSelect={() => navigateToChannel(groupId, ch.id)}
-													onPrefetch={() => prefetchChannel(ch.id)}
-													onPrefetchIntent={() => prefetchChannelIntent(ch.id)}
-												/>
+												<SortableCategoryItem
+													key={cat.id}
+													categoryId={cat.id}
+													categoryName={cat.name}
+													open={isOpen}
+													canManage={canManageChannels}
+													isFirst={index === 0}
+													isLast={index === categories.length - 1}
+													addLabel={t("channel_category.context_menu.create_channel")}
+													onToggle={toggleCategory}
+													onCollapseAll={collapseAllCategories}
+													onAddClick={
+														canManageChannels
+															? () =>
+																	openCreateChannel({
+																		groupId,
+																		groupName: currentGroup?.name,
+																		defaultCategoryId: cat.id,
+																	})
+															: undefined
+													}
+													onMoveToTop={() => moveCategory(cat.id, "first")}
+													onMoveToBottom={() => moveCategory(cat.id, "last")}
+													onEditCategory={
+														canManageChannels
+															? () =>
+																	openCategorySettings({
+																		groupId,
+																		categoryId: cat.id,
+																		categoryName: cat.name,
+																		isPrivate: cat.is_private,
+																	})
+															: undefined
+													}
+													onDeleteCategory={
+														canManageChannels
+															? () => setPendingDeleteCategory({ id: cat.id, name: cat.name })
+															: undefined
+													}
+												>
+													{isOpen ? (
+														catChannels.length > 0 ? (
+															<SortableContext
+																items={catChannels.map((ch) => ch.id)}
+																strategy={verticalListSortingStrategy}
+															>
+																<div className={sidebarNestedListClass}>
+																	{catChannels.map((ch, idx) =>
+																		renderChannelRow(ch, idx, catChannels.length, cat.id),
+																	)}
+																</div>
+															</SortableContext>
+														) : channels.isPending ? null : (
+															<SidebarCategoryEmptyHint>
+																{t("shell.sidebar.empty_channels")}
+															</SidebarCategoryEmptyHint>
+														)
+													) : null}
+												</SortableCategoryItem>
 											);
 										})}
-									</ul>
-								)
-							) : null}
-						</div>
+									</SortableContext>
+									<DragOverlay dropAnimation={null}>
+										{activeDrag?.type === "category" ? (
+											<div className="rounded-md bg-sidebar/95 shadow-md ring-1 ring-border">
+												<SidebarCategoryRow
+													title={activeDrag.name}
+													open={activeDrag.open}
+													onToggle={() => {}}
+												/>
+											</div>
+										) : activeDrag?.type === "channel" ? (
+											<div className="rounded-md bg-sidebar/95 shadow-md ring-1 ring-border">
+												<SidebarChannelRow
+													menuId={`drag-${activeDrag.channel.id}`}
+													activeMenuId={null}
+													onActiveMenuIdChange={() => {}}
+													icon={
+														<ChannelListIcon
+															type={activeDrag.channel.type}
+															channelName={activeDrag.channel.name}
+															imageUrl={activeDrag.channel.image_url}
+														/>
+													}
+													label={formatChannelDisplayName(activeDrag.channel.name)}
+													selected={!activeQuickView && activeDrag.channel.id === activeChannelId}
+													onSelect={() => {}}
+												/>
+											</div>
+										) : null}
+									</DragOverlay>
+								</DndContext>
+								<div className="group/cat mt-2">
+									<SidebarCategoryContextMenu
+										categoryName={t("shell.sidebar.chats")}
+										open={chatsOpen}
+										onToggle={() => setChatsOpen((o) => !o)}
+										onCollapseAll={collapseAllCategories}
+									>
+										<SidebarCategoryRow
+											title={t("shell.sidebar.chats")}
+											open={chatsOpen}
+											onToggle={() => setChatsOpen((o) => !o)}
+											onAddClick={() => toast.info(t("shell.sidebar.chats"))}
+											addLabel={t("shell.sidebar.chats")}
+										/>
+									</SidebarCategoryContextMenu>
+									{chatsOpen ? (
+										dmChannels.length === 0 ? (
+											<SidebarCategoryEmptyHint>
+												{t("shell.sidebar.empty_chats")}
+											</SidebarCategoryEmptyHint>
+										) : (
+											<ul className={cn(sidebarNestedListClass, SIDEBAR_INSET_X)}>
+												{dmChannels.map((ch) => {
+													const peer =
+														dmMembersById.get(ch.dm_peer_user_id ?? "") ??
+														dmSidebarPeerMember(ch, dmMembersQuery.data?.members, sessionUser?.id);
+													return sidebarViewMode === "full" ? (
+														<SidebarFullRow
+															key={ch.id}
+															menuId={`dm-${ch.id}`}
+															activeMenuId={activeMenuId}
+															onActiveMenuIdChange={setActiveMenuId}
+															isDm
+															dmAvatarUrl={peer?.avatar_url}
+															icon={<DmSidebarChannelIcon channel={ch} peer={peer} />}
+															label={dmPeerDisplayLabel(ch.name, peer)}
+															lastMessage={ch.last_message}
+															selfUserId={sessionUser?.id}
+															selected={!activeQuickView && ch.id === activeChannelId}
+															onSelect={() => navigateToChannel(groupId, ch.id)}
+															onPrefetch={() => prefetchChannel(ch.id)}
+															onPrefetchIntent={() => prefetchChannelIntent(ch.id)}
+														/>
+													) : (
+														<SidebarChannelRow
+															key={ch.id}
+															menuId={`dm-${ch.id}`}
+															activeMenuId={activeMenuId}
+															onActiveMenuIdChange={setActiveMenuId}
+															icon={<DmSidebarChannelIcon channel={ch} peer={peer} />}
+															label={dmPeerDisplayLabel(ch.name, peer)}
+															selected={!activeQuickView && ch.id === activeChannelId}
+															onSelect={() => navigateToChannel(groupId, ch.id)}
+															onPrefetch={() => prefetchChannel(ch.id)}
+															onPrefetchIntent={() => prefetchChannelIntent(ch.id)}
+														/>
+													);
+												})}
+											</ul>
+										)
+									) : null}
+								</div>
+							</>
+						)}
 					</div>
 				</div>
 			</div>

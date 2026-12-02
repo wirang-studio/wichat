@@ -456,3 +456,40 @@ func (m pgRepositoryMock) FindLastMessageTimeByAuthor(_ context.Context, channel
 
 	return latest, nil
 }
+
+func (m pgRepositoryMock) ListLatestByChannelPublicIDs(_ context.Context, channelPublicIDs []string) ([]models.ChannelLastMessageRow, error) {
+	m.st.mu.Lock()
+	defer m.st.mu.Unlock()
+
+	if len(channelPublicIDs) == 0 {
+		return nil, nil
+	}
+	wanted := make(map[string]struct{}, len(channelPublicIDs))
+	for _, id := range channelPublicIDs {
+		wanted[id] = struct{}{}
+	}
+
+	latestByChannel := make(map[string]models.Message)
+	for _, msg := range m.st.Messages {
+		if _, ok := wanted[msg.ChannelID]; !ok {
+			continue
+		}
+		prev, exists := latestByChannel[msg.ChannelID]
+		if !exists || msg.ChannelSeq > prev.ChannelSeq {
+			latestByChannel[msg.ChannelID] = msg
+		}
+	}
+
+	out := make([]models.ChannelLastMessageRow, 0, len(latestByChannel))
+	for chID, msg := range latestByChannel {
+		out = append(out, models.ChannelLastMessageRow{
+			PublicID:        msg.PublicID,
+			ChannelPublicID: chID,
+			SenderPublicID:  msg.AuthorID,
+			Body:            msg.Body,
+			CreatedAt:       msg.CreatedAt,
+		})
+	}
+
+	return out, nil
+}

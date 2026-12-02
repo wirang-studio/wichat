@@ -42,6 +42,14 @@ export type ForumTagMatching = z.infer<typeof forumTagMatchingSchema>;
 export const voiceVideoQualitySchema = z.enum(["auto", "720p"]);
 export type VoiceVideoQuality = z.infer<typeof voiceVideoQualitySchema>;
 
+export const ChannelLastMessageSchema = z.object({
+	id: z.string(),
+	sender_id: z.string().default(""),
+	body_preview: z.string().default(""),
+	created_at: z.string(),
+});
+export type ChannelLastMessage = z.infer<typeof ChannelLastMessageSchema>;
+
 export const ChannelSchema = z.object({
 	id: publicEntityIdSchema,
 	name: z.string(),
@@ -63,6 +71,7 @@ export const ChannelSchema = z.object({
 	rtc_region: z.string().default("automatic"),
 	caller_permissions: z.array(z.string()).nullish().default([]),
 	dm_peer_user_id: z.string().optional().default(""),
+	last_message: ChannelLastMessageSchema.nullable().optional(),
 });
 export type Channel = z.infer<typeof ChannelSchema>;
 

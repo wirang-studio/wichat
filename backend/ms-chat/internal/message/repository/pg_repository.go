@@ -32,6 +32,7 @@ type PgRepository interface {
 	SetPinned(ctx context.Context, channelID, publicID, userID string, pinned bool, now time.Time) (models.MessageWithAuthor, error)
 	SetPinnedWithOutbox(ctx context.Context, in *models.SetPinnedWithOutboxInput) (models.MessageWithAuthor, error)
 	FindLastMessageTimeByAuthor(ctx context.Context, channelID, authorID string) (*time.Time, error)
+	ListLatestByChannelPublicIDs(ctx context.Context, channelPublicIDs []string) ([]models.ChannelLastMessageRow, error)
 }
 
 type pgRepository struct {
@@ -724,4 +725,27 @@ func (r pgRepository) logIfInfraErr(op string, err error) {
 		return
 	}
 	r.log.Error("message repository", "op", op, "err", err)
+}
+
+func (r pgRepository) ListLatestByChannelPublicIDs(ctx context.Context, channelPublicIDs []string) ([]models.ChannelLastMessageRow, error) {
+	if len(channelPublicIDs) == 0 {
+		return nil, nil
+	}
+
+	var rows []models.ChannelLastMessageRow
+	err := r.db.NewSelect().
+		TableExpr("messages AS m").
+		ColumnExpr("DISTINCT ON (c.public_id) m.public_id, c.public_id AS channel_public_id, COALESCE(u.public_id, '') AS sender_public_id, m.body, m.created_at").
+		Join("JOIN channels AS c ON c.id = m.channel_id").
+		Join("LEFT JOIN users AS u ON u.id = m.author_id").
+		Where("c.public_id IN (?)", bun.List(channelPublicIDs)).
+		OrderExpr("c.public_id, m.channel_seq DESC, m.id DESC").
+		Scan(ctx, &rows)
+	if err != nil {
+		r.logIfInfraErr("ListLatestByChannelPublicIDs", err)
+
+		return nil, err
+	}
+
+	return rows, nil
 }

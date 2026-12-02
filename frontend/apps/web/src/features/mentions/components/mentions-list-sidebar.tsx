@@ -99,7 +99,7 @@ export function MentionsListSidebar({
 	const hits = data?.hits ?? [];
 
 	return (
-		<div className="flex h-full min-h-0 w-full max-w-sm flex-col border-r border-border bg-sidebar lg:w-80">
+		<div className="flex h-full min-h-0 w-full flex-col border-r border-border bg-sidebar lg:w-80">
 			<div className="border-b border-border px-3 pt-3 pb-2.5">
 				<h1 className="mb-2.5 text-base font-semibold tracking-tight text-foreground">
 					{t("shell.sidebar.mentions")}

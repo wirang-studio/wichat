@@ -134,7 +134,7 @@ export function WorkspaceGroupHeaderMenu({
 										aria-haspopup="menu"
 										aria-expanded={dropdownOpen}
 									>
-										<span className="truncate text-[16px] font-bold tracking-tight text-sidebar-foreground lg:text-[15px]">
+										<span className="truncate text-[15px] font-bold tracking-tight text-sidebar-foreground">
 											{group.name}
 										</span>
 										{dropdownOpen ? (

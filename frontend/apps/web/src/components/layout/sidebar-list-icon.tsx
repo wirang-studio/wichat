@@ -2,8 +2,8 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-/** List row icon column — glyph ~54% of tile (12px → 24px, 14px → 26px at lg). */
-export const sidebarListIconSlotSizeClass = "size-6 shrink-0 lg:h-[26px] lg:w-[26px]";
+/** List row icon column — glyph ~54% of tile (14px → 26px). */
+export const sidebarListIconSlotSizeClass = "h-[26px] w-[26px] shrink-0";
 
 /** Photo / initials DMs — circular frame (not used for text-channel # glyphs). */
 export const sidebarListIconBoxClass = cn(
@@ -12,7 +12,7 @@ export const sidebarListIconBoxClass = cn(
 );
 
 /** Header — same chrome as sidebar channel tiles, scaled to 32px. */
-export const conversationHeaderIconSlotSizeClass = "size-8 shrink-0 lg:size-8";
+export const conversationHeaderIconSlotSizeClass = "size-8 shrink-0";
 
 export const conversationHeaderIconBoxClass = cn(
 	"flex items-center justify-center overflow-hidden rounded-full border border-sidebar-border bg-sidebar-control text-muted-foreground shadow-none",
@@ -45,7 +45,7 @@ export const sidebarNavGlyphSlotClass = cn(
 );
 
 /** Sidebar row glyphs (quick views + channel `#` inside the tile). */
-export const sidebarNavGlyphIconClass = "size-3 lg:size-3.5";
+export const sidebarNavGlyphIconClass = "size-3.5";
 
 export const channelListGlyphIconClass = sidebarNavGlyphIconClass;
 

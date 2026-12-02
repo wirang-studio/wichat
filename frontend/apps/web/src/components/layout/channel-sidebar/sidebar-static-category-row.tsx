@@ -15,7 +15,7 @@ export function SidebarStaticCategoryRow({ title }: SidebarStaticCategoryRowProp
 	return (
 		<div className={cn(sidebarRowShellClass, "pointer-events-none hover:bg-transparent")}>
 			<div className={cn(sidebarRowInnerButtonClass, "pointer-events-none min-w-0 flex-1")}>
-				<span className="min-w-0 flex-1 truncate text-left text-xs font-medium capitalize text-muted-foreground lg:text-[13px]">
+				<span className="min-w-0 flex-1 truncate text-left text-[13px] font-medium capitalize text-muted-foreground">
 					{title}
 				</span>
 			</div>

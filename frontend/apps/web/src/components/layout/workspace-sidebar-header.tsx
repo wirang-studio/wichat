@@ -46,7 +46,7 @@ export function WorkspaceSidebarHeader({
 				className="flex min-w-0 flex-1 items-center gap-1 text-left"
 				onClick={onTitleClick}
 			>
-				<span className="truncate text-[16px] font-bold tracking-tight text-sidebar-foreground lg:text-[15px]">
+				<span className="truncate text-[15px] font-bold tracking-tight text-sidebar-foreground">
 					{title}
 				</span>
 				<ChevronDown className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={2.4} />

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { UserSettingsAccountSection } from "@/features/user-settings/components/sections/user-settings-account-section";
+import { UserSettingsAppearanceSection } from "@/features/user-settings/components/sections/user-settings-appearance-section";
 import { UserSettingsDevicesSection } from "@/features/user-settings/components/sections/user-settings-devices-section";
 import { UserSettingsLanguageSection } from "@/features/user-settings/components/sections/user-settings-language-section";
 import { UserSettingsPlaceholderSection } from "@/features/user-settings/components/sections/user-settings-placeholder-section";
@@ -222,6 +223,8 @@ export function UserSettingsDialog({
 								initialBio={user?.bio ?? ""}
 								initialBannerColor={user?.banner_color ?? ""}
 							/>
+						) : activeSection === "appearance" ? (
+							<UserSettingsAppearanceSection />
 						) : activeSection === "language" ? (
 							<UserSettingsLanguageSection />
 						) : activeSection === "devices" ? (

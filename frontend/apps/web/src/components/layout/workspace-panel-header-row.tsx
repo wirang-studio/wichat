@@ -34,7 +34,7 @@ type WorkspacePanelHeaderRowProps = {
 
 type WorkspaceSidebarHeaderCellProps = {
 	groupId?: string;
-	width: number;
+	width?: number;
 	className?: string;
 };
 
@@ -51,9 +51,9 @@ export function WorkspaceSidebarHeaderCell({
 		<div
 			className={
 				className ??
-				"flex h-14 shrink-0 items-center border-r border-sidebar-border bg-sidebar lg:h-[46px]"
+				"flex h-12 shrink-0 items-center border-r border-sidebar-border bg-sidebar md:h-[46px]"
 			}
-			style={{ width }}
+			style={width != null ? { width } : undefined}
 		>
 			<div className="flex size-full items-center pl-4 pr-1.5">
 				{activeGroup ? (
@@ -123,7 +123,7 @@ export function WorkspacePanelHeaderRow({
 	]);
 
 	return (
-		<div className="hidden shrink-0 border-b border-black lg:flex">
+		<div className="hidden shrink-0 border-b border-black md:flex">
 			<WorkspaceSidebarHeaderCell groupId={groupId} width={sidebarWidth} />
 			<div className="min-w-0 flex-1">
 				<ConversationHeader

@@ -9,6 +9,7 @@ const tileVariants = {
 	primary: "bg-[#141414] text-white shadow-sm",
 	tile: "border border-shell-rail-border bg-shell-rail-tile text-[#1c1c1e] shadow-[0_1px_2px_rgba(0,0,0,0.06)] dark:text-[#f4f4f5]",
 	muted: "bg-shell-rail-action text-[#3f3f46] hover:bg-shell-rail-action-hover dark:text-[#e4e4e7]",
+	ghost: "bg-transparent text-muted-foreground hover:bg-shell-rail-action hover:text-foreground",
 } as const;
 
 type IconRailTileButtonProps = ComponentProps<"button"> & {

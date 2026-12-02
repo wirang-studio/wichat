@@ -2,6 +2,7 @@ package grpc
 
 import (
 	"context"
+	"time"
 
 	messageservice "github.com/wichat/wichat/backend/ms-chat/internal/message/service"
 	"github.com/wichat/wichat/backend/ms-chat/internal/models"
@@ -175,4 +176,28 @@ func (s *server) UploadChannelAttachment(ctx context.Context, req *chatv1.Upload
 	}
 
 	return &chatv1.UploadChannelAttachmentResponse{Attachment: chatPb.MessageAttachment(att)}, nil
+}
+
+func (s *server) GetLatestChannelMessages(ctx context.Context, req *chatv1.GetLatestChannelMessagesRequest) (*chatv1.GetLatestChannelMessagesResponse, error) {
+	items, err := s.svc.GetLatestChannelMessages(ctx, &models.GetLatestChannelMessagesInput{
+		AccessToken:      req.GetAccessToken(),
+		GroupPublicID:    req.GetGroupId(),
+		ChannelPublicIDs: req.GetChannelIds(),
+	})
+	if err != nil {
+		return nil, responsegrpc.ToStatus(err)
+	}
+
+	out := make([]*chatv1.ChannelLastMessage, len(items))
+	for i, item := range items {
+		out[i] = &chatv1.ChannelLastMessage{
+			Id:          item.ID,
+			ChannelId:   item.ChannelID,
+			SenderId:    item.SenderID,
+			BodyPreview: item.BodyPreview,
+			CreatedAt:   item.CreatedAt.UTC().Format(time.RFC3339Nano),
+		}
+	}
+
+	return &chatv1.GetLatestChannelMessagesResponse{Messages: out}, nil
 }
