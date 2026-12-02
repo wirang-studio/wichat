@@ -878,7 +878,7 @@ export function ProductionChannelSidebar({
 												{t("shell.sidebar.empty_chats")}
 											</SidebarCategoryEmptyHint>
 										) : (
-											<ul className={cn(sidebarNestedListClass, SIDEBAR_INSET_X)}>
+											<ul className={sidebarNestedListClass}>
 												{dmChannels.map((ch) => {
 													const peer =
 														dmMembersById.get(ch.dm_peer_user_id ?? "") ??
