@@ -1,6 +1,14 @@
 "use client";
 
-import { cloneElement, isValidElement, useEffect, type ReactElement, type ReactNode } from "react";
+import {
+	cloneElement,
+	isValidElement,
+	useEffect,
+	type CSSProperties,
+	type ReactElement,
+	type ReactNode,
+} from "react";
+import { MobileWorkspaceSidebarHeader } from "@/components/layout/mobile-workspace-sidebar-header";
 import { ChannelSidebar } from "@/components/layout/channel-sidebar";
 import { useShellChrome } from "@/components/layout/shell-chrome-context";
 import { ShellUserDock } from "@/components/layout/shell-user-dock";
@@ -48,7 +56,7 @@ export function WorkspacePanel({
 	quickView,
 	sidebar,
 }: WorkspacePanelProps) {
-	const { setSidebarWidth } = useShellChrome();
+	const { setSidebarWidth, mobilePane } = useShellChrome();
 	const { width, onResizePointerDown } = useResizableSidebarWidth(true, CHANNEL_SIDEBAR_MIN_WIDTH);
 
 	useEffect(() => {
@@ -75,22 +83,37 @@ export function WorkspacePanel({
 				/>
 			) : null}
 			<div className="flex min-h-0 min-w-0 flex-1">
-				<div className="hidden h-full min-h-0 shrink-0 lg:flex lg:flex-col" style={{ width }}>
+				<div
+					className={
+						mobilePane === "detail"
+							? "hidden h-full min-h-0 flex-col md:flex md:w-[var(--sidebar-w)] md:flex-none md:shrink-0"
+							: "flex h-full min-h-0 w-full flex-1 flex-col md:w-[var(--sidebar-w)] md:flex-none md:shrink-0"
+					}
+					style={{ "--sidebar-w": `${width}px` } as CSSProperties}
+				>
+					<MobileWorkspaceSidebarHeader groupId={groupId} className="md:hidden" />
 					{isMentionsSplit ? (
 						<WorkspaceSidebarHeaderCell
 							groupId={groupId}
-							width={width}
-							className="flex h-[46px] shrink-0 items-center border-b border-black border-r border-sidebar-border bg-sidebar"
+							className="hidden h-[46px] w-full shrink-0 items-center border-b border-black bg-sidebar md:flex md:border-r md:border-sidebar-border"
 						/>
 					) : null}
 					<div className="min-h-0 flex-1">{sidebarNode}</div>
 				</div>
-				<div className="flex min-h-0 min-w-0 flex-1 flex-col bg-chat-surface">{children}</div>
+				<div
+					className={
+						mobilePane === "detail"
+							? "flex min-h-0 min-w-0 flex-1 flex-col bg-chat-surface"
+							: "hidden min-h-0 min-w-0 flex-1 flex-col bg-chat-surface md:flex"
+					}
+				>
+					{children}
+				</div>
 			</div>
 			<ShellUserDock />
 			<WorkspaceSidebarResizeHandle
 				sidebarWidth={width}
-				className="hidden lg:block"
+				className="hidden md:block"
 				onPointerDown={onResizePointerDown}
 			/>
 		</div>

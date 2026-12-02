@@ -197,3 +197,19 @@ type UploadChannelAttachmentInput struct {
 	ContentType       string
 	Data              []byte
 }
+
+// GetLatestChannelMessagesInput fetches the latest message preview per channel in a group.
+type GetLatestChannelMessagesInput struct {
+	AccessToken      string
+	GroupPublicID    string
+	ChannelPublicIDs []string
+}
+
+// ChannelLastMessage is the latest message summary for a channel sidebar preview.
+type ChannelLastMessage struct {
+	ID          string
+	ChannelID   string
+	SenderID    string
+	BodyPreview string
+	CreatedAt   time.Time
+}

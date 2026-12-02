@@ -31,9 +31,13 @@ type fakeChannel struct {
 	perms           []string
 	channelType     string
 	slowmodeSeconds int32
+	listChannels    []*userv1.ChannelSummary
 }
 
 func (f fakeChannel) ListGroupChannels(context.Context, *userv1.ListGroupChannelsRequest) (*userv1.ListGroupChannelsResponse, error) {
+	if len(f.listChannels) > 0 {
+		return &userv1.ListGroupChannelsResponse{Channels: f.listChannels}, nil
+	}
 	return nil, nil
 }
 
@@ -778,5 +782,62 @@ func TestResolveMessageChannelSeq(t *testing.T) {
 		MessagePublicID: created.ID,
 	}); err == nil {
 		t.Fatal("expected permission denied without read_message_history")
+	}
+}
+
+func TestGetLatestChannelMessages_filtersAllowedAndReturnsLatest(t *testing.T) {
+	ctx := context.Background()
+	st := mock.NewState()
+	svc := newTestService(st, fakeChannel{
+		listChannels: []*userv1.ChannelSummary{
+			{Id: "ch-1"},
+		},
+	})
+
+	if _, err := svc.CreateChannelMessage(ctx, &models.CreateChannelMessageInput{
+		GroupPublicID:     testGroupPublicID,
+		ChannelPublicID:   "ch-1",
+		AccessToken:       testAccessToken("u1"),
+		CallerUserID:      "u1",
+		CallerPermissions: []string{"view_channels", "send_messages", "read_message_history"},
+		Body:              "first",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	second, err := svc.CreateChannelMessage(ctx, &models.CreateChannelMessageInput{
+		GroupPublicID:     testGroupPublicID,
+		ChannelPublicID:   "ch-1",
+		AccessToken:       testAccessToken("u2"),
+		CallerUserID:      "u2",
+		CallerPermissions: []string{"view_channels", "send_messages", "read_message_history"},
+		Body:              "second <@111111111111111111111111>",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := svc.GetLatestChannelMessages(ctx, &models.GetLatestChannelMessagesInput{
+		AccessToken:      testAccessToken("u1"),
+		GroupPublicID:    testGroupPublicID,
+		ChannelPublicIDs: []string{"ch-1", "ch-1", "ch-forbidden", ""},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].ID != second.ID || got[0].SenderID != "u2" || !strings.Contains(got[0].BodyPreview, "second") {
+		t.Fatalf("unexpected latest messages: %+v", got)
+	}
+
+	emptyGot, err := svc.GetLatestChannelMessages(ctx, &models.GetLatestChannelMessagesInput{
+		AccessToken:      testAccessToken("u1"),
+		GroupPublicID:    testGroupPublicID,
+		ChannelPublicIDs: []string{"ch-forbidden"},
+	})
+	if err != nil || len(emptyGot) != 0 {
+		t.Fatalf("expected empty slice, got %+v err=%v", emptyGot, err)
+	}
+
+	if _, err := svc.GetLatestChannelMessages(ctx, &models.GetLatestChannelMessagesInput{}); err == nil {
+		t.Fatal("expected unauthenticated error")
 	}
 }

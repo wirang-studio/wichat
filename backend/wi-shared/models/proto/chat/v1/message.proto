@@ -15,6 +15,7 @@ service MessageService {
   rpc ListPinnedChannelMessages(ListPinnedChannelMessagesRequest) returns (ListPinnedChannelMessagesResponse);
   rpc UploadChannelAttachment(UploadChannelAttachmentRequest) returns (UploadChannelAttachmentResponse);
   rpc ResolveMessageChannelSeq(ResolveMessageChannelSeqRequest) returns (ResolveMessageChannelSeqResponse);
+  rpc GetLatestChannelMessages(GetLatestChannelMessagesRequest) returns (GetLatestChannelMessagesResponse);
 }
 
 message ListChannelMessagesRequest {
@@ -168,4 +169,22 @@ message ResolveMessageChannelSeqResponse {
   string group_id = 2;
   string channel_id = 3;
   int64 channel_seq = 4;
+}
+
+message GetLatestChannelMessagesRequest {
+  string access_token = 1;
+  string group_id = 2;
+  repeated string channel_ids = 3;
+}
+
+message ChannelLastMessage {
+  string id = 1;
+  string channel_id = 2;
+  string sender_id = 3;
+  string body_preview = 4;
+  string created_at = 5;
+}
+
+message GetLatestChannelMessagesResponse {
+  repeated ChannelLastMessage messages = 1;
 }

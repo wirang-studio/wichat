@@ -22,11 +22,15 @@ import type { ChannelCategory } from "@wichat/contracts/chat/channel-category";
 import { ChannelListIcon } from "@/components/layout/channel-list-icon";
 import { SidebarChannelContextMenu } from "@/components/layout/channel-sidebar/sidebar-channel-context-menu";
 import { SidebarChannelRow } from "@/components/layout/channel-sidebar/sidebar-channel-row";
+import { SidebarFullRow } from "@/components/layout/channel-sidebar/sidebar-full-row";
 import { sidebarNestedListClass } from "@/components/layout/channel-sidebar/sidebar-nav-styles";
 import { formatChannelDisplayName } from "@/features/channel/lib/channel-display";
+import type { ResolvedSidebarViewMode } from "@/lib/sidebar-view-mode-storage";
 
 export type SortableChannelRowProps = {
 	channel: Channel;
+	viewMode?: ResolvedSidebarViewMode;
+	selfUserId?: string;
 	categories?: readonly ChannelCategory[];
 	categoryId?: string;
 	selected: boolean;
@@ -51,6 +55,8 @@ export type SortableChannelRowProps = {
 
 export function SortableChannelRow({
 	channel,
+	viewMode = "compact",
+	selfUserId,
 	categories = [],
 	categoryId,
 	selected,
@@ -107,23 +113,46 @@ export function SortableChannelRow({
 				onCreateChannel={onCreateChannel}
 				onDeleteChannel={onDeleteChannel}
 			>
-				<SidebarChannelRow
-					menuId={`ch-${channel.id}`}
-					activeMenuId={activeMenuId}
-					onActiveMenuIdChange={onActiveMenuIdChange}
-					icon={
-						<ChannelListIcon
-							type={channel.type}
-							channelName={channel.name}
-							imageUrl={channel.image_url}
-						/>
-					}
-					label={formatChannelDisplayName(channel.name)}
-					selected={selected}
-					onSelect={onSelect}
-					onPrefetch={onPrefetch}
-					onPrefetchIntent={onPrefetchIntent}
-				/>
+				{viewMode === "full" ? (
+					<SidebarFullRow
+						menuId={`ch-${channel.id}`}
+						activeMenuId={activeMenuId}
+						onActiveMenuIdChange={onActiveMenuIdChange}
+						icon={
+							<ChannelListIcon
+								type={channel.type}
+								channelName={channel.name}
+								imageUrl={channel.image_url}
+								variant="header"
+							/>
+						}
+						label={formatChannelDisplayName(channel.name)}
+						lastMessage={channel.last_message}
+						selfUserId={selfUserId}
+						selected={selected}
+						onSelect={onSelect}
+						onPrefetch={onPrefetch}
+						onPrefetchIntent={onPrefetchIntent}
+					/>
+				) : (
+					<SidebarChannelRow
+						menuId={`ch-${channel.id}`}
+						activeMenuId={activeMenuId}
+						onActiveMenuIdChange={onActiveMenuIdChange}
+						icon={
+							<ChannelListIcon
+								type={channel.type}
+								channelName={channel.name}
+								imageUrl={channel.image_url}
+							/>
+						}
+						label={formatChannelDisplayName(channel.name)}
+						selected={selected}
+						onSelect={onSelect}
+						onPrefetch={onPrefetch}
+						onPrefetchIntent={onPrefetchIntent}
+					/>
+				)}
 			</SidebarChannelContextMenu>
 		</div>
 	);

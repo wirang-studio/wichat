@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { isPublicEntityId } from "@wichat/contracts/common";
+import type { ChannelsList } from "@wichat/contracts/chat/channel";
 import type { MessagesList } from "@wichat/contracts/chat/message";
 import {
 	applyMessageToInfinite,
@@ -17,6 +18,7 @@ import {
 import { channelSeqValue } from "@/features/chat/lib/message-seq";
 import { subscribeChatChannel } from "@/integrations/realtime/chat-channel";
 import { sessionQueryOpts } from "@/services/auth/auth.query";
+import { groupChannelsQueryOpts } from "@/services/channel/channel.query";
 import { Q_CHANNEL_MESSAGES, Q_PINNED_MESSAGES } from "@/services/message/message.key";
 import { GAP_FILL_PAGE_SIZE } from "@/features/chat/lib/message-sync";
 import { listChannelMessages } from "@/services/message/message.service";
@@ -76,6 +78,25 @@ export function useChannelRealtime(
 				queryClient.setQueryData<InfiniteData<MessagesList>>(queryKey, (prev) =>
 					applyMessageToInfinite(prev, message, sessionUser?.id),
 				);
+				queryClient.setQueryData<ChannelsList>(groupChannelsQueryOpts(groupId).queryKey, (prev) => {
+					if (!prev) return prev;
+					return {
+						...prev,
+						channels: prev.channels.map((ch) =>
+							ch.id === channelId
+								? {
+										...ch,
+										last_message: {
+											id: message.id,
+											sender_id: message.author_id,
+											body_preview: message.body.slice(0, 160),
+											created_at: message.created_at,
+										},
+									}
+								: ch,
+						),
+					};
+				});
 				onMessageReceived?.(message.author_id);
 			},
 			onMessageUpdated: (message) => {

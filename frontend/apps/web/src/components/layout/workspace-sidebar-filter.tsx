@@ -92,12 +92,7 @@ export function WorkspaceSidebarFilter({
 	const activeInMore = active !== null && MORE_FILTERS.some((f) => f.id === active);
 
 	return (
-		<div
-			className={cn(
-				"flex shrink-0 items-center gap-2 py-1.5 max-lg:border-b max-lg:border-chat-surface-border",
-				className,
-			)}
-		>
+		<div className={cn("flex shrink-0 items-center gap-2 py-1.5", className)}>
 			<div className="flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-hidden">
 				{PRIMARY_FILTERS.map((filter) => (
 					<FilterPill

@@ -16,7 +16,7 @@ export function ChannelView({ onOpenSidebar }: { onOpenSidebar?: () => void }) {
 
 	return (
 		<div className="flex h-full min-w-0 flex-1 flex-col bg-chat-surface text-foreground">
-			<div className="lg:hidden">
+			<div className="md:hidden">
 				<ConversationHeader active={active} onOpenSidebar={onOpenSidebar} />
 			</div>
 

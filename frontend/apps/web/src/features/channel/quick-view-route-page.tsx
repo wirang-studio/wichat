@@ -54,7 +54,7 @@ export function QuickViewRoutePage({ groupId, quickView, onOpenSidebar }: QuickV
 
 	return (
 		<div className="flex h-full min-w-0 flex-1 flex-col bg-chat-surface text-foreground">
-			<div className="lg:hidden">
+			<div className="md:hidden">
 				<ConversationHeader active={active} onOpenSidebar={onOpenSidebar} />
 			</div>
 			<div className="flex min-h-0 flex-1 flex-col items-center justify-center px-4 py-8">

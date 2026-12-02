@@ -6,6 +6,7 @@ import (
 
 	authHttp "github.com/wichat/wichat/backend/api-gateway/pkg/auth-http"
 	"github.com/wichat/wichat/backend/wi-shared/exception"
+	chatv1 "github.com/wichat/wichat/backend/wi-shared/models/gen/chat/v1"
 	userv1 "github.com/wichat/wichat/backend/wi-shared/models/gen/user/v1"
 	"github.com/wichat/wichat/backend/wi-shared/response"
 	responsehttp "github.com/wichat/wichat/backend/wi-shared/response/http"
@@ -33,10 +34,49 @@ func (h handler) ListGroupChannels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	channels := authHttp.ChannelsFromPB(out.GetChannels())
+	h.attachLatestMessages(r, token, groupID, channels)
+
 	responsehttp.WriteJSON(w, http.StatusOK, response.NewDataEnvelope(authHttp.ChannelsListBody{
-		Channels:   authHttp.ChannelsFromPB(out.GetChannels()),
+		Channels:   channels,
 		Categories: authHttp.ChannelCategoriesFromPB(out.GetCategories()),
 	}))
+}
+
+func (h handler) attachLatestMessages(r *http.Request, token, groupID string, channels []authHttp.ChannelBody) {
+	if len(channels) == 0 || h.ms.Chat.GRPC.Message == nil {
+		return
+	}
+
+	channelIDs := make([]string, len(channels))
+	for i, ch := range channels {
+		channelIDs[i] = ch.ID
+	}
+
+	latest, err := h.ms.Chat.GRPC.Message.GetLatestChannelMessages(r.Context(), &chatv1.GetLatestChannelMessagesRequest{
+		AccessToken: token,
+		GroupId:     groupID,
+		ChannelIds:  channelIDs,
+	})
+	if err != nil {
+		h.log.Warn("attach latest channel messages", "group_id", groupID, "err", err)
+		return
+	}
+
+	byChannel := make(map[string]*authHttp.ChannelLastMessageBody, len(latest.GetMessages()))
+	for _, msg := range latest.GetMessages() {
+		byChannel[msg.GetChannelId()] = &authHttp.ChannelLastMessageBody{
+			ID:          msg.GetId(),
+			SenderID:    msg.GetSenderId(),
+			BodyPreview: msg.GetBodyPreview(),
+			CreatedAt:   msg.GetCreatedAt(),
+		}
+	}
+	for i := range channels {
+		if summary, ok := byChannel[channels[i].ID]; ok {
+			channels[i].LastMessage = summary
+		}
+	}
 }
 
 func (h handler) CreateGroupChannel(w http.ResponseWriter, r *http.Request) {

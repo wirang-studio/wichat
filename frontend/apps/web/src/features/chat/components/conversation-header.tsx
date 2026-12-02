@@ -41,13 +41,13 @@ export function ConversationHeader({
 	return (
 		<div
 			className={cn(
-				"flex h-14 shrink-0 items-center gap-2 bg-chat-surface px-3 lg:h-[46px] lg:gap-3 lg:px-4",
+				"flex h-[46px] shrink-0 items-center gap-3 bg-chat-surface px-4",
 				showBottomDivider && "border-b border-black",
 			)}
 		>
 			<button
 				type="button"
-				className="lg:hidden -ml-1 flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"
+				className="md:hidden -ml-1 flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"
 				onClick={onOpenSidebar}
 				aria-label="Open channels"
 			>
@@ -58,7 +58,7 @@ export function ConversationHeader({
 				<span aria-hidden>
 					<ConversationNavIcon active={active} variant="header" />
 				</span>
-				<span className="truncate text-[15px] font-semibold leading-tight tracking-tight text-sidebar-foreground lg:text-base">
+				<span className="truncate text-base font-semibold leading-tight tracking-tight text-sidebar-foreground">
 					{active.label}
 				</span>
 			</div>

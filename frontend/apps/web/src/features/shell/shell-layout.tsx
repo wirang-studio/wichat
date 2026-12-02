@@ -47,7 +47,7 @@ function ShellRailFrame({
 	inWorkspace: boolean;
 	children: ReactNode;
 }) {
-	const [railOpen, setRailOpen] = usePersistedShellRailOpen();
+	const [railOpen, setRailOpen, suppressMotion] = usePersistedShellRailOpen();
 
 	const closeMobileRail = useCallback(() => {
 		if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) {
@@ -55,13 +55,22 @@ function ShellRailFrame({
 		}
 	}, [setRailOpen]);
 
+	const toggleRail = useCallback(() => {
+		setRailOpen((prev) => !prev);
+	}, [setRailOpen]);
+
 	return (
-		<ShellRailOpenProvider railOpen={railOpen}>
+		<ShellRailOpenProvider railOpen={railOpen} onToggleRail={toggleRail}>
 			<div className={shellChromeBodyClass(inWorkspace ? "relative" : undefined)}>
-				<ShellTopBar railOpen={railOpen} onRailOpenChange={setRailOpen} />
+				<ShellTopBar
+					railOpen={railOpen}
+					onRailOpenChange={setRailOpen}
+					hiddenOnMobile={inWorkspace}
+				/>
 
 				<ShellRailTrack
 					open={railOpen}
+					suppressMotion={suppressMotion}
 					onClose={() => setRailOpen(false)}
 					rail={
 						<ShellGroupRail
@@ -72,7 +81,12 @@ function ShellRailFrame({
 						/>
 					}
 				>
-					<ShellMainPane railOpen={railOpen}>{children}</ShellMainPane>
+					<ShellMainPane
+						railOpen={railOpen}
+						className={inWorkspace ? "border-t-0 md:border-t" : undefined}
+					>
+						{children}
+					</ShellMainPane>
 				</ShellRailTrack>
 			</div>
 		</ShellRailOpenProvider>
@@ -105,7 +119,7 @@ export function ShellLayout({ children, groupId, channelId, quickView }: ShellLa
 
 	const chrome = (
 		<div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-background text-foreground">
-			<ShellChromeProvider>
+			<ShellChromeProvider groupId={groupId}>
 				<ShellRailFrame groupId={groupId} channelId={channelId} inWorkspace={inWorkspace}>
 					{workspaceContent}
 				</ShellRailFrame>

@@ -21,6 +21,7 @@ type Client interface {
 	ListPinnedChannelMessages(ctx context.Context, in *chatv1.ListPinnedChannelMessagesRequest) (*chatv1.ListPinnedChannelMessagesResponse, error)
 	UploadChannelAttachment(ctx context.Context, in *chatv1.UploadChannelAttachmentRequest) (*chatv1.UploadChannelAttachmentResponse, error)
 	ResolveMessageChannelSeq(ctx context.Context, in *chatv1.ResolveMessageChannelSeqRequest) (*chatv1.ResolveMessageChannelSeqResponse, error)
+	GetLatestChannelMessages(ctx context.Context, in *chatv1.GetLatestChannelMessagesRequest) (*chatv1.GetLatestChannelMessagesResponse, error)
 }
 
 type client struct {
@@ -97,5 +98,11 @@ func (c *client) UploadChannelAttachment(ctx context.Context, in *chatv1.UploadC
 func (c *client) ResolveMessageChannelSeq(ctx context.Context, in *chatv1.ResolveMessageChannelSeqRequest) (*chatv1.ResolveMessageChannelSeqResponse, error) {
 	return utils.CallUnaryResult(ctx, c.read, c.log, "chat.MessageService/ResolveMessageChannelSeq", func(callCtx context.Context) (*chatv1.ResolveMessageChannelSeqResponse, error) {
 		return c.stub.ResolveMessageChannelSeq(callCtx, in)
+	})
+}
+
+func (c *client) GetLatestChannelMessages(ctx context.Context, in *chatv1.GetLatestChannelMessagesRequest) (*chatv1.GetLatestChannelMessagesResponse, error) {
+	return utils.CallUnaryResult(ctx, c.read, c.log, "chat.MessageService/GetLatestChannelMessages", func(callCtx context.Context) (*chatv1.GetLatestChannelMessagesResponse, error) {
+		return c.stub.GetLatestChannelMessages(callCtx, in)
 	})
 }

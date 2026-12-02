@@ -55,7 +55,7 @@ export function SidebarCategoryRow({
 						strokeWidth={2.2}
 					/>
 				</span>
-				<span className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground transition-colors group-hover/row:text-foreground lg:text-[13px]">
+				<span className="min-w-0 flex-1 truncate text-[13px] font-medium text-muted-foreground transition-colors group-hover/row:text-foreground">
 					{title}
 				</span>
 			</button>

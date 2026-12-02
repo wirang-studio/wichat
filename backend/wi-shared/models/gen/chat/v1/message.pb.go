@@ -1493,6 +1493,186 @@ func (x *ResolveMessageChannelSeqResponse) GetChannelSeq() int64 {
 	return 0
 }
 
+type GetLatestChannelMessagesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccessToken   string                 `protobuf:"bytes,1,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
+	GroupId       string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	ChannelIds    []string               `protobuf:"bytes,3,rep,name=channel_ids,json=channelIds,proto3" json:"channel_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetLatestChannelMessagesRequest) Reset() {
+	*x = GetLatestChannelMessagesRequest{}
+	mi := &file_chat_v1_message_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetLatestChannelMessagesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetLatestChannelMessagesRequest) ProtoMessage() {}
+
+func (x *GetLatestChannelMessagesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_message_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetLatestChannelMessagesRequest.ProtoReflect.Descriptor instead.
+func (*GetLatestChannelMessagesRequest) Descriptor() ([]byte, []int) {
+	return file_chat_v1_message_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *GetLatestChannelMessagesRequest) GetAccessToken() string {
+	if x != nil {
+		return x.AccessToken
+	}
+	return ""
+}
+
+func (x *GetLatestChannelMessagesRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *GetLatestChannelMessagesRequest) GetChannelIds() []string {
+	if x != nil {
+		return x.ChannelIds
+	}
+	return nil
+}
+
+type ChannelLastMessage struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ChannelId     string                 `protobuf:"bytes,2,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	SenderId      string                 `protobuf:"bytes,3,opt,name=sender_id,json=senderId,proto3" json:"sender_id,omitempty"`
+	BodyPreview   string                 `protobuf:"bytes,4,opt,name=body_preview,json=bodyPreview,proto3" json:"body_preview,omitempty"`
+	CreatedAt     string                 `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelLastMessage) Reset() {
+	*x = ChannelLastMessage{}
+	mi := &file_chat_v1_message_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelLastMessage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelLastMessage) ProtoMessage() {}
+
+func (x *ChannelLastMessage) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_message_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelLastMessage.ProtoReflect.Descriptor instead.
+func (*ChannelLastMessage) Descriptor() ([]byte, []int) {
+	return file_chat_v1_message_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ChannelLastMessage) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ChannelLastMessage) GetChannelId() string {
+	if x != nil {
+		return x.ChannelId
+	}
+	return ""
+}
+
+func (x *ChannelLastMessage) GetSenderId() string {
+	if x != nil {
+		return x.SenderId
+	}
+	return ""
+}
+
+func (x *ChannelLastMessage) GetBodyPreview() string {
+	if x != nil {
+		return x.BodyPreview
+	}
+	return ""
+}
+
+func (x *ChannelLastMessage) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type GetLatestChannelMessagesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Messages      []*ChannelLastMessage  `protobuf:"bytes,1,rep,name=messages,proto3" json:"messages,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetLatestChannelMessagesResponse) Reset() {
+	*x = GetLatestChannelMessagesResponse{}
+	mi := &file_chat_v1_message_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetLatestChannelMessagesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetLatestChannelMessagesResponse) ProtoMessage() {}
+
+func (x *GetLatestChannelMessagesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_message_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetLatestChannelMessagesResponse.ProtoReflect.Descriptor instead.
+func (*GetLatestChannelMessagesResponse) Descriptor() ([]byte, []int) {
+	return file_chat_v1_message_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *GetLatestChannelMessagesResponse) GetMessages() []*ChannelLastMessage {
+	if x != nil {
+		return x.Messages
+	}
+	return nil
+}
+
 var File_chat_v1_message_proto protoreflect.FileDescriptor
 
 const file_chat_v1_message_proto_rawDesc = "" +
@@ -1627,7 +1807,22 @@ const file_chat_v1_message_proto_rawDesc = "" +
 	"\n" +
 	"channel_id\x18\x03 \x01(\tR\tchannelId\x12\x1f\n" +
 	"\vchannel_seq\x18\x04 \x01(\x03R\n" +
-	"channelSeq2\xca\a\n" +
+	"channelSeq\"\x80\x01\n" +
+	"\x1fGetLatestChannelMessagesRequest\x12!\n" +
+	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12\x19\n" +
+	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x1f\n" +
+	"\vchannel_ids\x18\x03 \x03(\tR\n" +
+	"channelIds\"\xa2\x01\n" +
+	"\x12ChannelLastMessage\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
+	"\n" +
+	"channel_id\x18\x02 \x01(\tR\tchannelId\x12\x1b\n" +
+	"\tsender_id\x18\x03 \x01(\tR\bsenderId\x12!\n" +
+	"\fbody_preview\x18\x04 \x01(\tR\vbodyPreview\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\x05 \x01(\tR\tcreatedAt\"[\n" +
+	" GetLatestChannelMessagesResponse\x127\n" +
+	"\bmessages\x18\x01 \x03(\v2\x1b.chat.v1.ChannelLastMessageR\bmessages2\xbb\b\n" +
 	"\x0eMessageService\x12`\n" +
 	"\x13ListChannelMessages\x12#.chat.v1.ListChannelMessagesRequest\x1a$.chat.v1.ListChannelMessagesResponse\x12c\n" +
 	"\x14CreateChannelMessage\x12$.chat.v1.CreateChannelMessageRequest\x1a%.chat.v1.CreateChannelMessageResponse\x12c\n" +
@@ -1637,7 +1832,8 @@ const file_chat_v1_message_proto_rawDesc = "" +
 	"\x17SetChannelMessagePinned\x12'.chat.v1.SetChannelMessagePinnedRequest\x1a(.chat.v1.SetChannelMessagePinnedResponse\x12r\n" +
 	"\x19ListPinnedChannelMessages\x12).chat.v1.ListPinnedChannelMessagesRequest\x1a*.chat.v1.ListPinnedChannelMessagesResponse\x12l\n" +
 	"\x17UploadChannelAttachment\x12'.chat.v1.UploadChannelAttachmentRequest\x1a(.chat.v1.UploadChannelAttachmentResponse\x12o\n" +
-	"\x18ResolveMessageChannelSeq\x12(.chat.v1.ResolveMessageChannelSeqRequest\x1a).chat.v1.ResolveMessageChannelSeqResponseB\x9e\x01\n" +
+	"\x18ResolveMessageChannelSeq\x12(.chat.v1.ResolveMessageChannelSeqRequest\x1a).chat.v1.ResolveMessageChannelSeqResponse\x12o\n" +
+	"\x18GetLatestChannelMessages\x12(.chat.v1.GetLatestChannelMessagesRequest\x1a).chat.v1.GetLatestChannelMessagesResponseB\x9e\x01\n" +
 	"\vcom.chat.v1B\fMessageProtoP\x01ZDgithub.com/wichat/wichat/backend/wi-shared/models/gen/chat/v1;chatv1\xa2\x02\x03CXX\xaa\x02\aChat.V1\xca\x02\aChat\\V1\xe2\x02\x13Chat\\V1\\GPBMetadata\xea\x02\bChat::V1b\x06proto3"
 
 var (
@@ -1652,7 +1848,7 @@ func file_chat_v1_message_proto_rawDescGZIP() []byte {
 	return file_chat_v1_message_proto_rawDescData
 }
 
-var file_chat_v1_message_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_chat_v1_message_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_chat_v1_message_proto_goTypes = []any{
 	(*ListChannelMessagesRequest)(nil),        // 0: chat.v1.ListChannelMessagesRequest
 	(*ListChannelMessagesResponse)(nil),       // 1: chat.v1.ListChannelMessagesResponse
@@ -1676,6 +1872,9 @@ var file_chat_v1_message_proto_goTypes = []any{
 	(*UploadChannelAttachmentResponse)(nil),   // 19: chat.v1.UploadChannelAttachmentResponse
 	(*ResolveMessageChannelSeqRequest)(nil),   // 20: chat.v1.ResolveMessageChannelSeqRequest
 	(*ResolveMessageChannelSeqResponse)(nil),  // 21: chat.v1.ResolveMessageChannelSeqResponse
+	(*GetLatestChannelMessagesRequest)(nil),   // 22: chat.v1.GetLatestChannelMessagesRequest
+	(*ChannelLastMessage)(nil),                // 23: chat.v1.ChannelLastMessage
+	(*GetLatestChannelMessagesResponse)(nil),  // 24: chat.v1.GetLatestChannelMessagesResponse
 }
 var file_chat_v1_message_proto_depIdxs = []int32{
 	16, // 0: chat.v1.ListChannelMessagesResponse.messages:type_name -> chat.v1.MessageSummary
@@ -1687,29 +1886,32 @@ var file_chat_v1_message_proto_depIdxs = []int32{
 	14, // 6: chat.v1.MessageSummary.reply_to:type_name -> chat.v1.MessageReplyPreview
 	15, // 7: chat.v1.MessageSummary.reactions:type_name -> chat.v1.MessageReactionSummary
 	18, // 8: chat.v1.UploadChannelAttachmentResponse.attachment:type_name -> chat.v1.MessageAttachment
-	0,  // 9: chat.v1.MessageService.ListChannelMessages:input_type -> chat.v1.ListChannelMessagesRequest
-	2,  // 10: chat.v1.MessageService.CreateChannelMessage:input_type -> chat.v1.CreateChannelMessageRequest
-	4,  // 11: chat.v1.MessageService.UpdateChannelMessage:input_type -> chat.v1.UpdateChannelMessageRequest
-	6,  // 12: chat.v1.MessageService.DeleteChannelMessage:input_type -> chat.v1.DeleteChannelMessageRequest
-	8,  // 13: chat.v1.MessageService.ToggleMessageReaction:input_type -> chat.v1.ToggleMessageReactionRequest
-	10, // 14: chat.v1.MessageService.SetChannelMessagePinned:input_type -> chat.v1.SetChannelMessagePinnedRequest
-	12, // 15: chat.v1.MessageService.ListPinnedChannelMessages:input_type -> chat.v1.ListPinnedChannelMessagesRequest
-	17, // 16: chat.v1.MessageService.UploadChannelAttachment:input_type -> chat.v1.UploadChannelAttachmentRequest
-	20, // 17: chat.v1.MessageService.ResolveMessageChannelSeq:input_type -> chat.v1.ResolveMessageChannelSeqRequest
-	1,  // 18: chat.v1.MessageService.ListChannelMessages:output_type -> chat.v1.ListChannelMessagesResponse
-	3,  // 19: chat.v1.MessageService.CreateChannelMessage:output_type -> chat.v1.CreateChannelMessageResponse
-	5,  // 20: chat.v1.MessageService.UpdateChannelMessage:output_type -> chat.v1.UpdateChannelMessageResponse
-	7,  // 21: chat.v1.MessageService.DeleteChannelMessage:output_type -> chat.v1.DeleteChannelMessageResponse
-	9,  // 22: chat.v1.MessageService.ToggleMessageReaction:output_type -> chat.v1.ToggleMessageReactionResponse
-	11, // 23: chat.v1.MessageService.SetChannelMessagePinned:output_type -> chat.v1.SetChannelMessagePinnedResponse
-	13, // 24: chat.v1.MessageService.ListPinnedChannelMessages:output_type -> chat.v1.ListPinnedChannelMessagesResponse
-	19, // 25: chat.v1.MessageService.UploadChannelAttachment:output_type -> chat.v1.UploadChannelAttachmentResponse
-	21, // 26: chat.v1.MessageService.ResolveMessageChannelSeq:output_type -> chat.v1.ResolveMessageChannelSeqResponse
-	18, // [18:27] is the sub-list for method output_type
-	9,  // [9:18] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	23, // 9: chat.v1.GetLatestChannelMessagesResponse.messages:type_name -> chat.v1.ChannelLastMessage
+	0,  // 10: chat.v1.MessageService.ListChannelMessages:input_type -> chat.v1.ListChannelMessagesRequest
+	2,  // 11: chat.v1.MessageService.CreateChannelMessage:input_type -> chat.v1.CreateChannelMessageRequest
+	4,  // 12: chat.v1.MessageService.UpdateChannelMessage:input_type -> chat.v1.UpdateChannelMessageRequest
+	6,  // 13: chat.v1.MessageService.DeleteChannelMessage:input_type -> chat.v1.DeleteChannelMessageRequest
+	8,  // 14: chat.v1.MessageService.ToggleMessageReaction:input_type -> chat.v1.ToggleMessageReactionRequest
+	10, // 15: chat.v1.MessageService.SetChannelMessagePinned:input_type -> chat.v1.SetChannelMessagePinnedRequest
+	12, // 16: chat.v1.MessageService.ListPinnedChannelMessages:input_type -> chat.v1.ListPinnedChannelMessagesRequest
+	17, // 17: chat.v1.MessageService.UploadChannelAttachment:input_type -> chat.v1.UploadChannelAttachmentRequest
+	20, // 18: chat.v1.MessageService.ResolveMessageChannelSeq:input_type -> chat.v1.ResolveMessageChannelSeqRequest
+	22, // 19: chat.v1.MessageService.GetLatestChannelMessages:input_type -> chat.v1.GetLatestChannelMessagesRequest
+	1,  // 20: chat.v1.MessageService.ListChannelMessages:output_type -> chat.v1.ListChannelMessagesResponse
+	3,  // 21: chat.v1.MessageService.CreateChannelMessage:output_type -> chat.v1.CreateChannelMessageResponse
+	5,  // 22: chat.v1.MessageService.UpdateChannelMessage:output_type -> chat.v1.UpdateChannelMessageResponse
+	7,  // 23: chat.v1.MessageService.DeleteChannelMessage:output_type -> chat.v1.DeleteChannelMessageResponse
+	9,  // 24: chat.v1.MessageService.ToggleMessageReaction:output_type -> chat.v1.ToggleMessageReactionResponse
+	11, // 25: chat.v1.MessageService.SetChannelMessagePinned:output_type -> chat.v1.SetChannelMessagePinnedResponse
+	13, // 26: chat.v1.MessageService.ListPinnedChannelMessages:output_type -> chat.v1.ListPinnedChannelMessagesResponse
+	19, // 27: chat.v1.MessageService.UploadChannelAttachment:output_type -> chat.v1.UploadChannelAttachmentResponse
+	21, // 28: chat.v1.MessageService.ResolveMessageChannelSeq:output_type -> chat.v1.ResolveMessageChannelSeqResponse
+	24, // 29: chat.v1.MessageService.GetLatestChannelMessages:output_type -> chat.v1.GetLatestChannelMessagesResponse
+	20, // [20:30] is the sub-list for method output_type
+	10, // [10:20] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_chat_v1_message_proto_init() }
@@ -1723,7 +1925,7 @@ func file_chat_v1_message_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_chat_v1_message_proto_rawDesc), len(file_chat_v1_message_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   22,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

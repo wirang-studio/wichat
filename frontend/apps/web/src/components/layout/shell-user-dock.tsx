@@ -2,8 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { isAppLocale } from "@wichat/i18n/locale";
-import { Headphones, Mic, MicOff, Settings } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Bell, Headphones, Mic, MicOff, Settings } from "lucide-react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { SetStatusDialog } from "@/components/layout/set-status-dialog";
@@ -52,7 +52,7 @@ function initialsForName(name: string): string {
 export function ShellUserDock() {
 	const { t, i18n } = useTranslation();
 	const railOpen = useShellRailOpen();
-	const { sidebarWidth } = useShellChrome();
+	const { sidebarWidth, mobilePane } = useShellChrome();
 	const { data: user } = useQuery(sessionQueryOpts());
 	const { manualStatus, avatarDot: avatarIndicator } = useLivePresence(Boolean(user));
 	const updatePresence = useUpdateMyPresenceMutation();
@@ -124,8 +124,11 @@ export function ShellUserDock() {
 	return (
 		<>
 			<div
-				className="pointer-events-none fixed bottom-0 left-0 z-50 box-border hidden p-2 transition-[width] duration-200 ease-out lg:block"
-				style={{ width: dockWidth }}
+				className={cn(
+					"pointer-events-none fixed bottom-0 left-0 z-20 box-border w-full p-2 transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:z-50 md:w-[var(--dock-w)]",
+					mobilePane === "detail" ? "hidden md:block" : "block",
+				)}
+				style={{ "--dock-w": `${dockWidth}px` } as CSSProperties}
 			>
 				<div
 					className={cn(
@@ -162,35 +165,40 @@ export function ShellUserDock() {
 							}
 						/>
 						<div className="flex shrink-0 items-center gap-0.5">
-							<WorkspaceSplitIconControl
-								mainAriaLabel={muted ? "Unmute microphone" : "Mute microphone"}
-								optionsAriaLabel="Microphone options"
-								mainActive={muted}
-								onMainClick={() => setMuted((prev) => !prev)}
-							>
-								{muted ? (
-									<MicOff className={workspaceHeaderIconClass} strokeWidth={2} />
-								) : (
-									<Mic className={workspaceHeaderIconClass} strokeWidth={2} />
-								)}
-							</WorkspaceSplitIconControl>
-							<WorkspaceSplitIconControl
-								mainAriaLabel={deafened ? "Undeafen" : "Deafen"}
-								optionsAriaLabel="Headphone options"
-								mainActive={deafened}
-								onMainClick={() => setDeafened((prev) => !prev)}
-							>
-								<Headphones className={workspaceHeaderIconClass} strokeWidth={2} />
-							</WorkspaceSplitIconControl>
-							<WorkspaceHeaderIconButton
-								aria-label="User settings"
-								onClick={() => {
-									setSettingsTab("account");
-									setSettingsOpen(true);
-								}}
-							>
-								<Settings className={workspaceHeaderIconClass} strokeWidth={2} />
+							<WorkspaceHeaderIconButton aria-label="Notifications" className="md:hidden">
+								<Bell className={workspaceHeaderIconClass} strokeWidth={2} />
 							</WorkspaceHeaderIconButton>
+							<div className="hidden items-center gap-0.5 md:flex">
+								<WorkspaceSplitIconControl
+									mainAriaLabel={muted ? "Unmute microphone" : "Mute microphone"}
+									optionsAriaLabel="Microphone options"
+									mainActive={muted}
+									onMainClick={() => setMuted((prev) => !prev)}
+								>
+									{muted ? (
+										<MicOff className={workspaceHeaderIconClass} strokeWidth={2} />
+									) : (
+										<Mic className={workspaceHeaderIconClass} strokeWidth={2} />
+									)}
+								</WorkspaceSplitIconControl>
+								<WorkspaceSplitIconControl
+									mainAriaLabel={deafened ? "Undeafen" : "Deafen"}
+									optionsAriaLabel="Headphone options"
+									mainActive={deafened}
+									onMainClick={() => setDeafened((prev) => !prev)}
+								>
+									<Headphones className={workspaceHeaderIconClass} strokeWidth={2} />
+								</WorkspaceSplitIconControl>
+								<WorkspaceHeaderIconButton
+									aria-label="User settings"
+									onClick={() => {
+										setSettingsTab("account");
+										setSettingsOpen(true);
+									}}
+								>
+									<Settings className={workspaceHeaderIconClass} strokeWidth={2} />
+								</WorkspaceHeaderIconButton>
+							</div>
 						</div>
 					</div>
 				</div>

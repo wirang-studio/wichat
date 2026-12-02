@@ -59,6 +59,10 @@ func (f fakeMessageGRPC) ResolveMessageChannelSeq(ctx context.Context, in *chatv
 	return nil, status.Error(codes.Unimplemented, "error.internal")
 }
 
+func (f fakeMessageGRPC) GetLatestChannelMessages(context.Context, *chatv1.GetLatestChannelMessagesRequest) (*chatv1.GetLatestChannelMessagesResponse, error) {
+	return &chatv1.GetLatestChannelMessagesResponse{}, nil
+}
+
 type fakeSearchGRPC struct{}
 
 func (fakeSearchGRPC) SearchMessages(context.Context, *chatv1.SearchMessagesRequest) (*chatv1.SearchMessagesResponse, error) {

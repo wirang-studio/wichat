@@ -2,7 +2,7 @@
 
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 import { useQueryClient } from "@tanstack/react-query";
-import { Compass, Download, Plus } from "lucide-react";
+import { CircleHelp, Compass, Download, Plus } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { memo, useCallback, useState } from "react";
 import { useChannelNavigation } from "@/features/channel/channel-navigation-provider";
@@ -104,57 +104,78 @@ export const ShellGroupRail = memo(function ShellGroupRail({
 				aria-label={t("shell.group_rail_label")}
 				aria-hidden={!open}
 			>
-				<div className={shellRailAsideInnerClass()}>
-					<ShellGroupRailList
-						groups={groups}
-						activeGroupId={activeGroupId}
-						activeChannelId={activeChannelId}
-						tooltipHandle={tooltipHandle}
-						onDraggingChange={setIsDraggingGroup}
-						onNavigate={navigateGroup}
-						onPrefetchGroup={prefetchGroupChannels}
-					/>
-				</div>
-				<div className={shellRailAsideInnerClass()}>
-					<IconRailActionRow>
-						<GroupRailAddGroupContextMenu
-							onJoin={() => openOnboarding("join")}
-							onCreate={() => openOnboarding("create")}
-						>
+				<div className="flex flex-col gap-3">
+					<div className={shellRailAsideInnerClass()}>
+						<ShellGroupRailList
+							groups={groups}
+							activeGroupId={activeGroupId}
+							activeChannelId={activeChannelId}
+							tooltipHandle={tooltipHandle}
+							onDraggingChange={setIsDraggingGroup}
+							onNavigate={navigateGroup}
+							onPrefetchGroup={prefetchGroupChannels}
+						/>
+					</div>
+					<div className={shellRailAsideInnerClass()}>
+						<IconRailActionRow>
+							<GroupRailAddGroupContextMenu
+								onJoin={() => openOnboarding("join")}
+								onCreate={() => openOnboarding("create")}
+							>
+								<GroupRailTooltipTile
+									variant="muted"
+									label={t("shell.add_group")}
+									tooltipHandle={tooltipHandle}
+									onClick={() => openOnboarding("pick")}
+								>
+									<Plus aria-hidden className="size-[18px]" strokeWidth={2} />
+								</GroupRailTooltipTile>
+							</GroupRailAddGroupContextMenu>
+						</IconRailActionRow>
+						<IconRailWorkspaceRow selected={onDiscovery}>
+							<GroupRailTooltipTile
+								variant={onDiscovery ? "primary" : "muted"}
+								label={t("shell.discovery")}
+								tooltipHandle={tooltipHandle}
+								aria-current={onDiscovery ? "page" : undefined}
+								onClick={() => {
+									if (!onDiscovery) {
+										router.push(APP_DISCOVERY_PATH);
+									}
+									onSelectGroup?.();
+								}}
+							>
+								<Compass aria-hidden className="size-[18px]" strokeWidth={2} />
+							</GroupRailTooltipTile>
+						</IconRailWorkspaceRow>
+						<IconRailActionRow>
 							<GroupRailTooltipTile
 								variant="muted"
-								label={t("shell.add_group")}
+								label={t("shell.download_apps")}
 								tooltipHandle={tooltipHandle}
-								onClick={() => openOnboarding("pick")}
+								onClick={() => window.open(APP_DOWNLOADS_PATH, "_blank", "noopener,noreferrer")}
 							>
-								<Plus aria-hidden className="size-[18px]" strokeWidth={2} />
+								<Download aria-hidden className="size-[18px]" strokeWidth={2} />
 							</GroupRailTooltipTile>
-						</GroupRailAddGroupContextMenu>
-					</IconRailActionRow>
-					<IconRailWorkspaceRow selected={onDiscovery}>
+						</IconRailActionRow>
+					</div>
+				</div>
+				<div className={shellRailAsideInnerClass("md:hidden")}>
+					<IconRailActionRow>
 						<GroupRailTooltipTile
-							variant={onDiscovery ? "primary" : "muted"}
-							label={t("shell.discovery")}
+							variant="ghost"
+							label="Help"
 							tooltipHandle={tooltipHandle}
-							aria-current={onDiscovery ? "page" : undefined}
 							onClick={() => {
-								if (!onDiscovery) {
-									router.push(APP_DISCOVERY_PATH);
-								}
+								window.open(
+									"https://www.linkedin.com/in/putra-rama-setiawan/",
+									"_blank",
+									"noopener,noreferrer",
+								);
 								onSelectGroup?.();
 							}}
 						>
-							<Compass aria-hidden className="size-[18px]" strokeWidth={2} />
-						</GroupRailTooltipTile>
-					</IconRailWorkspaceRow>
-					<IconRailActionRow>
-						<GroupRailTooltipTile
-							variant="muted"
-							label={t("shell.download_apps")}
-							tooltipHandle={tooltipHandle}
-							onClick={() => window.open(APP_DOWNLOADS_PATH, "_blank", "noopener,noreferrer")}
-						>
-							<Download aria-hidden className="size-[18px]" strokeWidth={2} />
+							<CircleHelp aria-hidden className="size-[18px]" strokeWidth={2} />
 						</GroupRailTooltipTile>
 					</IconRailActionRow>
 				</div>

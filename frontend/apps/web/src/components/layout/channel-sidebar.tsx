@@ -13,6 +13,10 @@ import {
 import { useShellChrome } from "@/components/layout/shell-chrome-context";
 import { ChannelListIcon } from "@/components/layout/channel-list-icon";
 import {
+	MobileQuickViewsStrip,
+	type QuickViewStripItem,
+} from "@/components/layout/channel-sidebar/mobile-quick-views-strip";
+import {
 	channelNavBellIcon,
 	channelNavHashIcon,
 	channelNavInfraIcon,
@@ -34,6 +38,12 @@ import {
 	useResizableSidebarWidth,
 } from "@/hooks/use-resizable-sidebar-width";
 import { useMyGroupsQuery } from "@/hooks/use-my-groups-query";
+
+const DEMO_QUICK_VIEW_ITEMS: readonly QuickViewStripItem[] = [
+	{ id: "mentions", menuId: "qv-mentions", label: "Mentions", icon: AtSign },
+	{ id: "discover", menuId: "qv-discover", label: "Discover", icon: Compass },
+	{ id: "drafts", menuId: "qv-drafts", label: "Drafts", icon: FileText },
+];
 
 type ChannelSidebarProps = {
 	/** Desktop: drag to resize. Mobile drawer should pass `false`. */
@@ -80,7 +90,7 @@ export function ChannelSidebar({
 			style={{ width: resizable ? width : CHANNEL_SIDEBAR_MIN_WIDTH }}
 		>
 			{layout === "full" ? (
-				<div className="flex h-14 shrink-0 items-center border-b border-black lg:h-[46px]">
+				<div className="flex h-[46px] shrink-0 items-center border-b border-black">
 					<div className="flex size-full items-center pl-4 pr-1.5">
 						<WorkspaceSidebarHeader title={groupName} className="min-w-0 flex-1" />
 					</div>
@@ -97,8 +107,9 @@ export function ChannelSidebar({
 					</div>
 				) : null}
 				<div className="thin-scroll flex-1 overflow-y-auto">
+					<MobileQuickViewsStrip items={DEMO_QUICK_VIEW_ITEMS} />
 					<div className={SIDEBAR_INSET_X}>
-						<div className="group/cat">
+						<div className="group/cat hidden md:block">
 							<SidebarCategoryRow
 								title="Quick views"
 								open={quickViewsOpen}
@@ -109,27 +120,19 @@ export function ChannelSidebar({
 							/>
 							{quickViewsOpen ? (
 								<nav className={sidebarNestedListClass}>
-									<SidebarNavItem
-										menuId="qv-mentions"
-										activeMenuId={activeMenuId}
-										onActiveMenuIdChange={setActiveMenuId}
-										icon={<AtSign className={sidebarNavGlyphIconClass} strokeWidth={2} />}
-										label="Mentions"
-									/>
-									<SidebarNavItem
-										menuId="qv-discover"
-										activeMenuId={activeMenuId}
-										onActiveMenuIdChange={setActiveMenuId}
-										icon={<Compass className={sidebarNavGlyphIconClass} strokeWidth={2} />}
-										label="Discover"
-									/>
-									<SidebarNavItem
-										menuId="qv-drafts"
-										activeMenuId={activeMenuId}
-										onActiveMenuIdChange={setActiveMenuId}
-										icon={<FileText className={sidebarNavGlyphIconClass} strokeWidth={2} />}
-										label="Drafts"
-									/>
+									{DEMO_QUICK_VIEW_ITEMS.map((item) => {
+										const Icon = item.icon;
+										return (
+											<SidebarNavItem
+												key={item.id}
+												menuId={item.menuId}
+												activeMenuId={activeMenuId}
+												onActiveMenuIdChange={setActiveMenuId}
+												icon={<Icon className={sidebarNavGlyphIconClass} strokeWidth={2} />}
+												label={item.label}
+											/>
+										);
+									})}
 								</nav>
 							) : null}
 						</div>

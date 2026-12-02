@@ -18,6 +18,7 @@ import (
 	messagerepo "github.com/wichat/wichat/backend/ms-chat/internal/message/repository"
 	"github.com/wichat/wichat/backend/ms-chat/internal/models"
 	outboxrepo "github.com/wichat/wichat/backend/ms-chat/internal/outbox/repository"
+	channelacl "github.com/wichat/wichat/backend/ms-chat/pkg/channel-acl"
 	pkgChatEvents "github.com/wichat/wichat/backend/ms-chat/pkg/chat-events"
 	"github.com/wichat/wichat/backend/ms-chat/pkg/constants"
 	"github.com/wichat/wichat/backend/ms-chat/pkg/mention"
@@ -41,6 +42,7 @@ type Service interface {
 	ListPinnedChannelMessages(ctx context.Context, in *models.ListPinnedChannelMessagesInput) ([]models.PublicMessage, error)
 	UploadChannelAttachment(ctx context.Context, in *models.UploadChannelAttachmentInput) (models.MessageAttachment, error)
 	ResolveMessageChannelSeq(ctx context.Context, in *models.ResolveMessageChannelSeqInput) (models.MessageChannelSeqResult, error)
+	GetLatestChannelMessages(ctx context.Context, in *models.GetLatestChannelMessagesInput) ([]models.ChannelLastMessage, error)
 }
 
 type service struct {
@@ -1051,4 +1053,65 @@ func reactionCount(n int) int32 {
 	}
 
 	return int32(n)
+}
+
+const channelLastMessagePreviewMaxRunes = 160
+
+func (s service) GetLatestChannelMessages(ctx context.Context, in *models.GetLatestChannelMessagesInput) ([]models.ChannelLastMessage, error) {
+	if in == nil || strings.TrimSpace(in.AccessToken) == "" {
+		return nil, exception.Unauthenticated(exception.MsgUnauthorized, nil)
+	}
+	if strings.TrimSpace(in.GroupPublicID) == "" {
+		return nil, exception.InvalidInput(exception.MsgInvalidInput, map[string]any{"field": "group_id"})
+	}
+
+	// ACL: filter requested channel IDs to channels visible to caller
+	allowed, err := channelacl.AllowedIDs(ctx, s.userChannel, in.AccessToken, in.GroupPublicID)
+	if err != nil {
+		return nil, err
+	}
+
+	seen := make(map[string]struct{}, len(in.ChannelPublicIDs))
+	filtered := make([]string, 0, len(in.ChannelPublicIDs))
+	for _, raw := range in.ChannelPublicIDs {
+		id := strings.TrimSpace(raw)
+		if id == "" {
+			continue
+		}
+		if _, ok := allowed[id]; !ok {
+			continue
+		}
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		filtered = append(filtered, id)
+	}
+	if len(filtered) == 0 {
+		return []models.ChannelLastMessage{}, nil
+	}
+
+	// Repository
+	rows, err := s.messages.ListLatestByChannelPublicIDs(ctx, filtered)
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]models.ChannelLastMessage, len(rows))
+	for i, row := range rows {
+		preview := strings.TrimSpace(mention.StripTokensForPreview(row.Body))
+		if utf8.RuneCountInString(preview) > channelLastMessagePreviewMaxRunes {
+			runes := []rune(preview)
+			preview = string(runes[:channelLastMessagePreviewMaxRunes]) + "…"
+		}
+		out[i] = models.ChannelLastMessage{
+			ID:          row.PublicID,
+			ChannelID:   row.ChannelPublicID,
+			SenderID:    row.SenderPublicID,
+			BodyPreview: preview,
+			CreatedAt:   row.CreatedAt,
+		}
+	}
+
+	return out, nil
 }

@@ -28,6 +28,7 @@ const (
 	MessageService_ListPinnedChannelMessages_FullMethodName = "/chat.v1.MessageService/ListPinnedChannelMessages"
 	MessageService_UploadChannelAttachment_FullMethodName   = "/chat.v1.MessageService/UploadChannelAttachment"
 	MessageService_ResolveMessageChannelSeq_FullMethodName  = "/chat.v1.MessageService/ResolveMessageChannelSeq"
+	MessageService_GetLatestChannelMessages_FullMethodName  = "/chat.v1.MessageService/GetLatestChannelMessages"
 )
 
 // MessageServiceClient is the client API for MessageService service.
@@ -45,6 +46,7 @@ type MessageServiceClient interface {
 	ListPinnedChannelMessages(ctx context.Context, in *ListPinnedChannelMessagesRequest, opts ...grpc.CallOption) (*ListPinnedChannelMessagesResponse, error)
 	UploadChannelAttachment(ctx context.Context, in *UploadChannelAttachmentRequest, opts ...grpc.CallOption) (*UploadChannelAttachmentResponse, error)
 	ResolveMessageChannelSeq(ctx context.Context, in *ResolveMessageChannelSeqRequest, opts ...grpc.CallOption) (*ResolveMessageChannelSeqResponse, error)
+	GetLatestChannelMessages(ctx context.Context, in *GetLatestChannelMessagesRequest, opts ...grpc.CallOption) (*GetLatestChannelMessagesResponse, error)
 }
 
 type messageServiceClient struct {
@@ -145,6 +147,16 @@ func (c *messageServiceClient) ResolveMessageChannelSeq(ctx context.Context, in 
 	return out, nil
 }
 
+func (c *messageServiceClient) GetLatestChannelMessages(ctx context.Context, in *GetLatestChannelMessagesRequest, opts ...grpc.CallOption) (*GetLatestChannelMessagesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetLatestChannelMessagesResponse)
+	err := c.cc.Invoke(ctx, MessageService_GetLatestChannelMessages_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // MessageServiceServer is the server API for MessageService service.
 // All implementations must embed UnimplementedMessageServiceServer
 // for forward compatibility.
@@ -160,6 +172,7 @@ type MessageServiceServer interface {
 	ListPinnedChannelMessages(context.Context, *ListPinnedChannelMessagesRequest) (*ListPinnedChannelMessagesResponse, error)
 	UploadChannelAttachment(context.Context, *UploadChannelAttachmentRequest) (*UploadChannelAttachmentResponse, error)
 	ResolveMessageChannelSeq(context.Context, *ResolveMessageChannelSeqRequest) (*ResolveMessageChannelSeqResponse, error)
+	GetLatestChannelMessages(context.Context, *GetLatestChannelMessagesRequest) (*GetLatestChannelMessagesResponse, error)
 	mustEmbedUnimplementedMessageServiceServer()
 }
 
@@ -196,6 +209,9 @@ func (UnimplementedMessageServiceServer) UploadChannelAttachment(context.Context
 }
 func (UnimplementedMessageServiceServer) ResolveMessageChannelSeq(context.Context, *ResolveMessageChannelSeqRequest) (*ResolveMessageChannelSeqResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ResolveMessageChannelSeq not implemented")
+}
+func (UnimplementedMessageServiceServer) GetLatestChannelMessages(context.Context, *GetLatestChannelMessagesRequest) (*GetLatestChannelMessagesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetLatestChannelMessages not implemented")
 }
 func (UnimplementedMessageServiceServer) mustEmbedUnimplementedMessageServiceServer() {}
 func (UnimplementedMessageServiceServer) testEmbeddedByValue()                        {}
@@ -380,6 +396,24 @@ func _MessageService_ResolveMessageChannelSeq_Handler(srv interface{}, ctx conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _MessageService_GetLatestChannelMessages_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetLatestChannelMessagesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MessageServiceServer).GetLatestChannelMessages(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MessageService_GetLatestChannelMessages_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MessageServiceServer).GetLatestChannelMessages(ctx, req.(*GetLatestChannelMessagesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // MessageService_ServiceDesc is the grpc.ServiceDesc for MessageService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -422,6 +456,10 @@ var MessageService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ResolveMessageChannelSeq",
 			Handler:    _MessageService_ResolveMessageChannelSeq_Handler,
+		},
+		{
+			MethodName: "GetLatestChannelMessages",
+			Handler:    _MessageService_GetLatestChannelMessages_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
