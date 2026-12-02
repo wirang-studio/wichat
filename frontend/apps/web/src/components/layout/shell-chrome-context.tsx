@@ -8,7 +8,6 @@ import { CHANNEL_SIDEBAR_MIN_WIDTH } from "@/hooks/use-resizable-sidebar-width";
 export const ICON_RAIL_WIDTH_PX = SHELL_RAIL_WIDTH_PX;
 
 type ShellChromeContextValue = {
-	railOpen: boolean;
 	sidebarWidth: number;
 	setSidebarWidth: (width: number) => void;
 	/** Sidebar filter chevron / extra row open — chat pinned bar uses zen column when true. */
@@ -21,13 +20,23 @@ type ShellChromeContextValue = {
 };
 
 const ShellChromeContext = createContext<ShellChromeContextValue | null>(null);
+const ShellRailOpenContext = createContext<boolean>(true);
 
-type ShellChromeProviderProps = {
+export function ShellRailOpenProvider({
+	railOpen,
+	children,
+}: {
 	railOpen: boolean;
 	children: ReactNode;
-};
+}) {
+	return <ShellRailOpenContext.Provider value={railOpen}>{children}</ShellRailOpenContext.Provider>;
+}
 
-export function ShellChromeProvider({ railOpen, children }: ShellChromeProviderProps) {
+export function useShellRailOpen() {
+	return useContext(ShellRailOpenContext);
+}
+
+export function ShellChromeProvider({ children }: { children: ReactNode }) {
 	const [sidebarWidth, setSidebarWidth] = useState(CHANNEL_SIDEBAR_MIN_WIDTH);
 	const [sidebarFilterExpanded, setSidebarFilterExpanded] = useState(false);
 	const [memberPanelOpen, setMemberPanelOpen] = useState(true);
@@ -37,7 +46,6 @@ export function ShellChromeProvider({ railOpen, children }: ShellChromeProviderP
 
 	const value = useMemo(
 		() => ({
-			railOpen,
 			sidebarWidth,
 			setSidebarWidth,
 			sidebarFilterExpanded,
@@ -46,7 +54,7 @@ export function ShellChromeProvider({ railOpen, children }: ShellChromeProviderP
 			setMemberPanelOpen,
 			toggleMemberPanel,
 		}),
-		[railOpen, sidebarWidth, sidebarFilterExpanded, memberPanelOpen, toggleMemberPanel],
+		[sidebarWidth, sidebarFilterExpanded, memberPanelOpen, toggleMemberPanel],
 	);
 
 	return <ShellChromeContext.Provider value={value}>{children}</ShellChromeContext.Provider>;

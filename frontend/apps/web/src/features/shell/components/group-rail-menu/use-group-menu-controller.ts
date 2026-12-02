@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { isGroupMember } from "@/features/shell/lib/group-permissions";
 import { hasAnyGroupPermission, hasGroupPermission } from "@/lib/group-permissions";
 import { translateError } from "@/integrations/i18n/translate-error";
-import { APP_HOME_PATH, channelPath } from "@/lib/app-routes";
+import { APP_DISCOVERY_PATH } from "@/lib/app-routes";
 import { clearLastChannelIfGroup } from "@/lib/last-channel-storage";
 import { useLeaveGroupMutation } from "@/services/group/group.mutation";
 import { myGroupsQueryOpts } from "@/services/group/group.query";
@@ -37,7 +37,6 @@ export function useGroupMenuController({ group, activeGroupId }: UseGroupMenuCon
 	const showMemberLeave = isGroupMember(group.role);
 
 	const resetMenuState = useCallback(() => {
-		setLeaveDialogOpen(false);
 		setHideMutedChannels(false);
 		setShowAllChannels(false);
 	}, []);
@@ -52,14 +51,9 @@ export function useGroupMenuController({ group, activeGroupId }: UseGroupMenuCon
 
 	const afterRemovedFromGroup = useCallback(async () => {
 		clearLastChannelIfGroup(group.id);
-		const remaining = await queryClient.fetchQuery(myGroupsQueryOpts());
+		await queryClient.fetchQuery(myGroupsQueryOpts());
 		if (activeGroupId === group.id) {
-			const next = remaining[0];
-			if (next) {
-				router.push(channelPath(next.id, next.default_channel_id));
-			} else {
-				router.push(APP_HOME_PATH);
-			}
+			router.push(APP_DISCOVERY_PATH);
 		}
 	}, [activeGroupId, group.id, queryClient, router]);
 

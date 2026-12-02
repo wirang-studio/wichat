@@ -4,7 +4,9 @@ import {
 	DndContext,
 	type DragEndEvent,
 	KeyboardSensor,
-	PointerSensor,
+	type Modifier,
+	MouseSensor,
+	TouchSensor,
 	closestCenter,
 	useSensor,
 	useSensors,
@@ -19,10 +21,14 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { IconRailTileButton } from "@/components/layout/shell-rail/icon-rail-tile-button";
 import { IconRailWorkspaceRow } from "@/components/layout/shell-rail/icon-rail-row";
 import { SHELL_RAIL_TILE_PX } from "@/components/layout/shell-rail/shell-rail-metrics";
+import {
+	type createGroupRailTooltipHandle,
+	GroupRailTooltipTile,
+} from "@/features/shell/components/group-rail-hover-card";
 import { GroupRailTileContextMenu } from "@/features/shell/components/group-rail-tile-context-menu";
+import { resolveGroupRailVoiceSummary } from "@/features/shell/lib/group-rail-voice-summary";
 import { groupInitials } from "@/lib/group-initials";
 import { resolveGroupLogoUrl } from "@/lib/group-logo-url";
 import { useReorderMyGroupsMutation } from "@/services/group/group.mutation";
@@ -31,10 +37,18 @@ import type { MyGroup } from "@/services/group/group.service";
 const railLogoTileClass =
 	"relative overflow-hidden border-0 bg-transparent p-0 shadow-none hover:opacity-90 select-none";
 
+/** Lock group rail drag-and-drop to vertical reordering so tiles cannot drift into the chat sidebar. */
+const restrictToVerticalAxis: Modifier = ({ transform }) => ({
+	...transform,
+	x: 0,
+});
+
 type ShellGroupRailListProps = {
 	groups: MyGroup[];
 	activeGroupId?: string;
 	activeChannelId?: string;
+	tooltipHandle: ReturnType<typeof createGroupRailTooltipHandle>;
+	onDraggingChange?: (dragging: boolean) => void;
 	onNavigate: (group: MyGroup) => void;
 	onPrefetchGroup?: (groupId: string) => void;
 };
@@ -45,6 +59,7 @@ type SortableGroupTileProps = {
 	activeGroupId?: string;
 	orderedGroupIds: string[];
 	reorderLabel: string;
+	tooltipHandle: ReturnType<typeof createGroupRailTooltipHandle>;
 	onNavigate: (group: MyGroup) => void;
 	onPrefetchGroup?: (groupId: string) => void;
 };
@@ -55,18 +70,20 @@ function SortableGroupTile({
 	activeGroupId,
 	orderedGroupIds,
 	reorderLabel,
+	tooltipHandle,
 	onNavigate,
 	onPrefetchGroup,
 }: SortableGroupTileProps) {
 	const logoSrc = resolveGroupLogoUrl(group.logo_url);
 	const [failedLogoSrc, setFailedLogoSrc] = useState<string | null>(null);
 	const showLogo = Boolean(logoSrc) && failedLogoSrc !== logoSrc;
+	const voiceSummary = resolveGroupRailVoiceSummary(group.id);
 	const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
 		id: group.id,
 	});
 
 	const style = {
-		transform: CSS.Transform.toString(transform),
+		transform: CSS.Translate.toString(transform),
 		transition,
 		opacity: isDragging ? 0.85 : undefined,
 	};
@@ -75,7 +92,7 @@ function SortableGroupTile({
 		<div
 			ref={setNodeRef}
 			style={style}
-			className="touch-none"
+			className={isDragging ? "relative z-10 touch-none" : undefined}
 			{...attributes}
 			{...listeners}
 			aria-roledescription={reorderLabel}
@@ -87,10 +104,12 @@ function SortableGroupTile({
 					activeGroupId={activeGroupId}
 					orderedGroupIds={orderedGroupIds}
 				>
-					<IconRailTileButton
+					<GroupRailTooltipTile
 						variant="tile"
+						label={group.name}
+						tooltipHandle={tooltipHandle}
+						voiceSummary={voiceSummary}
 						className={showLogo ? railLogoTileClass : undefined}
-						aria-label={group.name}
 						aria-current={active ? "true" : undefined}
 						onClick={() => onNavigate(group)}
 					>
@@ -112,7 +131,7 @@ function SortableGroupTile({
 						) : (
 							<span className="text-sm font-semibold">{groupInitials(group.name)}</span>
 						)}
-					</IconRailTileButton>
+					</GroupRailTooltipTile>
 				</GroupRailTileContextMenu>
 			</IconRailWorkspaceRow>
 		</div>
@@ -122,6 +141,8 @@ function SortableGroupTile({
 export function ShellGroupRailList({
 	groups,
 	activeGroupId,
+	tooltipHandle,
+	onDraggingChange,
 	onNavigate,
 	onPrefetchGroup,
 }: ShellGroupRailListProps) {
@@ -129,7 +150,8 @@ export function ShellGroupRailList({
 	const reorderMutation = useReorderMyGroupsMutation();
 
 	const sensors = useSensors(
-		useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+		useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+		useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } }),
 		useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
 	);
 
@@ -151,7 +173,20 @@ export function ShellGroupRailList({
 	const orderedGroupIds = groups.map((g) => g.id);
 
 	return (
-		<DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+		<DndContext
+			sensors={sensors}
+			collisionDetection={closestCenter}
+			modifiers={[restrictToVerticalAxis]}
+			onDragStart={() => {
+				onDraggingChange?.(true);
+				tooltipHandle.close();
+			}}
+			onDragEnd={(event) => {
+				onDraggingChange?.(false);
+				onDragEnd(event);
+			}}
+			onDragCancel={() => onDraggingChange?.(false)}
+		>
 			<SortableContext items={groups.map((g) => g.id)} strategy={verticalListSortingStrategy}>
 				{groups.map((group) => (
 					<SortableGroupTile
@@ -161,6 +196,7 @@ export function ShellGroupRailList({
 						activeGroupId={activeGroupId}
 						orderedGroupIds={orderedGroupIds}
 						reorderLabel={reorderLabel}
+						tooltipHandle={tooltipHandle}
 						onNavigate={onNavigate}
 						onPrefetchGroup={onPrefetchGroup}
 					/>

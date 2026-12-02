@@ -1137,6 +1137,11 @@
       "clear_after_30m": "Clear in 30 minutes",
       "clear_after_never": "Don't clear"
     },
+    "discovery": "Discovery",
+    "discovery_page": {
+      "title": "Discovery",
+      "description": "Explore groups and communities, or create your own workspace."
+    },
     "marketplace": "Marketplace",
     "download_apps": "Download apps",
     "connection": {

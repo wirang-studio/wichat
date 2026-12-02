@@ -1086,6 +1086,11 @@
       "clear_after_30m": "Hapus dalam 30 menit",
       "clear_after_never": "Jangan hapus"
     },
+    "discovery": "Discovery",
+    "discovery_page": {
+      "title": "Discovery",
+      "description": "Jelajahi group dan komunitas, atau buat workspace baru."
+    },
     "marketplace": "Marketplace",
     "download_apps": "Unduh aplikasi",
     "connection": {

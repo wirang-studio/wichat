@@ -19,7 +19,7 @@ import type {
 	GroupSettingsTarget,
 } from "@/features/group-settings/lib/group-settings-target";
 import { translateError } from "@/integrations/i18n/translate-error";
-import { APP_HOME_PATH, channelPath } from "@/lib/app-routes";
+import { APP_DISCOVERY_PATH } from "@/lib/app-routes";
 import { hasAnyGroupPermission, hasGroupPermission } from "@/lib/group-permissions";
 import { clearLastChannelIfGroup } from "@/lib/last-channel-storage";
 import { useDeleteGroupMutation } from "@/services/group/group.mutation";
@@ -69,13 +69,8 @@ export function GroupSettingsSidebar({
 				setDeleteDialogOpen(false);
 				closeGroupSettings();
 				clearLastChannelIfGroup(target.groupId);
-				const remaining = await queryClient.fetchQuery(myGroupsQueryOpts());
-				const next = remaining.find((g) => g.id !== target.groupId);
-				if (next) {
-					router.push(channelPath(next.id, next.default_channel_id));
-				} else {
-					router.push(APP_HOME_PATH);
-				}
+				await queryClient.fetchQuery(myGroupsQueryOpts());
+				router.push(APP_DISCOVERY_PATH);
 			},
 			onError: (error) => {
 				toast.error(translateError(t, error));

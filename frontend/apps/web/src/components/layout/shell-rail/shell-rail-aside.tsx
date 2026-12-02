@@ -7,7 +7,7 @@ export function shellRailChromeState(open: boolean): ShellRailChromeState {
 }
 
 const shellRailMotion =
-	"duration-[var(--shell-rail-motion-duration)] ease-[var(--shell-rail-motion-ease)] motion-reduce:transition-none";
+	"duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none";
 
 /** Top bar + rail column share one `bg-shell-rail` surface (avoids a hairline between flex siblings). */
 export function shellChromeBodyClass(className?: string) {
@@ -15,15 +15,28 @@ export function shellChromeBodyClass(className?: string) {
 }
 
 export function shellRailTrackClass(className?: string) {
-	return cn("flex min-h-0 min-w-0 flex-1 overflow-hidden", className);
+	return cn("relative flex min-h-0 min-w-0 flex-1 overflow-hidden", className);
 }
 
+/**
+ * Mobile (< md): GPU-composited slide-over drawer (`translateX`, zero layout reflow).
+ * Desktop (>= md): static flex column (`w-0` <-> `--shell-rail-width`).
+ */
 export function shellRailColumnClass(open: boolean) {
 	return cn(
-		"h-full min-h-0 shrink-0 overflow-hidden",
-		"transition-[width]",
+		"absolute inset-y-0 left-0 z-40 h-full min-h-0 w-[var(--shell-rail-width)] shrink-0 overflow-hidden",
+		"transform-gpu will-change-transform [contain:layout_paint] transition-transform",
 		shellRailMotion,
-		open ? "w-[var(--shell-rail-width)]" : "w-0",
+		open ? "translate-x-0 pointer-events-auto" : "-translate-x-full pointer-events-none",
+		"md:static md:z-auto md:will-change-auto md:[contain:none] md:translate-x-0 md:pointer-events-auto md:transition-[width] md:duration-150",
+		open ? "md:w-[var(--shell-rail-width)]" : "md:w-0",
+	);
+}
+
+export function shellRailBackdropClass(open: boolean) {
+	return cn(
+		"absolute inset-0 z-30 bg-black/40 will-change-[opacity] transition-opacity duration-[180ms] ease-out md:hidden motion-reduce:transition-none",
+		open ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none",
 	);
 }
 
@@ -31,10 +44,10 @@ export function shellRailColumnClass(open: boolean) {
 export function shellRailAsideClass(className?: string) {
 	return cn(
 		"group/rail flex h-full min-h-0 w-[var(--shell-rail-width)] flex-col gap-3 overflow-x-hidden overflow-y-auto overscroll-contain bg-shell-rail pt-3 pb-20 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-		"transition-[padding-bottom,visibility]",
+		"transition-[visibility]",
 		shellRailMotion,
 		"data-[state=open]:visible",
-		"data-[state=closed]:pointer-events-none data-[state=closed]:invisible data-[state=closed]:delay-[var(--shell-rail-motion-duration)]",
+		"data-[state=closed]:pointer-events-none data-[state=closed]:invisible data-[state=closed]:delay-200 md:data-[state=closed]:delay-150",
 		className,
 	);
 }
@@ -42,18 +55,16 @@ export function shellRailAsideClass(className?: string) {
 export function shellRailAsideInnerClass(className?: string) {
 	return cn(
 		"flex flex-col items-center gap-2 px-[var(--shell-rail-row-inset)]",
-		"motion-reduce:transition-none group-data-[state=closed]/rail:opacity-0",
+		"motion-reduce:transition-none md:group-data-[state=closed]/rail:opacity-0",
 		className,
 	);
 }
 
-/** Main workspace surface: top rule always; left + rounded TL only when the icon rail is open. */
+/** Main workspace surface: top rule always; left + rounded TL on desktop only when the icon rail is open. */
 export function shellMainPaneChromeClass(railOpen: boolean, className?: string) {
 	return cn(
-		"border-t border-shell-rail-border bg-chat-surface",
-		"transition-[border-top-left-radius,border-left-width]",
-		shellRailMotion,
-		railOpen ? "rounded-tl-xl border-l" : "rounded-tl-none border-l-0",
+		"border-t border-shell-rail-border bg-chat-surface rounded-tl-none border-l-0",
+		railOpen ? "md:rounded-tl-xl md:border-l" : "md:rounded-tl-none md:border-l-0",
 		className,
 	);
 }
