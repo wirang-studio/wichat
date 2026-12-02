@@ -2,10 +2,9 @@
 
 import { Menu } from "@base-ui/react/menu";
 import type { Group } from "@wichat/contracts/group";
-import { Menu as MenuIcon, MessageSquarePlus, PanelLeft } from "lucide-react";
+import { Menu as MenuIcon, MessageSquarePlus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useShellRailOpen, useShellRailToggle } from "@/components/layout/shell-chrome-context";
 import { ShellSearchInput } from "@/components/layout/shell-search-input";
 import {
 	WorkspaceHeaderIconButton,
@@ -82,37 +81,24 @@ type MobileWorkspaceSidebarHeaderProps = {
 	className?: string;
 };
 
-/** Mobile (< md) Sidebar Chat header: rail toggle + group title + search, new message, and group menu. */
+/** Mobile (< md) Sidebar Chat header: group title + search, new message, and group menu. */
 export function MobileWorkspaceSidebarHeader({
 	groupId,
 	className,
 }: MobileWorkspaceSidebarHeaderProps) {
-	const { t } = useTranslation();
-	const railOpen = useShellRailOpen();
-	const toggleRail = useShellRailToggle();
 	const myGroups = useMyGroupsQuery();
 	const activeGroup = groupId ? myGroups.data?.find((g) => g.id === groupId) : undefined;
 
 	return (
 		<header
 			className={cn(
-				"flex h-[calc(56px+env(safe-area-inset-top))] min-h-[56px] w-full shrink-0 items-center justify-between gap-2 bg-sidebar px-3.5 pt-[env(safe-area-inset-top)] text-sidebar-foreground",
+				"flex h-[calc(52px+env(safe-area-inset-top))] min-h-[52px] w-full shrink-0 items-center justify-between gap-2 bg-sidebar px-3 pt-[env(safe-area-inset-top)] text-sidebar-foreground",
 				className,
 			)}
 		>
 			<div className="flex min-w-0 items-center gap-2">
-				{toggleRail ? (
-					<WorkspaceHeaderIconButton
-						aria-label={railOpen ? t("shell.hide_rail") : t("shell.show_rail")}
-						aria-pressed={railOpen}
-						aria-expanded={railOpen}
-						onClick={toggleRail}
-					>
-						<PanelLeft className={workspaceHeaderIconClass} strokeWidth={2} />
-					</WorkspaceHeaderIconButton>
-				) : null}
 				{activeGroup?.name ? (
-					<span className="truncate select-none text-[17px] font-bold tracking-tight text-sidebar-foreground">
+					<span className="truncate select-none text-[16px] font-bold tracking-tight text-sidebar-foreground">
 						{activeGroup.name}
 					</span>
 				) : null}

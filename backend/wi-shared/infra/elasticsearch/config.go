@@ -146,6 +146,16 @@ func (c Config) transport() (http.RoundTripper, error) {
 	return cloned, nil
 }
 
+// Transport returns the configured HTTP transport (or nil for default).
+func (c Config) Transport() (http.RoundTripper, error) {
+	return c.transport()
+}
+
+// TLSConfig returns the configured TLS config (or nil when TLS is disabled).
+func (c Config) TLSConfig() (*tls.Config, error) {
+	return c.tlsConfig()
+}
+
 // isDevelopmentEnv mirrors config.IsDevelopmentEnv without pulling the
 // viper-based config package into infra.
 func isDevelopmentEnv(env string) bool {

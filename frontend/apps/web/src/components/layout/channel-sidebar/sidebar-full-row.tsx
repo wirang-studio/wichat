@@ -2,8 +2,6 @@
 
 import type { ChannelLastMessage } from "@wichat/contracts/chat/channel";
 import type { ReactNode } from "react";
-import { UserAvatar } from "@/components/ui/user-avatar";
-import { userInitials } from "@/lib/user-initials";
 import { cn } from "@/lib/utils";
 
 function formatPreviewTime(iso: string): string {
@@ -26,7 +24,6 @@ export type SidebarFullRowProps = {
 	icon: ReactNode;
 	label: string;
 	isDm?: boolean;
-	dmAvatarUrl?: string;
 	lastMessage?: ChannelLastMessage | null;
 	selfUserId?: string;
 	selected?: boolean;
@@ -44,7 +41,6 @@ export function SidebarFullRow({
 	icon,
 	label,
 	isDm = false,
-	dmAvatarUrl,
 	lastMessage,
 	selfUserId,
 	selected = false,
@@ -67,44 +63,38 @@ export function SidebarFullRow({
 				onMouseEnter={onPrefetch}
 				onFocus={onPrefetchIntent}
 				className={cn(
-					"flex w-full items-start gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-sidebar-accent md:py-2",
+					"flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-sidebar-accent",
 					selected && "bg-sidebar-accent",
 				)}
 			>
-				<div className="mt-0.5 shrink-0">
+				<div className="shrink-0">
 					{isDm ? (
-						<UserAvatar
-							src={dmAvatarUrl ?? ""}
-							alt={label}
-							initials={userInitials(label)}
-							size="md"
-							className="size-11 md:size-9"
-						/>
+						icon
 					) : (
-						<div className="flex size-11 items-center justify-center rounded-full bg-muted/80 md:size-9 [&>*]:!size-11 md:[&>*]:!size-9 [&>*]:!rounded-full">
+						<div className="flex size-10 items-center justify-center rounded-full bg-muted/80 md:size-9 [&>*]:!size-10 md:[&>*]:!size-9 [&>*]:!rounded-full">
 							{icon}
 						</div>
 					)}
 				</div>
 
-				<div className="min-w-0 flex-1 space-y-0.5 pr-5">
+				<div className="min-w-0 flex-1 space-y-0.5">
 					<div className="flex items-center justify-between gap-2">
 						<span
 							className={cn(
-								"min-w-0 truncate text-base leading-tight text-sidebar-foreground md:text-[13.5px]",
+								"min-w-0 truncate text-[15px] leading-tight text-sidebar-foreground md:text-[13.5px]",
 								selected || unread ? "font-semibold" : "font-medium",
 							)}
 						>
 							{label}
 						</span>
 						{timeLabel ? (
-							<span className="shrink-0 text-xs tabular-nums text-muted-foreground md:text-[11px]">
+							<span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
 								{timeLabel}
 							</span>
 						) : null}
 					</div>
 
-					<p className="line-clamp-1 text-sm leading-snug text-muted-foreground md:text-xs">
+					<p className="truncate text-[13px] leading-snug text-muted-foreground md:text-xs">
 						{lastMessage ? (
 							<>
 								{isMine ? <span className="font-medium text-foreground/90">You: </span> : null}

@@ -86,3 +86,12 @@ func (p producer) Publish(ctx context.Context, topic string, key, value []byte) 
 func (p producer) Close() error {
 	return p.writer.Close()
 }
+
+// WriterTransport returns the RoundTripper configured on a Producer created by NewProducer.
+func WriterTransport(p Producer) kafka.RoundTripper {
+	pr, ok := p.(producer)
+	if !ok {
+		return nil
+	}
+	return pr.writer.Transport
+}

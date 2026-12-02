@@ -168,8 +168,9 @@
 
 @media (max-width: 767px) {
 	:root {
-		--shell-rail-tile-size: 2.75rem;
-		--shell-rail-tile-radius: 14px;
+		--shell-rail-tile-size: 2.5rem;
+		--shell-rail-tile-radius: 12px;
+		--shell-rail-row-inset: 0.5rem;
 	}
 }
 

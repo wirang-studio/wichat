@@ -16,6 +16,7 @@ type Hub struct {
 	subs      map[string]map[*websocket.Conn]uint64
 	groupSubs map[string]map[*websocket.Conn]uint64
 	writeMu   map[*websocket.Conn]*sync.Mutex
+	connUser  map[*websocket.Conn]string
 }
 
 // New builds an in-memory subscription registry.
@@ -24,6 +25,7 @@ func New() *Hub {
 		subs:      make(map[string]map[*websocket.Conn]uint64),
 		groupSubs: make(map[string]map[*websocket.Conn]uint64),
 		writeMu:   make(map[*websocket.Conn]*sync.Mutex),
+		connUser:  make(map[*websocket.Conn]string),
 	}
 }
 
@@ -36,10 +38,21 @@ func (h *Hub) BindConn(conn *websocket.Conn) {
 	}
 }
 
-// UnbindConn drops the write lock entry when the socket closes.
+// SetConnUser associates an authenticated user ID with a bound WebSocket connection.
+func (h *Hub) SetConnUser(conn *websocket.Conn, userID string) {
+	if conn == nil || userID == "" {
+		return
+	}
+	h.mu.Lock()
+	h.connUser[conn] = userID
+	h.mu.Unlock()
+}
+
+// UnbindConn drops the write lock entry and user association when the socket closes.
 func (h *Hub) UnbindConn(conn *websocket.Conn) {
 	h.mu.Lock()
 	delete(h.writeMu, conn)
+	delete(h.connUser, conn)
 	h.mu.Unlock()
 }
 
@@ -128,4 +141,33 @@ func (h *Hub) Deliver(groupID, channelID string, payload []byte) error {
 // DeliverGroup writes payload to all subscribers on the group (no-op when empty).
 func (h *Hub) DeliverGroup(groupID string, payload []byte) error {
 	return h.deliverToBucket(h.groupSubs, groupID, payload)
+}
+
+// DeliverGroupFiltered writes payload only to group subscribers whose userID is in allowedUserIDs.
+func (h *Hub) DeliverGroupFiltered(groupID string, allowedUserIDs map[string]struct{}, payload []byte) error {
+	if len(allowedUserIDs) == 0 {
+		return nil
+	}
+	h.mu.RLock()
+	bucket := h.groupSubs[groupID]
+	targets := make([]*websocket.Conn, 0, len(bucket))
+	for conn := range bucket {
+		if uid := h.connUser[conn]; uid != "" {
+			if _, ok := allowedUserIDs[uid]; ok {
+				targets = append(targets, conn)
+			}
+		}
+	}
+	h.mu.RUnlock()
+
+	if len(targets) == 0 {
+		return nil
+	}
+
+	writeCtx := context.Background()
+	for _, conn := range targets {
+		_ = h.WriteText(writeCtx, conn, payload)
+	}
+
+	return nil
 }

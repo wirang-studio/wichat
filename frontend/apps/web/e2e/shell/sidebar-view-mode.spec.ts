@@ -40,7 +40,7 @@ test.describe("sidebar view mode (Compact vs Full)", () => {
 		await page.getByRole("button", { name: "Recent" }).click();
 		await expect(page.getByText("Recent", { exact: true })).toBeVisible();
 
-		// Desktop (>= md) Auto mode resolves to Compact: 2-line preview subtext disappears
+		// Desktop (>= md) defaults to Compact: 2-line preview subtext disappears
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await expect(page.getByText("No messages yet")).toBeHidden();
 	});

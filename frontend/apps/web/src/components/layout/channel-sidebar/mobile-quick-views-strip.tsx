@@ -30,7 +30,7 @@ export function MobileQuickViewsStrip({ items, className }: MobileQuickViewsStri
 		<nav
 			aria-label="Quick views"
 			className={cn(
-				"flex gap-2 overflow-x-auto px-3.5 pt-2.5 pb-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:hidden",
+				"flex gap-1.5 overflow-x-auto px-3 pt-2 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:hidden",
 				className,
 			)}
 		>
@@ -50,8 +50,8 @@ export function MobileQuickViewsStrip({ items, className }: MobileQuickViewsStri
 						aria-current={item.selected ? "page" : undefined}
 						onClick={item.onSelect}
 						className={cn(
-							"relative flex min-h-[60px] min-w-[76px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-xl border border-sidebar-border/80 bg-card px-2.5 py-2 text-sidebar-foreground shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition active:scale-[0.97]",
-							item.selected && "border-foreground/20 bg-sidebar-accent",
+							"relative flex min-h-[52px] min-w-[68px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl bg-sidebar-accent px-2 py-1.5 text-sidebar-foreground transition active:scale-[0.97]",
+							item.selected && "bg-shell-rail-action-hover font-semibold",
 						)}
 					>
 						{badge ? (
@@ -59,7 +59,7 @@ export function MobileQuickViewsStrip({ items, className }: MobileQuickViewsStri
 								{badge}
 							</span>
 						) : null}
-						<Icon className="size-[19px] shrink-0 text-foreground" strokeWidth={1.85} aria-hidden />
+						<Icon className="size-[17px] shrink-0 text-foreground" strokeWidth={1.85} aria-hidden />
 						<span className="max-w-full truncate text-[11px] leading-none font-medium tracking-tight text-sidebar-foreground">
 							{item.label}
 						</span>

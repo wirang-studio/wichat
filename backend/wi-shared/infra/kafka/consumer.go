@@ -84,3 +84,12 @@ func (c consumer) Commit(ctx context.Context, msg Incoming) error {
 func (c consumer) Close() error {
 	return c.reader.Close()
 }
+
+// ReaderDialer returns the dialer configured on a Consumer created by NewConsumer.
+func ReaderDialer(c Consumer) *kafka.Dialer {
+	cr, ok := c.(consumer)
+	if !ok {
+		return nil
+	}
+	return cr.reader.Config().Dialer
+}

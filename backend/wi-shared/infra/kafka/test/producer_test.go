@@ -1,4 +1,4 @@
-package kafka
+package kafka_test
 
 import (
 	"net"
@@ -6,12 +6,13 @@ import (
 
 	"github.com/segmentio/kafka-go"
 	"github.com/segmentio/kafka-go/sasl/plain"
+	wikafka "github.com/wichat/wichat/backend/wi-shared/infra/kafka"
 )
 
 func TestNewProducerEmptyBrokers(t *testing.T) {
 	t.Parallel()
 
-	p, err := NewProducer(Config{}, testLogger())
+	p, err := wikafka.NewProducer(wikafka.Config{}, testLogger())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -23,13 +24,13 @@ func TestNewProducerEmptyBrokers(t *testing.T) {
 func TestNewProducerRejectsUnpairedCredentials(t *testing.T) {
 	t.Parallel()
 
-	for _, cfg := range []Config{
+	for _, cfg := range []wikafka.Config{
 		{Brokers: []string{"broker:9092"}, Username: "user"},
 		{Brokers: []string{"broker:9092"}, Password: "pass"},
 		{Username: "user"},
 	} {
-		if _, err := NewProducer(cfg, testLogger()); err == nil {
-			t.Fatalf("NewProducer(%+v) = nil error, want pairing error", cfg)
+		if _, err := wikafka.NewProducer(cfg, testLogger()); err == nil {
+			t.Fatalf("wikafka.NewProducer(%+v) = nil error, want pairing error", cfg)
 		}
 	}
 }
@@ -37,8 +38,8 @@ func TestNewProducerRejectsUnpairedCredentials(t *testing.T) {
 func TestNewProducerRejectsUnsupportedMechanism(t *testing.T) {
 	t.Parallel()
 
-	cfg := Config{Brokers: []string{"broker:9092"}, Username: "user", Password: "pass", SASLMechanism: "scram-sha-256"}
-	if _, err := NewProducer(cfg, testLogger()); err == nil {
+	cfg := wikafka.Config{Brokers: []string{"broker:9092"}, Username: "user", Password: "pass", SASLMechanism: "scram-sha-256"}
+	if _, err := wikafka.NewProducer(cfg, testLogger()); err == nil {
 		t.Fatal("NewProducer with scram mechanism = nil error, want error")
 	}
 }
@@ -46,36 +47,29 @@ func TestNewProducerRejectsUnsupportedMechanism(t *testing.T) {
 func TestNewProducerPlainKeepsDefaultTransport(t *testing.T) {
 	t.Parallel()
 
-	p, err := NewProducer(Config{Brokers: []string{"broker:9092"}}, testLogger())
+	p, err := wikafka.NewProducer(wikafka.Config{Brokers: []string{"broker:9092"}}, testLogger())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if p == nil {
 		t.Fatal("NewProducer = nil, want a producer")
 	}
-	pr, ok := p.(producer)
-	if !ok {
-		t.Fatalf("NewProducer = %T, want producer", p)
-	}
-	if pr.writer.Transport != nil {
-		t.Fatalf("writer.Transport = %v, want nil (default transport) for plain config", pr.writer.Transport)
+	if wikafka.WriterTransport(p) != nil {
+		t.Fatalf("writer.Transport = %v, want nil (default transport) for plain config", wikafka.WriterTransport(p))
 	}
 }
 
 func TestNewProducerWithAuthWiresTransport(t *testing.T) {
 	t.Parallel()
 
-	p, err := NewProducer(Config{Brokers: []string{"broker:9092"}, Username: "user", Password: "pass"}, testLogger())
+	p, err := wikafka.NewProducer(wikafka.Config{Brokers: []string{"broker:9092"}, Username: "user", Password: "pass"}, testLogger())
 	if err != nil {
 		t.Fatal(err)
 	}
-	pr, ok := p.(producer)
+	wt := wikafka.WriterTransport(p)
+	transport, ok := wt.(*kafka.Transport)
 	if !ok {
-		t.Fatalf("NewProducer = %T, want producer", p)
-	}
-	transport, ok := pr.writer.Transport.(*kafka.Transport)
-	if !ok {
-		t.Fatalf("writer.Transport = %T, want *kafka.Transport", pr.writer.Transport)
+		t.Fatalf("writer.Transport = %T, want *kafka.Transport", wt)
 	}
 	if transport.Dial == nil {
 		t.Fatal("writer.Transport.Dial = nil, want a dial function")
@@ -97,19 +91,19 @@ func TestNewProducerWithAuthWiresTransport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 	go func() {
 		c, err := ln.Accept()
 		if err != nil {
 			return
 		}
-		c.Close()
+		_ = c.Close()
 	}()
 	conn, err := transport.Dial(t.Context(), "tcp", ln.Addr().String())
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	if _, isKafkaConn := conn.(*kafka.Conn); isKafkaConn {
 		t.Fatal("writer.Transport.Dial returned a *kafka.Conn, want a raw *net.TCPConn")
 	}
@@ -121,20 +115,17 @@ func TestNewProducerWithAuthWiresTransport(t *testing.T) {
 func TestNewProducerWithTLSOnlyWiresTransport(t *testing.T) {
 	t.Parallel()
 
-	p, err := NewProducer(Config{Brokers: []string{"broker:9093"}, TLSEnabled: true}, testLogger())
+	p, err := wikafka.NewProducer(wikafka.Config{Brokers: []string{"broker:9093"}, TLSEnabled: true}, testLogger())
 	if err != nil {
 		t.Fatal(err)
 	}
-	pr, ok := p.(producer)
-	if !ok {
-		t.Fatalf("NewProducer = %T, want producer", p)
-	}
-	if pr.writer.Transport == nil {
+	if wikafka.WriterTransport(p) == nil {
 		t.Fatal("writer.Transport = nil, want a transport for TLSEnabled")
 	}
-	transport, ok := pr.writer.Transport.(*kafka.Transport)
+	wt := wikafka.WriterTransport(p)
+	transport, ok := wt.(*kafka.Transport)
 	if !ok {
-		t.Fatalf("writer.Transport = %T, want *kafka.Transport", pr.writer.Transport)
+		t.Fatalf("writer.Transport = %T, want *kafka.Transport", wt)
 	}
 	if transport.TLS == nil {
 		t.Fatal("writer.Transport.TLS = nil, want the TLS config wired in")

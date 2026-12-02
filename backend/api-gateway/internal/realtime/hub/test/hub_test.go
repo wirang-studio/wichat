@@ -75,3 +75,76 @@ func TestSubscribe_resubscribeSameChannel_doesNotDropActiveSubscriber(t *testing
 		t.Fatalf("unexpected payload: %s", string(msg))
 	}
 }
+
+func TestDeliverGroupFiltered_respectsAllowedUsers(t *testing.T) {
+	h := hub.New()
+	const groupID = "aaaaaaaaaaaaaaaaaaaaaaaa"
+
+	dialAndSubscribe := func(userID string) (*websocket.Conn, func()) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			conn, err := websocket.Accept(w, r, nil)
+			if err != nil {
+				t.Errorf("accept: %v", err)
+				return
+			}
+			h.BindConn(conn)
+			if userID != "" {
+				h.SetConnUser(conn, userID)
+			}
+			defer func() {
+				h.UnbindConn(conn)
+				_ = conn.Close(websocket.StatusNormalClosure, "")
+			}()
+			h.SubscribeGroup(r.Context(), conn, groupID)
+		}))
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		wsURL := "ws" + strings.TrimPrefix(srv.URL, "http")
+		c, resp, err := websocket.Dial(ctx, wsURL, nil)
+		if resp != nil && resp.Body != nil {
+			_ = resp.Body.Close()
+		}
+		if err != nil {
+			cancel()
+			srv.Close()
+			t.Fatalf("dial: %v", err)
+		}
+		return c, func() {
+			_ = c.Close(websocket.StatusNormalClosure, "")
+			cancel()
+			srv.Close()
+		}
+	}
+
+	allowedConn, closeAllowed := dialAndSubscribe("user-allowed")
+	defer closeAllowed()
+	blockedConn, closeBlocked := dialAndSubscribe("user-blocked")
+	defer closeBlocked()
+	anonConn, closeAnon := dialAndSubscribe("")
+	defer closeAnon()
+
+	time.Sleep(30 * time.Millisecond)
+
+	payload := []byte(`{"type":"channel.activity","channel_id":"c1"}`)
+	if err := h.DeliverGroupFiltered(groupID, map[string]struct{}{"user-allowed": {}}, payload); err != nil {
+		t.Fatalf("deliver group filtered: %v", err)
+	}
+
+	readCtx, readCancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer readCancel()
+	_, msg, err := allowedConn.Read(readCtx)
+	if err != nil {
+		t.Fatalf("expected allowed conn to receive message, got %v", err)
+	}
+	if !strings.Contains(string(msg), `"channel.activity"`) {
+		t.Fatalf("unexpected payload: %s", string(msg))
+	}
+
+	for name, c := range map[string]*websocket.Conn{"blocked": blockedConn, "anon": anonConn} {
+		shortCtx, shortCancel := context.WithTimeout(context.Background(), 80*time.Millisecond)
+		_, _, err := c.Read(shortCtx)
+		shortCancel()
+		if err == nil {
+			t.Fatalf("expected %s conn NOT to receive filtered group payload", name)
+		}
+	}
+}

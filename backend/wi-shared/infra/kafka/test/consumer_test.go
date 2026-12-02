@@ -1,16 +1,17 @@
-package kafka
+package kafka_test
 
 import (
 	"testing"
 
 	"github.com/segmentio/kafka-go"
 	"github.com/segmentio/kafka-go/sasl/plain"
+	wikafka "github.com/wichat/wichat/backend/wi-shared/infra/kafka"
 )
 
 func TestNewConsumerEmptyBrokers(t *testing.T) {
 	t.Parallel()
 
-	c, err := NewConsumer(Config{Topic: "chat-events", GroupID: "g1"}, testLogger())
+	c, err := wikafka.NewConsumer(wikafka.Config{Topic: "chat-events", GroupID: "g1"}, testLogger())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -22,8 +23,8 @@ func TestNewConsumerEmptyBrokers(t *testing.T) {
 func TestNewConsumerRejectsUnpairedCredentials(t *testing.T) {
 	t.Parallel()
 
-	cfg := Config{Brokers: []string{"broker:9092"}, Topic: "chat-events", GroupID: "g1", Username: "user"}
-	if _, err := NewConsumer(cfg, testLogger()); err == nil {
+	cfg := wikafka.Config{Brokers: []string{"broker:9092"}, Topic: "chat-events", GroupID: "g1", Username: "user"}
+	if _, err := wikafka.NewConsumer(cfg, testLogger()); err == nil {
 		t.Fatal("NewConsumer with username but no password = nil error, want error")
 	}
 }
@@ -31,8 +32,8 @@ func TestNewConsumerRejectsUnpairedCredentials(t *testing.T) {
 func TestNewConsumerRejectsUnsupportedMechanism(t *testing.T) {
 	t.Parallel()
 
-	cfg := Config{Brokers: []string{"broker:9092"}, Topic: "chat-events", GroupID: "g1", Username: "user", Password: "pass", SASLMechanism: "oauthbearer"}
-	if _, err := NewConsumer(cfg, testLogger()); err == nil {
+	cfg := wikafka.Config{Brokers: []string{"broker:9092"}, Topic: "chat-events", GroupID: "g1", Username: "user", Password: "pass", SASLMechanism: "oauthbearer"}
+	if _, err := wikafka.NewConsumer(cfg, testLogger()); err == nil {
 		t.Fatal("NewConsumer with oauthbearer mechanism = nil error, want error")
 	}
 }
@@ -40,11 +41,11 @@ func TestNewConsumerRejectsUnsupportedMechanism(t *testing.T) {
 func TestNewConsumerRequiresTopicAndGroupID(t *testing.T) {
 	t.Parallel()
 
-	base := Config{Brokers: []string{"broker:9092"}, Topic: "chat-events", GroupID: "g1"}
-	if _, err := NewConsumer(Config{Brokers: base.Brokers, GroupID: base.GroupID}, testLogger()); err == nil {
+	base := wikafka.Config{Brokers: []string{"broker:9092"}, Topic: "chat-events", GroupID: "g1"}
+	if _, err := wikafka.NewConsumer(wikafka.Config{Brokers: base.Brokers, GroupID: base.GroupID}, testLogger()); err == nil {
 		t.Fatal("NewConsumer without topic = nil error, want error")
 	}
-	if _, err := NewConsumer(Config{Brokers: base.Brokers, Topic: base.Topic}, testLogger()); err == nil {
+	if _, err := wikafka.NewConsumer(wikafka.Config{Brokers: base.Brokers, Topic: base.Topic}, testLogger()); err == nil {
 		t.Fatal("NewConsumer without group id = nil error, want error")
 	}
 }
@@ -52,15 +53,11 @@ func TestNewConsumerRequiresTopicAndGroupID(t *testing.T) {
 func TestNewConsumerPlainUsesDefaultDialer(t *testing.T) {
 	t.Parallel()
 
-	c, err := NewConsumer(Config{Brokers: []string{"broker:9092"}, Topic: "chat-events", GroupID: "g1"}, testLogger())
+	c, err := wikafka.NewConsumer(wikafka.Config{Brokers: []string{"broker:9092"}, Topic: "chat-events", GroupID: "g1"}, testLogger())
 	if err != nil {
 		t.Fatal(err)
 	}
-	cr, ok := c.(consumer)
-	if !ok {
-		t.Fatalf("NewConsumer = %T, want consumer", c)
-	}
-	if cr.reader.Config().Dialer != kafka.DefaultDialer {
+	if wikafka.ReaderDialer(c) != kafka.DefaultDialer {
 		t.Fatal("reader dialer is not kafka.DefaultDialer for plain config")
 	}
 }
@@ -68,7 +65,7 @@ func TestNewConsumerPlainUsesDefaultDialer(t *testing.T) {
 func TestNewConsumerWithAuthWiresDialer(t *testing.T) {
 	t.Parallel()
 
-	c, err := NewConsumer(Config{
+	c, err := wikafka.NewConsumer(wikafka.Config{
 		Brokers:  []string{"broker:9092"},
 		Topic:    "chat-events",
 		GroupID:  "g1",
@@ -78,11 +75,7 @@ func TestNewConsumerWithAuthWiresDialer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cr, ok := c.(consumer)
-	if !ok {
-		t.Fatalf("NewConsumer = %T, want consumer", c)
-	}
-	d := cr.reader.Config().Dialer
+	d := wikafka.ReaderDialer(c)
 	if d == nil {
 		t.Fatal("reader dialer = nil, want the SASL dialer wired in")
 	}

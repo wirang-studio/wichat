@@ -49,12 +49,6 @@ function ShellRailFrame({
 }) {
 	const [railOpen, setRailOpen, suppressMotion] = usePersistedShellRailOpen();
 
-	const closeMobileRail = useCallback(() => {
-		if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) {
-			setRailOpen(false);
-		}
-	}, [setRailOpen]);
-
 	const toggleRail = useCallback(() => {
 		setRailOpen((prev) => !prev);
 	}, [setRailOpen]);
@@ -71,14 +65,10 @@ function ShellRailFrame({
 				<ShellRailTrack
 					open={railOpen}
 					suppressMotion={suppressMotion}
+					onOpen={() => setRailOpen(true)}
 					onClose={() => setRailOpen(false)}
 					rail={
-						<ShellGroupRail
-							open={railOpen}
-							activeGroupId={groupId}
-							activeChannelId={channelId}
-							onSelectGroup={closeMobileRail}
-						/>
+						<ShellGroupRail open={railOpen} activeGroupId={groupId} activeChannelId={channelId} />
 					}
 				>
 					<ShellMainPane

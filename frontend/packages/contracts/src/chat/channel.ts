@@ -159,6 +159,16 @@ export const RealtimeChannelsUpdatedSchema = z.object({
 	reason: z.string().optional(),
 	channel_id: z.string().optional(),
 });
+
+export const RealtimeChannelActivitySchema = z.object({
+	type: z.literal("channel.activity"),
+	group_id: z.string(),
+	channel_id: z.string(),
+	last_message: ChannelLastMessageSchema,
+});
+export type RealtimeChannelActivity = z.infer<
+	typeof RealtimeChannelActivitySchema
+>;
 export type RealtimeChannelsUpdated = z.infer<
 	typeof RealtimeChannelsUpdatedSchema
 >;

@@ -109,9 +109,15 @@ func (r realtimeFanout) handle(in wikafka.Incoming) error {
 		if err := json.Unmarshal(value, &ev); err != nil {
 			return fmt.Errorf("%w: %w", errInvalidFanoutPayload, err)
 		}
-		return r.deliver(ev.GroupID, ev.ChannelID, func() ([]byte, error) {
+		if err := r.deliver(ev.GroupID, ev.ChannelID, func() ([]byte, error) {
 			return realtime.MarshalMessageCreatedEvent(ev)
-		})
+		}); err != nil {
+			return err
+		}
+		if activityPayload, mErr := realtime.MarshalChannelActivityEvent(ev); mErr == nil {
+			_ = r.hub.DeliverGroup(ev.GroupID, activityPayload)
+		}
+		return nil
 	case chatEvents.TypeMessageUpdated:
 		var ev chatEvents.MessageUpdated
 		if err := json.Unmarshal(value, &ev); err != nil {
