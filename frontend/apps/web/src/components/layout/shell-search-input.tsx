@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Search } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import {
 	forwardRef,
@@ -47,6 +48,10 @@ import { Q_GROUP_CHANNELS } from "@/services/channel/channel.key";
 import { groupChannelsQueryOpts } from "@/services/channel/channel.query";
 import { ensureGroupDmChannel } from "@/services/channel/channel.service";
 import { parseChannelRoute } from "@/features/shell/lib/parse-channel-route";
+import {
+	WorkspaceHeaderIconButton,
+	workspaceHeaderIconClass,
+} from "@/components/layout/workspace-header-icon-button";
 import { channelPath } from "@/lib/app-routes";
 import { floatingCollisionPadding } from "@/lib/floating-position";
 import { positionWithinViewport } from "@/lib/position-within-viewport";
@@ -63,6 +68,7 @@ const OUTSIDE_DISMISS_GRACE_MS = 320;
 
 type ShellSearchInputProps = {
 	className?: string;
+	variant?: "bar" | "icon";
 };
 
 function measureShellSearchPanelStyle(anchor: HTMLElement, panelHeight: number): CSSProperties {
@@ -92,7 +98,7 @@ function measureShellSearchPanelStyle(anchor: HTMLElement, panelHeight: number):
 }
 
 export const ShellSearchInput = forwardRef<HTMLInputElement, ShellSearchInputProps>(
-	function ShellSearchInput({ className }, forwardedRef) {
+	function ShellSearchInput({ className, variant = "bar" }, forwardedRef) {
 		const { t } = useTranslation();
 		const router = useRouter();
 		const pathname = usePathname();
@@ -445,7 +451,7 @@ export const ShellSearchInput = forwardRef<HTMLInputElement, ShellSearchInputPro
 				<div
 					ref={panelRef}
 					style={panelStyle}
-					className="overflow-hidden rounded-b-md rounded-t-none border-0 bg-card text-card-foreground shadow-elevated outline-none"
+					className="overflow-hidden rounded-b-md rounded-t-none border-0 bg-popover text-popover-foreground shadow-elevated outline-none"
 				>
 					<ShellSearchPanel
 						panelId={panelId}
@@ -473,19 +479,38 @@ export const ShellSearchInput = forwardRef<HTMLInputElement, ShellSearchInputPro
 
 		return (
 			<>
-				<div ref={anchorRef} className={cn("relative w-full", open && "z-[91]", className)}>
+				<div
+					ref={anchorRef}
+					className={cn(
+						variant === "icon" && open
+							? "fixed inset-x-2 top-1.5 z-[95]"
+							: cn("relative", variant === "bar" && "w-full", open && "z-[91]", className),
+					)}
+				>
 					{!open ? (
-						<button
-							type="button"
-							className="w-full rounded-md border-0 bg-transparent p-0 text-left shadow-none outline-none transition-colors hover:[&_span_span]:bg-[#ececed] focus-visible:ring-2 focus-visible:ring-ring/40 dark:hover:[&_span_span]:bg-[#2a2a2a]"
-							aria-expanded={false}
-							aria-controls={panelId}
-							aria-haspopup="dialog"
-							aria-label={t("shell.search.open_label")}
-							onClick={openSearch}
-						>
-							<ShellSearchField mode="trigger" />
-						</button>
+						variant === "icon" ? (
+							<WorkspaceHeaderIconButton
+								aria-expanded={false}
+								aria-controls={panelId}
+								aria-haspopup="dialog"
+								aria-label={t("shell.search.open_label")}
+								onClick={openSearch}
+							>
+								<Search className={workspaceHeaderIconClass} strokeWidth={2} />
+							</WorkspaceHeaderIconButton>
+						) : (
+							<button
+								type="button"
+								className="w-full rounded-md border-0 bg-transparent p-0 text-left shadow-none outline-none transition-colors hover:[&_span_span]:bg-[#ececed] focus-visible:ring-2 focus-visible:ring-ring/40 dark:hover:[&_span_span]:bg-[#2a2a2a]"
+								aria-expanded={false}
+								aria-controls={panelId}
+								aria-haspopup="dialog"
+								aria-label={t("shell.search.open_label")}
+								onClick={openSearch}
+							>
+								<ShellSearchField mode="trigger" />
+							</button>
+						)
 					) : (
 						<ShellSearchField
 							ref={inputRef}
@@ -494,6 +519,7 @@ export const ShellSearchInput = forwardRef<HTMLInputElement, ShellSearchInputPro
 							value={query}
 							onValueChange={setQuery}
 							onKeyDown={handleQueryKeyDown}
+							onClose={variant === "icon" ? () => closeSearch(false) : undefined}
 							aria-expanded
 							aria-controls={panelId}
 						/>
