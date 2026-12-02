@@ -1,15 +1,15 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { forwardRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 /** Shared chrome for header trigger and popover search — one visual, two behaviors. */
-const SHELL_SEARCH_PAD_X = "px-6";
-const SHELL_SEARCH_ICON_INSET = "left-6";
-const SHELL_SEARCH_PL = "pl-[3.25rem]";
+const SHELL_SEARCH_PAD_X = "px-3 md:px-5";
+const SHELL_SEARCH_ICON_INSET = "left-3 md:left-5";
+const SHELL_SEARCH_PL = "pl-9 md:pl-11";
 
 const shellSearchFieldChrome = cn(
 	"h-9 w-full bg-[#f5f5f6] text-[13px] shadow-none",
@@ -26,7 +26,7 @@ export const shellSearchFieldClass = cn(
 
 /** Open search: flat bottom — panel continues below as one block (matches context menu surface). */
 export const shellSearchFieldAttachedClass = cn(
-	"h-9 w-full rounded-t-md rounded-b-none border-0 bg-card text-[13px] text-card-foreground shadow-none",
+	"h-9 w-full rounded-t-md rounded-b-none border-0 bg-popover text-[13px] text-popover-foreground shadow-none",
 	"focus-visible:border-0 focus-visible:ring-0",
 	SHELL_SEARCH_PAD_X,
 	SHELL_SEARCH_PL,
@@ -47,6 +47,7 @@ type ShellSearchFieldActiveProps = ShellSearchFieldBaseProps & {
 	value: string;
 	onValueChange: (value: string) => void;
 	onKeyDown?: (event: ReactKeyboardEvent<HTMLInputElement>) => void;
+	onClose?: () => void;
 	"aria-expanded"?: boolean;
 	"aria-controls"?: string;
 };
@@ -102,8 +103,18 @@ export const ShellSearchField = forwardRef<HTMLInputElement, ShellSearchFieldPro
 					aria-expanded={props["aria-expanded"]}
 					aria-controls={props["aria-controls"]}
 					autoComplete="off"
-					className={cn(shellSearchFieldAttachedClass, "cursor-text")}
+					className={cn(shellSearchFieldAttachedClass, "cursor-text", props.onClose && "pr-9")}
 				/>
+				{props.onClose ? (
+					<button
+						type="button"
+						onClick={props.onClose}
+						aria-label={t("common.close")}
+						className="absolute top-1/2 right-2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+					>
+						<X className="size-3.5" strokeWidth={2} aria-hidden />
+					</button>
+				) : null}
 			</div>
 		);
 	},

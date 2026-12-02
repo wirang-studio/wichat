@@ -19,7 +19,7 @@ import {
 	verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { IconRailWorkspaceRow } from "@/components/layout/shell-rail/icon-rail-row";
 import { SHELL_RAIL_TILE_PX } from "@/components/layout/shell-rail/shell-rail-metrics";
@@ -138,7 +138,7 @@ function SortableGroupTile({
 	);
 }
 
-export function ShellGroupRailList({
+export const ShellGroupRailList = memo(function ShellGroupRailList({
 	groups,
 	activeGroupId,
 	tooltipHandle,
@@ -204,4 +204,4 @@ export function ShellGroupRailList({
 			</SortableContext>
 		</DndContext>
 	);
-}
+});
