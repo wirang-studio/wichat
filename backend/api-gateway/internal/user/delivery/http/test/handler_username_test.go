@@ -2,6 +2,6 @@ package http_test
 
 import "testing"
 
-func TestHandlerSetupPackage(t *testing.T) {
+func TestHandlerUsernamePackage(t *testing.T) {
 	t.Parallel()
 }

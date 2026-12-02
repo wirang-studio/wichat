@@ -1,4 +1,4 @@
-package elasticsearch
+package elasticsearch_test
 
 import (
 	"crypto/rand"
@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wichat/wichat/backend/wi-shared/infra/elasticsearch"
 	"github.com/wichat/wichat/backend/wi-shared/infra/logger"
 )
 
@@ -26,22 +27,22 @@ func TestConfigValidate(t *testing.T) {
 
 	cases := []struct {
 		name string
-		cfg  Config
+		cfg  elasticsearch.Config
 		env  string
 		want string // "" means no error; otherwise a substring of the error
 	}{
-		{name: "empty is valid (plain local dev)", cfg: Config{}, env: "development"},
-		{name: "explicit elasticsearch backend is valid", cfg: Config{Backend: "elasticsearch"}, env: "production"},
-		{name: "backend is case-insensitive", cfg: Config{Backend: "Elasticsearch"}, env: "production"},
-		{name: "paired credentials are valid", cfg: Config{Username: "elastic", Password: "pass"}, env: "production"},
-		{name: "opensearch backend is rejected", cfg: Config{Backend: "opensearch"}, env: "development", want: "not yet implemented"},
-		{name: "unknown backend is rejected", cfg: Config{Backend: "solr"}, env: "development", want: "unsupported ELASTICSEARCH_BACKEND"},
-		{name: "username without password", cfg: Config{Username: "elastic"}, env: "development", want: "must be set together"},
-		{name: "password without username", cfg: Config{Password: "pass"}, env: "development", want: "must be set together"},
-		{name: "skip verify allowed in development", cfg: Config{TLSSkipVerify: true}, env: "development"},
-		{name: "skip verify rejected in production", cfg: Config{TLSSkipVerify: true}, env: "production", want: "ELASTICSEARCH_TLS_SKIP_VERIFY"},
-		{name: "skip verify rejected in staging", cfg: Config{TLSSkipVerify: true}, env: "staging", want: "ELASTICSEARCH_TLS_SKIP_VERIFY"},
-		{name: "skip verify rejected when env is empty", cfg: Config{TLSSkipVerify: true}, env: "", want: "ELASTICSEARCH_TLS_SKIP_VERIFY"},
+		{name: "empty is valid (plain local dev)", cfg: elasticsearch.Config{}, env: "development"},
+		{name: "explicit elasticsearch backend is valid", cfg: elasticsearch.Config{Backend: "elasticsearch"}, env: "production"},
+		{name: "backend is case-insensitive", cfg: elasticsearch.Config{Backend: "Elasticsearch"}, env: "production"},
+		{name: "paired credentials are valid", cfg: elasticsearch.Config{Username: "elastic", Password: "pass"}, env: "production"},
+		{name: "opensearch backend is rejected", cfg: elasticsearch.Config{Backend: "opensearch"}, env: "development", want: "not yet implemented"},
+		{name: "unknown backend is rejected", cfg: elasticsearch.Config{Backend: "solr"}, env: "development", want: "unsupported ELASTICSEARCH_BACKEND"},
+		{name: "username without password", cfg: elasticsearch.Config{Username: "elastic"}, env: "development", want: "must be set together"},
+		{name: "password without username", cfg: elasticsearch.Config{Password: "pass"}, env: "development", want: "must be set together"},
+		{name: "skip verify allowed in development", cfg: elasticsearch.Config{TLSSkipVerify: true}, env: "development"},
+		{name: "skip verify rejected in production", cfg: elasticsearch.Config{TLSSkipVerify: true}, env: "production", want: "ELASTICSEARCH_TLS_SKIP_VERIFY"},
+		{name: "skip verify rejected in staging", cfg: elasticsearch.Config{TLSSkipVerify: true}, env: "staging", want: "ELASTICSEARCH_TLS_SKIP_VERIFY"},
+		{name: "skip verify rejected when env is empty", cfg: elasticsearch.Config{TLSSkipVerify: true}, env: "", want: "ELASTICSEARCH_TLS_SKIP_VERIFY"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -66,7 +67,7 @@ func TestConfigValidate(t *testing.T) {
 func TestNewEmptyURL(t *testing.T) {
 	t.Parallel()
 
-	c, err := New(Config{}, testLogger())
+	c, err := elasticsearch.New(elasticsearch.Config{}, testLogger())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,12 +79,12 @@ func TestNewEmptyURL(t *testing.T) {
 func TestNewRejectsOpenSearchBackend(t *testing.T) {
 	t.Parallel()
 
-	cfg := Config{URL: "https://localhost:9200", Index: "messages", Backend: "opensearch"}
-	if _, err := New(cfg, testLogger()); err == nil {
+	cfg := elasticsearch.Config{URL: "https://localhost:9200", Index: "messages", Backend: "opensearch"}
+	if _, err := elasticsearch.New(cfg, testLogger()); err == nil {
 		t.Fatal("New with opensearch backend = nil error, want error")
 	}
 	// Fails fast even when search is disabled (empty URL).
-	if _, err := New(Config{Backend: "opensearch"}, testLogger()); err == nil {
+	if _, err := elasticsearch.New(elasticsearch.Config{Backend: "opensearch"}, testLogger()); err == nil {
 		t.Fatal("New with opensearch backend and empty URL = nil error, want error")
 	}
 }
@@ -91,7 +92,7 @@ func TestNewRejectsOpenSearchBackend(t *testing.T) {
 func TestNewRequiresIndex(t *testing.T) {
 	t.Parallel()
 
-	if _, err := New(Config{URL: "http://localhost:9200"}, testLogger()); err == nil {
+	if _, err := elasticsearch.New(elasticsearch.Config{URL: "http://localhost:9200"}, testLogger()); err == nil {
 		t.Fatal("New with URL but no index = nil error, want error")
 	}
 }
@@ -99,8 +100,8 @@ func TestNewRequiresIndex(t *testing.T) {
 func TestNewRejectsUnpairedCredentials(t *testing.T) {
 	t.Parallel()
 
-	cfg := Config{URL: "http://localhost:9200", Index: "messages", Username: "elastic"}
-	if _, err := New(cfg, testLogger()); err == nil {
+	cfg := elasticsearch.Config{URL: "http://localhost:9200", Index: "messages", Username: "elastic"}
+	if _, err := elasticsearch.New(cfg, testLogger()); err == nil {
 		t.Fatal("New with username but no password = nil error, want error")
 	}
 }
@@ -108,8 +109,8 @@ func TestNewRejectsUnpairedCredentials(t *testing.T) {
 func TestNewRejectsBadCACertFile(t *testing.T) {
 	t.Parallel()
 
-	cfg := Config{URL: "http://localhost:9200", Index: "messages", TLSEnabled: true, CACertFile: "/nonexistent/ca.pem"}
-	if _, err := New(cfg, testLogger()); err == nil {
+	cfg := elasticsearch.Config{URL: "http://localhost:9200", Index: "messages", TLSEnabled: true, CACertFile: "/nonexistent/ca.pem"}
+	if _, err := elasticsearch.New(cfg, testLogger()); err == nil {
 		t.Fatal("New with unreadable CA file = nil error, want error")
 	}
 }
@@ -118,8 +119,8 @@ func TestNewRejectsEmptyCACertFile(t *testing.T) {
 	t.Parallel()
 
 	path := writeTempFile(t, "not a pem certificate")
-	cfg := Config{URL: "https://localhost:9200", Index: "messages", CACertFile: path}
-	if _, err := New(cfg, testLogger()); err == nil {
+	cfg := elasticsearch.Config{URL: "https://localhost:9200", Index: "messages", CACertFile: path}
+	if _, err := elasticsearch.New(cfg, testLogger()); err == nil {
 		t.Fatal("New with a CA file holding no certificates = nil error, want error")
 	}
 }
@@ -127,8 +128,8 @@ func TestNewRejectsEmptyCACertFile(t *testing.T) {
 func TestNewWithValidCACertFile(t *testing.T) {
 	t.Parallel()
 
-	cfg := Config{URL: "https://localhost:9200", Index: "messages", CACertFile: testCACertFile(t)}
-	c, err := New(cfg, testLogger())
+	cfg := elasticsearch.Config{URL: "https://localhost:9200", Index: "messages", CACertFile: testCACertFile(t)}
+	c, err := elasticsearch.New(cfg, testLogger())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +141,7 @@ func TestNewWithValidCACertFile(t *testing.T) {
 func TestNewPlainHTTP(t *testing.T) {
 	t.Parallel()
 
-	c, err := New(Config{URL: "http://localhost:9200", Index: "messages"}, testLogger())
+	c, err := elasticsearch.New(elasticsearch.Config{URL: "http://localhost:9200", Index: "messages"}, testLogger())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +153,7 @@ func TestNewPlainHTTP(t *testing.T) {
 func TestTransportFollowsTLS(t *testing.T) {
 	t.Parallel()
 
-	plain, err := (Config{URL: "http://localhost:9200"}).transport()
+	plain, err := (elasticsearch.Config{URL: "http://localhost:9200"}).Transport()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +161,7 @@ func TestTransportFollowsTLS(t *testing.T) {
 		t.Fatalf("transport() = %v for http URL, want nil (default transport)", plain)
 	}
 
-	https, err := (Config{URL: "https://localhost:9200"}).transport()
+	https, err := (elasticsearch.Config{URL: "https://localhost:9200"}).Transport()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +176,7 @@ func TestTransportFollowsTLS(t *testing.T) {
 		t.Fatal("transport() InsecureSkipVerify = true, want false by default")
 	}
 
-	forced, err := (Config{URL: "http://localhost:9200", TLSEnabled: true, TLSSkipVerify: true}).transport()
+	forced, err := (elasticsearch.Config{URL: "http://localhost:9200", TLSEnabled: true, TLSSkipVerify: true}).Transport()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,8 +192,8 @@ func TestTransportFollowsTLS(t *testing.T) {
 func TestTLSConfigLoadsCAFile(t *testing.T) {
 	t.Parallel()
 
-	cfg := Config{URL: "https://localhost:9200", CACertFile: testCACertFile(t)}
-	tlsCfg, err := cfg.tlsConfig()
+	cfg := elasticsearch.Config{URL: "https://localhost:9200", CACertFile: testCACertFile(t)}
+	tlsCfg, err := cfg.TLSConfig()
 	if err != nil {
 		t.Fatal(err)
 	}

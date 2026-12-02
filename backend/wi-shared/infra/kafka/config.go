@@ -121,6 +121,11 @@ func (c Config) tlsConfig() *tls.Config {
 	}
 }
 
+// Dialer returns the configured Kafka dialer (or nil for plain connections).
+func (c Config) Dialer() *kafka.Dialer {
+	return c.dialer()
+}
+
 // isDevelopmentEnv mirrors config.IsDevelopmentEnv without pulling the
 // viper-based config package into infra.
 func isDevelopmentEnv(env string) bool {

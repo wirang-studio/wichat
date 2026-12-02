@@ -1,4 +1,4 @@
-package kafka
+package kafka_test
 
 import (
 	"crypto/tls"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/segmentio/kafka-go/sasl/plain"
+	wikafka "github.com/wichat/wichat/backend/wi-shared/infra/kafka"
 	"github.com/wichat/wichat/backend/wi-shared/infra/logger"
 )
 
@@ -16,15 +17,15 @@ func testLogger() logger.Logger {
 func TestParseBrokers(t *testing.T) {
 	t.Parallel()
 
-	got := ParseBrokers("broker-a:9092, broker-b:9092 ,,broker-c:9092")
+	got := wikafka.ParseBrokers("broker-a:9092, broker-b:9092 ,,broker-c:9092")
 	if len(got) != 3 || got[0] != "broker-a:9092" || got[1] != "broker-b:9092" || got[2] != "broker-c:9092" {
 		t.Fatalf("ParseBrokers = %v", got)
 	}
-	if got := ParseBrokers(""); len(got) != 0 {
-		t.Fatalf("ParseBrokers(\"\") = %v, want empty", got)
+	if got := wikafka.ParseBrokers(""); len(got) != 0 {
+		t.Fatalf("wikafka.ParseBrokers(\"\") = %v, want empty", got)
 	}
-	if got := ParseBrokers(" , ,"); len(got) != 0 {
-		t.Fatalf("ParseBrokers(\" , ,\") = %v, want empty", got)
+	if got := wikafka.ParseBrokers(" , ,"); len(got) != 0 {
+		t.Fatalf("wikafka.ParseBrokers(\" , ,\") = %v, want empty", got)
 	}
 }
 
@@ -33,21 +34,21 @@ func TestConfigValidate(t *testing.T) {
 
 	cases := []struct {
 		name string
-		cfg  Config
+		cfg  wikafka.Config
 		env  string
 		want string // "" means no error; otherwise a substring of the error
 	}{
-		{name: "empty is valid (plain local dev)", cfg: Config{}, env: "development"},
-		{name: "paired credentials are valid", cfg: Config{Username: "user", Password: "pass"}, env: "production"},
-		{name: "explicit plain mechanism is valid", cfg: Config{Username: "user", Password: "pass", SASLMechanism: "plain"}, env: "production"},
-		{name: "mechanism is case-insensitive", cfg: Config{Username: "user", Password: "pass", SASLMechanism: "PLAIN"}, env: "production"},
-		{name: "username without password", cfg: Config{Username: "user"}, env: "development", want: "must be set together"},
-		{name: "password without username", cfg: Config{Password: "pass"}, env: "development", want: "must be set together"},
-		{name: "unsupported mechanism", cfg: Config{Username: "user", Password: "pass", SASLMechanism: "scram-sha-256"}, env: "development", want: "unsupported KAFKA_SASL_MECHANISM"},
-		{name: "skip verify allowed in development", cfg: Config{TLSEnabled: true, TLSSkipVerify: true}, env: "development"},
-		{name: "skip verify rejected in production", cfg: Config{TLSEnabled: true, TLSSkipVerify: true}, env: "production", want: "KAFKA_TLS_SKIP_VERIFY"},
-		{name: "skip verify rejected in staging", cfg: Config{TLSEnabled: true, TLSSkipVerify: true}, env: "staging", want: "KAFKA_TLS_SKIP_VERIFY"},
-		{name: "skip verify rejected when env is empty", cfg: Config{TLSEnabled: true, TLSSkipVerify: true}, env: "", want: "KAFKA_TLS_SKIP_VERIFY"},
+		{name: "empty is valid (plain local dev)", cfg: wikafka.Config{}, env: "development"},
+		{name: "paired credentials are valid", cfg: wikafka.Config{Username: "user", Password: "pass"}, env: "production"},
+		{name: "explicit plain mechanism is valid", cfg: wikafka.Config{Username: "user", Password: "pass", SASLMechanism: "plain"}, env: "production"},
+		{name: "mechanism is case-insensitive", cfg: wikafka.Config{Username: "user", Password: "pass", SASLMechanism: "PLAIN"}, env: "production"},
+		{name: "username without password", cfg: wikafka.Config{Username: "user"}, env: "development", want: "must be set together"},
+		{name: "password without username", cfg: wikafka.Config{Password: "pass"}, env: "development", want: "must be set together"},
+		{name: "unsupported mechanism", cfg: wikafka.Config{Username: "user", Password: "pass", SASLMechanism: "scram-sha-256"}, env: "development", want: "unsupported KAFKA_SASL_MECHANISM"},
+		{name: "skip verify allowed in development", cfg: wikafka.Config{TLSEnabled: true, TLSSkipVerify: true}, env: "development"},
+		{name: "skip verify rejected in production", cfg: wikafka.Config{TLSEnabled: true, TLSSkipVerify: true}, env: "production", want: "KAFKA_TLS_SKIP_VERIFY"},
+		{name: "skip verify rejected in staging", cfg: wikafka.Config{TLSEnabled: true, TLSSkipVerify: true}, env: "staging", want: "KAFKA_TLS_SKIP_VERIFY"},
+		{name: "skip verify rejected when env is empty", cfg: wikafka.Config{TLSEnabled: true, TLSSkipVerify: true}, env: "", want: "KAFKA_TLS_SKIP_VERIFY"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -72,16 +73,16 @@ func TestConfigValidate(t *testing.T) {
 func TestConfigAuthEnabled(t *testing.T) {
 	t.Parallel()
 
-	if (Config{}).AuthEnabled() {
+	if (wikafka.Config{}).AuthEnabled() {
 		t.Fatal("AuthEnabled() = true for empty config")
 	}
-	if (Config{Username: "user"}).AuthEnabled() {
+	if (wikafka.Config{Username: "user"}).AuthEnabled() {
 		t.Fatal("AuthEnabled() = true for username without password")
 	}
-	if (Config{Password: "pass"}).AuthEnabled() {
+	if (wikafka.Config{Password: "pass"}).AuthEnabled() {
 		t.Fatal("AuthEnabled() = true for password without username")
 	}
-	if !(Config{Username: "user", Password: "pass"}).AuthEnabled() {
+	if !(wikafka.Config{Username: "user", Password: "pass"}).AuthEnabled() {
 		t.Fatal("AuthEnabled() = false for paired credentials")
 	}
 }
@@ -89,12 +90,12 @@ func TestConfigAuthEnabled(t *testing.T) {
 func TestConfigDialer(t *testing.T) {
 	t.Parallel()
 
-	if d := (Config{}).dialer(); d != nil {
+	if d := (wikafka.Config{}).Dialer(); d != nil {
 		t.Fatalf("dialer() = %v, want nil for plain config", d)
 	}
 
-	cfg := Config{Username: "user", Password: "pass"}
-	d := cfg.dialer()
+	cfg := wikafka.Config{Username: "user", Password: "pass"}
+	d := cfg.Dialer()
 	if d == nil {
 		t.Fatal("dialer() = nil, want a dialer for auth config")
 	}
@@ -109,7 +110,7 @@ func TestConfigDialer(t *testing.T) {
 		t.Fatalf("TLS = %v, want nil without TLSEnabled", d.TLS)
 	}
 
-	tlsCfg := Config{TLSEnabled: true, TLSSkipVerify: true}.dialer()
+	tlsCfg := wikafka.Config{TLSEnabled: true, TLSSkipVerify: true}.Dialer()
 	if tlsCfg == nil || tlsCfg.TLS == nil {
 		t.Fatal("dialer() TLS = nil, want a TLS config for TLSEnabled")
 	}
@@ -123,7 +124,7 @@ func TestConfigDialer(t *testing.T) {
 		t.Fatalf("SASLMechanism = %v, want nil without credentials", tlsCfg.SASLMechanism)
 	}
 
-	both := Config{Username: "user", Password: "pass", TLSEnabled: true}.dialer()
+	both := wikafka.Config{Username: "user", Password: "pass", TLSEnabled: true}.Dialer()
 	if both == nil || both.SASLMechanism == nil || both.TLS == nil {
 		t.Fatalf("dialer() = %+v, want SASL and TLS both set", both)
 	}
