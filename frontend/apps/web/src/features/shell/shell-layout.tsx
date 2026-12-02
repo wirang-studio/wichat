@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { usePersistedShellRailOpen } from "@/hooks/use-persisted-shell-rail-open";
 import { ShellMainPane } from "@/components/layout/shell-main-pane";
 import { shellChromeBodyClass } from "@/components/layout/shell-rail/shell-rail-aside";
@@ -49,11 +49,11 @@ function ShellRailFrame({
 }) {
 	const [railOpen, setRailOpen] = usePersistedShellRailOpen();
 
-	const closeMobileRail = () => {
+	const closeMobileRail = useCallback(() => {
 		if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) {
 			setRailOpen(false);
 		}
-	};
+	}, [setRailOpen]);
 
 	return (
 		<ShellRailOpenProvider railOpen={railOpen}>

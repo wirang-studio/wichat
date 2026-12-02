@@ -4,7 +4,7 @@ import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 import { useQueryClient } from "@tanstack/react-query";
 import { Compass, Download, Plus } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { memo, useCallback, useState } from "react";
 import { useChannelNavigation } from "@/features/channel/channel-navigation-provider";
 import { useTranslation } from "react-i18next";
 import { ICON_RAIL_WIDTH_PX } from "@/components/layout/shell-chrome-context";
@@ -42,7 +42,7 @@ type ShellGroupRailProps = {
 	className?: string;
 };
 
-export function ShellGroupRail({
+export const ShellGroupRail = memo(function ShellGroupRail({
 	open,
 	activeGroupId,
 	activeChannelId,
@@ -61,31 +61,40 @@ export function ShellGroupRail({
 	const [tooltipHandle] = useState(createGroupRailTooltipHandle);
 	const [isDraggingGroup, setIsDraggingGroup] = useState(false);
 
-	const resolveChannelId = (groupId: string, defaultChannelId: string) => {
-		const last = readLastChannel();
-		if (last?.groupId === groupId) {
-			return last.channelId;
-		}
-		if (activeGroupId === groupId && activeChannelId) {
-			return activeChannelId;
-		}
-		return defaultChannelId;
-	};
+	const resolveChannelId = useCallback(
+		(groupId: string, defaultChannelId: string) => {
+			const last = readLastChannel();
+			if (last?.groupId === groupId) {
+				return last.channelId;
+			}
+			if (activeGroupId === groupId && activeChannelId) {
+				return activeChannelId;
+			}
+			return defaultChannelId;
+		},
+		[activeChannelId, activeGroupId],
+	);
 
-	const prefetchGroupChannels = (groupId: string) => {
-		void queryClient.prefetchQuery(channelQuery.groupChannelsQueryOpts(groupId));
-	};
+	const prefetchGroupChannels = useCallback(
+		(groupId: string) => {
+			void queryClient.prefetchQuery(channelQuery.groupChannelsQueryOpts(groupId));
+		},
+		[queryClient],
+	);
 
-	const navigateGroup = (group: MyGroup) => {
-		if (group.id === activeGroupId) {
+	const navigateGroup = useCallback(
+		(group: MyGroup) => {
+			if (group.id === activeGroupId) {
+				onSelectGroup?.();
+				return;
+			}
+			const channelId = resolveChannelId(group.id, group.default_channel_id);
+			void queryClient.prefetchQuery(channelQuery.groupChannelsQueryOpts(group.id));
+			navigateToChannel(group.id, channelId);
 			onSelectGroup?.();
-			return;
-		}
-		const channelId = resolveChannelId(group.id, group.default_channel_id);
-		void queryClient.prefetchQuery(channelQuery.groupChannelsQueryOpts(group.id));
-		navigateToChannel(group.id, channelId);
-		onSelectGroup?.();
-	};
+		},
+		[activeGroupId, navigateToChannel, onSelectGroup, queryClient, resolveChannelId],
+	);
 
 	return (
 		<TooltipPrimitive.Provider delay={0} closeDelay={0}>
@@ -153,4 +162,4 @@ export function ShellGroupRail({
 			<GroupRailHoverTooltip handle={tooltipHandle} disabled={isDraggingGroup} />
 		</TooltipPrimitive.Provider>
 	);
-}
+});

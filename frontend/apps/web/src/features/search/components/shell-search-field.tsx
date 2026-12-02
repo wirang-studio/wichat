@@ -7,9 +7,9 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 /** Shared chrome for header trigger and popover search — one visual, two behaviors. */
-const SHELL_SEARCH_PAD_X = "px-3 sm:px-5";
-const SHELL_SEARCH_ICON_INSET = "left-3 sm:left-5";
-const SHELL_SEARCH_PL = "pl-9 sm:pl-11";
+const SHELL_SEARCH_PAD_X = "px-3 md:px-5";
+const SHELL_SEARCH_ICON_INSET = "left-3 md:left-5";
+const SHELL_SEARCH_PL = "pl-9 md:pl-11";
 
 const shellSearchFieldChrome = cn(
 	"h-9 w-full bg-[#f5f5f6] text-[13px] shadow-none",
