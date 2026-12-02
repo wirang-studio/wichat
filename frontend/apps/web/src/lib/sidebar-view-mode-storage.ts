@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
-export type SidebarViewModePreference = "auto" | "compact" | "full";
+export type SidebarViewModePreference = "compact" | "full";
 export type ResolvedSidebarViewMode = "compact" | "full";
 
 const STORAGE_KEY = "wichat:sidebar-view-mode";
@@ -11,17 +11,17 @@ const MOBILE_MEDIA_QUERY = "(max-width: 767px)";
 
 export function readSidebarViewModePreference(): SidebarViewModePreference {
 	if (typeof window === "undefined") {
-		return "auto";
+		return "compact";
 	}
 	try {
 		const raw = window.localStorage.getItem(STORAGE_KEY);
-		if (raw === "compact" || raw === "full" || raw === "auto") {
+		if (raw === "compact" || raw === "full") {
 			return raw;
 		}
 	} catch {
 		/* storage unavailable */
 	}
-	return "auto";
+	return "compact";
 }
 
 export function writeSidebarViewModePreference(mode: SidebarViewModePreference): void {
@@ -73,20 +73,21 @@ export function useSidebarViewMode(): {
 	preference: SidebarViewModePreference;
 	setPreference: (mode: SidebarViewModePreference) => void;
 	effectiveMode: ResolvedSidebarViewMode;
+	isMobile: boolean;
 } {
 	const preference = useSyncExternalStore<SidebarViewModePreference>(
 		subscribePreference,
 		readSidebarViewModePreference,
-		() => "auto",
+		() => "compact",
 	);
 	const isMobile = useIsMobileViewport();
 
-	const effectiveMode: ResolvedSidebarViewMode =
-		preference === "auto" ? (isMobile ? "full" : "compact") : preference;
+	const effectiveMode: ResolvedSidebarViewMode = isMobile ? "full" : preference;
 
 	return {
 		preference,
 		setPreference: writeSidebarViewModePreference,
 		effectiveMode,
+		isMobile,
 	};
 }

@@ -20,13 +20,17 @@ import {
 	sortableKeyboardCoordinates,
 	verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { type Channel, creatableChannelKindSchema } from "@wichat/contracts/chat/channel";
+import {
+	type Channel,
+	type ChannelsList,
+	creatableChannelKindSchema,
+} from "@wichat/contracts/chat/channel";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AtSign, CircleDashed, Clock, Compass, FileText, LayoutGrid, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useChannelNavigation } from "@/features/channel/channel-navigation-provider";
 import { groupMentionsUnreadCountQueryOpts } from "@/services/mentions/mentions.query";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { ChannelListIcon } from "@/components/layout/channel-list-icon";
@@ -60,6 +64,10 @@ import { DeleteCategoryConfirmDialog } from "@/features/channel-category/categor
 import { useCreateChannelDialog } from "@/features/channel/create-channel-dialog-provider";
 import { useInviteDialog } from "@/features/invite/invite-dialog-provider";
 import { translateError } from "@/integrations/i18n/translate-error";
+import {
+	acquireGatewaySocketChannelActivity,
+	setGatewaySocketGroupId,
+} from "@/integrations/realtime/gateway-socket";
 import { railOrderMove } from "@/features/shell/lib/rail-order";
 import { hasGroupPermission } from "@/lib/group-permissions";
 import {
@@ -133,6 +141,27 @@ export function ProductionChannelSidebar({
 	const queryClient = useQueryClient();
 	const { t } = useTranslation();
 	const router = useRouter();
+
+	useEffect(() => {
+		setGatewaySocketGroupId(groupId);
+		return acquireGatewaySocketChannelActivity((event) => {
+			if (event.group_id !== groupId) return;
+			queryClient.setQueryData<ChannelsList>(
+				channelQuery.groupChannelsQueryOpts(groupId).queryKey,
+				(prev) => {
+					if (!prev) return prev;
+					const idx = prev.channels.findIndex((c) => c.id === event.channel_id);
+					if (idx === -1) return prev;
+					const nextChannels = prev.channels.slice();
+					nextChannels[idx] = {
+						...nextChannels[idx],
+						last_message: event.last_message,
+					};
+					return { ...prev, channels: nextChannels };
+				},
+			);
+		});
+	}, [groupId, queryClient]);
 	const { navigateToChannel: rawNavigateToChannel, navigateToQuickView: rawNavigateToQuickView } =
 		useChannelNavigation();
 	const { setMobilePane } = useShellChrome();
@@ -685,7 +714,12 @@ export function ProductionChannelSidebar({
 											: formatChannelDisplayName(ch.name);
 										const selected = !activeQuickView && ch.id === activeChannelId;
 										const icon = isDm ? (
-											<DmSidebarChannelIcon channel={ch} peer={peer} />
+											<DmSidebarChannelIcon
+												channel={ch}
+												peer={peer}
+												size={sidebarViewMode === "full" ? "md" : "xs"}
+												className={sidebarViewMode === "full" ? "size-11 md:size-9" : undefined}
+											/>
 										) : (
 											<ChannelListIcon
 												type={ch.type}
@@ -701,7 +735,6 @@ export function ProductionChannelSidebar({
 												activeMenuId={activeMenuId}
 												onActiveMenuIdChange={setActiveMenuId}
 												isDm={isDm}
-												dmAvatarUrl={peer?.avatar_url}
 												icon={icon}
 												label={label}
 												lastMessage={ch.last_message}
@@ -890,8 +923,14 @@ export function ProductionChannelSidebar({
 															activeMenuId={activeMenuId}
 															onActiveMenuIdChange={setActiveMenuId}
 															isDm
-															dmAvatarUrl={peer?.avatar_url}
-															icon={<DmSidebarChannelIcon channel={ch} peer={peer} />}
+															icon={
+																<DmSidebarChannelIcon
+																	channel={ch}
+																	peer={peer}
+																	size="md"
+																	className="size-11 md:size-9"
+																/>
+															}
 															label={dmPeerDisplayLabel(ch.name, peer)}
 															lastMessage={ch.last_message}
 															selfUserId={sessionUser?.id}

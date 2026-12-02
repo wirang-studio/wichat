@@ -1,4 +1,8 @@
-import { RealtimeChannelsUpdatedSchema } from "@wichat/contracts/chat/channel";
+import {
+	RealtimeChannelActivitySchema,
+	RealtimeChannelsUpdatedSchema,
+	type RealtimeChannelActivity,
+} from "@wichat/contracts/chat/channel";
 import {
 	RealtimeChatEventSchema,
 	type Message,
@@ -38,6 +42,8 @@ export type LiveChannelsListener = (frame: {
 	reason?: string;
 }) => void;
 
+export type LiveChannelActivityListener = (frame: RealtimeChannelActivity) => void;
+
 export type ChannelRealtimeHandlers = {
 	groupId: string;
 	channelId: string;
@@ -59,6 +65,7 @@ type Runtime = {
 	groupId?: string;
 	presenceListeners: Set<LivePresenceListener>;
 	channelsListeners: Set<LiveChannelsListener>;
+	channelActivityListeners: Set<LiveChannelActivityListener>;
 	channel?: ChannelRealtimeHandlers;
 	activity: "active" | "idle";
 	refCount: number;
@@ -89,6 +96,7 @@ function ensureRuntime(): Runtime {
 			reconnectAttempts: 0,
 			presenceListeners: new Set(),
 			channelsListeners: new Set(),
+			channelActivityListeners: new Set(),
 			activity: "active",
 			refCount: 0,
 		};
@@ -277,6 +285,17 @@ async function connect(): Promise<void> {
 			}
 			return;
 		}
+		if (head.type === "channel.activity") {
+			try {
+				const parsed = RealtimeChannelActivitySchema.parse(raw);
+				for (const listener of ensureRuntime().channelActivityListeners) {
+					listener(parsed);
+				}
+			} catch {
+				// ignore malformed frame
+			}
+			return;
+		}
 		try {
 			const parsed = RealtimePresenceUpdatedSchema.parse(raw);
 			presenceAuthRequiredStreak = 0;
@@ -407,6 +426,18 @@ export function acquireGatewaySocketChannels(listener: LiveChannelsListener): ()
 	state.channelsListeners.add(listener);
 	return () => {
 		state.channelsListeners.delete(listener);
+		release();
+	};
+}
+
+export function acquireGatewaySocketChannelActivity(
+	listener: LiveChannelActivityListener,
+): () => void {
+	acquire();
+	const state = ensureRuntime();
+	state.channelActivityListeners.add(listener);
+	return () => {
+		state.channelActivityListeners.delete(listener);
 		release();
 	};
 }
