@@ -56,10 +56,10 @@ export function MentionsListRow({
 						alt={channelName}
 						initials={userInitials(channelName)}
 						size="md"
-						className="size-10 md:size-9"
+						className="size-11 md:size-9"
 					/>
 				) : (
-					<div className="flex size-10 items-center justify-center rounded-full bg-muted/80 md:size-9 [&>*]:!size-10 md:[&>*]:!size-9 [&>*]:!rounded-full">
+					<div className="flex size-11 items-center justify-center rounded-full bg-muted/80 md:size-9 [&>*]:!size-11 md:[&>*]:!size-9 [&>*]:!rounded-full">
 						<ChannelListIcon
 							type={channelType}
 							channelName={channelName}
@@ -75,7 +75,7 @@ export function MentionsListRow({
 				<div className="flex items-center justify-between gap-2">
 					<span
 						className={cn(
-							"min-w-0 truncate text-[15px] leading-tight text-foreground md:text-[13.5px]",
+							"min-w-0 truncate text-base leading-tight text-foreground md:text-[13.5px]",
 							isUnread ? "font-semibold" : "font-medium",
 						)}
 					>
@@ -95,7 +95,7 @@ export function MentionsListRow({
 						size="xs"
 						className="mt-0.5 size-[18px] shrink-0 text-[9px]"
 					/>
-					<p className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-snug text-muted-foreground md:text-xs">
+					<p className="line-clamp-2 min-w-0 flex-1 text-sm leading-snug text-muted-foreground md:text-xs">
 						<span className="font-medium text-foreground/90">{authorDisplayName}:</span>{" "}
 						<MentionText text={bodyPreview} selfUserId={selfUserId} groupId={groupId} />
 					</p>

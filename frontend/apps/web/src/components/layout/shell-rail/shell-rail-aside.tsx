@@ -45,7 +45,7 @@ export function shellRailBackdropClass(open: boolean, suppressMotion = false) {
 /** `group/rail` on the aside — inner rows use `shellRailAsideInnerClass`. */
 export function shellRailAsideClass(className?: string) {
 	return cn(
-		"group/rail flex h-full min-h-0 w-[var(--shell-rail-width)] flex-col justify-between gap-3 overflow-x-hidden overflow-y-auto overscroll-contain bg-shell-rail pt-3 pb-3 md:pb-20 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+		"group/rail flex h-full min-h-0 w-[var(--shell-rail-width)] flex-col justify-between gap-3 overflow-x-hidden overflow-y-auto overscroll-contain bg-shell-rail pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:pt-3 md:pb-20 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
 		"transition-[visibility]",
 		shellRailMotion,
 		"data-[state=open]:visible",

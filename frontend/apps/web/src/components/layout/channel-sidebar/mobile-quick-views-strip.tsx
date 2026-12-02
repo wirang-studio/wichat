@@ -1,13 +1,19 @@
 "use client";
 
-import type { LucideIcon } from "lucide-react";
+import type { ComponentType } from "react";
 import { cn } from "@/lib/utils";
+
+export type QuickViewStripIcon = ComponentType<{
+	className?: string;
+	strokeWidth?: number;
+	"aria-hidden"?: boolean;
+}>;
 
 export type QuickViewStripItem = {
 	id: string;
 	menuId: string;
 	label: string;
-	icon: LucideIcon;
+	icon: QuickViewStripIcon;
 	selected?: boolean;
 	badgeCount?: number;
 	onSelect?: () => void;
@@ -44,7 +50,7 @@ export function MobileQuickViewsStrip({ items, className }: MobileQuickViewsStri
 						aria-current={item.selected ? "page" : undefined}
 						onClick={item.onSelect}
 						className={cn(
-							"relative flex min-w-[84px] shrink-0 flex-col items-center justify-center gap-2 rounded-xl border border-sidebar-border/80 bg-card px-3 py-3 text-sidebar-foreground shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition active:scale-[0.97]",
+							"relative flex min-w-[88px] shrink-0 flex-col items-center justify-center gap-2 rounded-xl border border-sidebar-border/80 bg-card px-3 py-3 text-sidebar-foreground shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition active:scale-[0.97]",
 							item.selected && "border-foreground/20 bg-sidebar-accent",
 						)}
 					>
@@ -53,7 +59,7 @@ export function MobileQuickViewsStrip({ items, className }: MobileQuickViewsStri
 								{badge}
 							</span>
 						) : null}
-						<Icon className="size-5 shrink-0 text-foreground" strokeWidth={1.85} aria-hidden />
+						<Icon className="size-[22px] shrink-0 text-foreground" strokeWidth={1.85} aria-hidden />
 						<span className="max-w-full truncate text-xs leading-none font-medium tracking-tight text-sidebar-foreground">
 							{item.label}
 						</span>

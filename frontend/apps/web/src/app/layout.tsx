@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist_Mono } from "next/font/google";
 import { cookies } from "next/headers";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -13,6 +13,12 @@ const geistMono = Geist_Mono({
 	variable: "--font-geist-mono",
 	subsets: ["latin"],
 });
+
+export const viewport: Viewport = {
+	width: "device-width",
+	initialScale: 1,
+	viewportFit: "cover",
+};
 
 export const metadata: Metadata = {
 	title: "WiChat",
@@ -36,10 +42,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 		<html
 			lang={locale}
 			suppressHydrationWarning
-			className={`${appSans.variable} ${geistMono.variable} h-full antialiased`}
+			className={`${appSans.variable} ${geistMono.variable} h-full overscroll-none antialiased`}
 		>
 			<body
-				className={`${appSans.className} flex h-dvh min-h-0 flex-col overflow-hidden bg-background font-sans text-foreground`}
+				className={`${appSans.className} flex h-dvh min-h-0 flex-col overflow-hidden overscroll-none bg-background font-sans text-foreground`}
 				suppressHydrationWarning
 			>
 				<ThemeProvider

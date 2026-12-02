@@ -483,7 +483,7 @@ export const ShellSearchInput = forwardRef<HTMLInputElement, ShellSearchInputPro
 					ref={anchorRef}
 					className={cn(
 						variant === "icon" && open
-							? "fixed inset-x-2 top-1.5 z-[95]"
+							? "fixed inset-x-2 top-[calc(0.375rem+env(safe-area-inset-top))] z-[95]"
 							: cn("relative", variant === "bar" && "w-full", open && "z-[91]", className),
 					)}
 				>

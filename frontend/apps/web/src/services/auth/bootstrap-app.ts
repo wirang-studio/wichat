@@ -4,6 +4,7 @@ import { isPublicEntityId } from "@wichat/contracts/common";
 import { resolveChannelIconSrc } from "@/features/channel/lib/channel-preset-icon";
 import { parseChannelRoute } from "@/features/shell/lib/parse-channel-route";
 import { ensureAccessToken } from "@/integrations/api-client";
+import { getGatewayStatus } from "@/integrations/realtime/gateway-connection";
 import { resolveGroupLogoUrl } from "@/lib/group-logo-url";
 import { readLastChannel } from "@/lib/last-channel-storage";
 import { preloadImages } from "@/lib/preload-images";
@@ -45,8 +46,19 @@ export async function bootstrapApp(
 	queryClient: QueryClient,
 	pathname?: string,
 ): Promise<User | null> {
-	const token = await ensureAccessToken();
+	let token = await ensureAccessToken();
 	if (!token) {
+		// Android PWA cold start can hit a transient network/TLS wake-up race on the first refresh call.
+		await new Promise((resolve) => setTimeout(resolve, 350));
+		token = await ensureAccessToken();
+	}
+	if (!token) {
+		if (
+			getGatewayStatus() === "reconnecting" ||
+			(typeof navigator !== "undefined" && !navigator.onLine)
+		) {
+			throw new Error("gateway unreachable");
+		}
 		return null;
 	}
 

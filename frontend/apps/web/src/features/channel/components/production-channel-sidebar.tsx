@@ -22,7 +22,7 @@ import {
 } from "@dnd-kit/sortable";
 import { type Channel, creatableChannelKindSchema } from "@wichat/contracts/chat/channel";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AtSign, Clock, Compass, FileText, LayoutGrid, Users } from "lucide-react";
+import { AtSign, CircleDashed, Clock, Compass, FileText, LayoutGrid, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useChannelNavigation } from "@/features/channel/channel-navigation-provider";
 import { groupMentionsUnreadCountQueryOpts } from "@/services/mentions/mentions.query";
@@ -84,6 +84,36 @@ import { Q_INVITE_MEMBERS } from "@/services/invite/invite.query";
 import { listGroupMembers } from "@/services/invite/invite.service";
 import type { GroupMember } from "@wichat/contracts/group/member";
 import { prefetchChannelMessages } from "@/services/message/prefetch-channel-messages";
+
+function UnreadGlassesIcon({
+	className,
+	strokeWidth = 1.85,
+	"aria-hidden": ariaHidden,
+}: {
+	className?: string;
+	strokeWidth?: number;
+	"aria-hidden"?: boolean;
+}) {
+	return (
+		<svg
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth={strokeWidth}
+			strokeLinecap="round"
+			strokeLinejoin="round"
+			className={className}
+			aria-hidden={ariaHidden}
+		>
+			<circle cx="6.5" cy="14" r="3.5" />
+			<circle cx="17.5" cy="14" r="3.5" />
+			<path d="M10 14a2 2 0 0 1 4 0" />
+			<path d="M3 14L4.8 7.5A2 2 0 0 1 6.7 6H8" />
+			<path d="M21 14l-1.8-6.5A2 2 0 0 0 17.3 6H16" />
+			<path d="M3 3l18 18" />
+		</svg>
+	);
+}
 
 type ProductionChannelSidebarProps = {
 	groupId: string;
@@ -567,13 +597,28 @@ export function ProductionChannelSidebar({
 
 	const mobileQuickViewItems: QuickViewStripItem[] = [
 		{
+			id: "unread",
+			menuId: "qv-unread",
+			label: "Unread",
+			icon: UnreadGlassesIcon,
+			onSelect: () => toast.info("Unread — coming soon"),
+		},
+		...quickViewItems.slice(0, 1),
+		{
+			id: "updates",
+			menuId: "qv-updates",
+			label: "Updates",
+			icon: CircleDashed,
+			onSelect: () => toast.info("Updates — coming soon"),
+		},
+		{
 			id: "list-order",
 			menuId: "qv-list-order",
 			label: mobileListOrder === "recent" ? "Sections" : "Recent",
 			icon: mobileListOrder === "recent" ? LayoutGrid : Clock,
 			onSelect: () => setMobileListOrder((prev) => (prev === "recent" ? "sections" : "recent")),
 		},
-		...quickViewItems,
+		...quickViewItems.slice(1),
 	];
 
 	return (
@@ -585,7 +630,7 @@ export function ProductionChannelSidebar({
 			style={embeddedInPanel ? undefined : { width }}
 		>
 			<div className="flex min-h-0 flex-1 flex-col pt-1">
-				<div className="thin-scroll flex-1 overflow-y-auto pb-20">
+				<div className="thin-scroll flex-1 overflow-y-auto pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-20">
 					<MobileQuickViewsStrip items={mobileQuickViewItems} />
 					<div className={SIDEBAR_INSET_X}>
 						<div className="group/cat hidden md:block">

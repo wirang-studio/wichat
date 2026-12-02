@@ -125,7 +125,7 @@ export function ShellUserDock() {
 		<>
 			<div
 				className={cn(
-					"pointer-events-none fixed bottom-0 left-0 z-20 box-border w-full p-2 transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:z-50 md:w-[var(--dock-w)]",
+					"pointer-events-none fixed bottom-0 left-0 z-20 box-border w-full px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:z-50 md:w-[var(--dock-w)] md:pb-2",
 					mobilePane === "detail" ? "hidden md:block" : "block",
 				)}
 				style={{ "--dock-w": `${dockWidth}px` } as CSSProperties}
@@ -136,7 +136,7 @@ export function ShellUserDock() {
 						dockSurfaceClass,
 					)}
 				>
-					<div className="flex h-[58px] min-w-0 items-center gap-1 px-2 md:h-[52px]">
+					<div className="flex h-[62px] min-w-0 items-center gap-1 px-2 md:h-[52px]">
 						<UserProfilePopover
 							user={user}
 							displayName={displayName}
