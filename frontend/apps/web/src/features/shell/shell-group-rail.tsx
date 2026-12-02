@@ -2,7 +2,7 @@
 
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 import { useQueryClient } from "@tanstack/react-query";
-import { CircleHelp, Compass, Download, Plus } from "lucide-react";
+import { Compass, Download, Plus } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { memo, useCallback, useState } from "react";
 import { useChannelNavigation } from "@/features/channel/channel-navigation-provider";
@@ -159,25 +159,6 @@ export const ShellGroupRail = memo(function ShellGroupRail({
 							</GroupRailTooltipTile>
 						</IconRailActionRow>
 					</div>
-				</div>
-				<div className={shellRailAsideInnerClass("md:hidden")}>
-					<IconRailActionRow>
-						<GroupRailTooltipTile
-							variant="ghost"
-							label="Help"
-							tooltipHandle={tooltipHandle}
-							onClick={() => {
-								window.open(
-									"https://www.linkedin.com/in/putra-rama-setiawan/",
-									"_blank",
-									"noopener,noreferrer",
-								);
-								onSelectGroup?.();
-							}}
-						>
-							<CircleHelp aria-hidden className="size-5 md:size-[18px]" strokeWidth={2} />
-						</GroupRailTooltipTile>
-					</IconRailActionRow>
 				</div>
 			</aside>
 			<GroupRailHoverTooltip handle={tooltipHandle} disabled={isDraggingGroup} />

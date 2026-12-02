@@ -659,7 +659,7 @@ export function ProductionChannelSidebar({
 			style={embeddedInPanel ? undefined : { width }}
 		>
 			<div className="flex min-h-0 flex-1 flex-col pt-1">
-				<div className="thin-scroll flex-1 overflow-y-auto pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-20">
+				<div className="thin-scroll flex-1 overflow-y-auto pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-20">
 					<MobileQuickViewsStrip items={mobileQuickViewItems} />
 					<div className={SIDEBAR_INSET_X}>
 						<div className="group/cat hidden md:block">
@@ -718,7 +718,7 @@ export function ProductionChannelSidebar({
 												channel={ch}
 												peer={peer}
 												size={sidebarViewMode === "full" ? "md" : "xs"}
-												className={sidebarViewMode === "full" ? "size-11 md:size-9" : undefined}
+												className={sidebarViewMode === "full" ? "size-10 md:size-9" : undefined}
 											/>
 										) : (
 											<ChannelListIcon
@@ -928,7 +928,7 @@ export function ProductionChannelSidebar({
 																	channel={ch}
 																	peer={peer}
 																	size="md"
-																	className="size-11 md:size-9"
+																	className="size-10 md:size-9"
 																/>
 															}
 															label={dmPeerDisplayLabel(ch.name, peer)}
