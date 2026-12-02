@@ -53,7 +53,7 @@ export function AuthSessionLayout({
 		}
 	}, [redirectIfUnauthenticated, router, session.data, session.isPending]);
 
-	if (mounted && session.data && getAccessToken()) {
+	if (!mounted || session.isPending || (session.data && getAccessToken())) {
 		return <div className={authPageBackdropClass} aria-hidden suppressHydrationWarning />;
 	}
 
