@@ -128,7 +128,7 @@ export const ShellGroupRail = memo(function ShellGroupRail({
 									tooltipHandle={tooltipHandle}
 									onClick={() => openOnboarding("pick")}
 								>
-									<Plus aria-hidden className="size-[18px]" strokeWidth={2} />
+									<Plus aria-hidden className="size-5 md:size-[18px]" strokeWidth={2} />
 								</GroupRailTooltipTile>
 							</GroupRailAddGroupContextMenu>
 						</IconRailActionRow>
@@ -145,7 +145,7 @@ export const ShellGroupRail = memo(function ShellGroupRail({
 									onSelectGroup?.();
 								}}
 							>
-								<Compass aria-hidden className="size-[18px]" strokeWidth={2} />
+								<Compass aria-hidden className="size-5 md:size-[18px]" strokeWidth={2} />
 							</GroupRailTooltipTile>
 						</IconRailWorkspaceRow>
 						<IconRailActionRow>
@@ -155,7 +155,7 @@ export const ShellGroupRail = memo(function ShellGroupRail({
 								tooltipHandle={tooltipHandle}
 								onClick={() => window.open(APP_DOWNLOADS_PATH, "_blank", "noopener,noreferrer")}
 							>
-								<Download aria-hidden className="size-[18px]" strokeWidth={2} />
+								<Download aria-hidden className="size-5 md:size-[18px]" strokeWidth={2} />
 							</GroupRailTooltipTile>
 						</IconRailActionRow>
 					</div>
@@ -175,7 +175,7 @@ export const ShellGroupRail = memo(function ShellGroupRail({
 								onSelectGroup?.();
 							}}
 						>
-							<CircleHelp aria-hidden className="size-[18px]" strokeWidth={2} />
+							<CircleHelp aria-hidden className="size-5 md:size-[18px]" strokeWidth={2} />
 						</GroupRailTooltipTile>
 					</IconRailActionRow>
 				</div>

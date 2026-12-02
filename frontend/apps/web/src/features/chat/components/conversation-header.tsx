@@ -41,7 +41,7 @@ export function ConversationHeader({
 	return (
 		<div
 			className={cn(
-				"flex h-[46px] shrink-0 items-center gap-3 bg-chat-surface px-4",
+				"flex h-[52px] shrink-0 items-center gap-3 bg-chat-surface px-4 md:h-[46px]",
 				showBottomDivider && "border-b border-black",
 			)}
 		>
@@ -58,7 +58,7 @@ export function ConversationHeader({
 				<span aria-hidden>
 					<ConversationNavIcon active={active} variant="header" />
 				</span>
-				<span className="truncate text-base font-semibold leading-tight tracking-tight text-sidebar-foreground">
+				<span className="truncate text-[17px] font-semibold leading-tight tracking-tight text-sidebar-foreground md:text-base">
 					{active.label}
 				</span>
 			</div>

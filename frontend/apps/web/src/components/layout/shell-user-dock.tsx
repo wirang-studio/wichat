@@ -136,7 +136,7 @@ export function ShellUserDock() {
 						dockSurfaceClass,
 					)}
 				>
-					<div className="flex h-[52px] min-w-0 items-center gap-1 px-2">
+					<div className="flex h-[58px] min-w-0 items-center gap-1 px-2 md:h-[52px]">
 						<UserProfilePopover
 							user={user}
 							displayName={displayName}

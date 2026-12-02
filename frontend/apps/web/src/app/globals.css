@@ -166,6 +166,13 @@
 	--scrollbar-thumb-subtle: color-mix(in oklch, var(--muted-foreground) 26%, transparent);
 }
 
+@media (max-width: 767px) {
+	:root {
+		--shell-rail-tile-size: 2.75rem;
+		--shell-rail-tile-radius: 14px;
+	}
+}
+
 .dark {
 	--background: #141414;
 	--foreground: #ffffff;

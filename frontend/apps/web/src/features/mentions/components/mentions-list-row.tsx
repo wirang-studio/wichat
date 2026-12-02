@@ -43,7 +43,7 @@ export function MentionsListRow({
 			type="button"
 			onClick={onClick}
 			className={cn(
-				"flex w-full items-start gap-3 rounded-lg px-2.5 py-2.5 text-left transition hover:bg-muted/60",
+				"flex w-full items-start gap-3 rounded-lg px-2.5 py-2.5 text-left transition hover:bg-muted/60 md:py-2",
 				selected && "bg-muted",
 				isUnread && !selected && "bg-chat-mention-self-bg/35 hover:bg-chat-mention-self-bg/50",
 			)}
@@ -56,9 +56,10 @@ export function MentionsListRow({
 						alt={channelName}
 						initials={userInitials(channelName)}
 						size="md"
+						className="size-10 md:size-9"
 					/>
 				) : (
-					<div className="flex size-9 items-center justify-center rounded-full bg-muted/80 [&>*]:!size-9 [&>*]:!rounded-full">
+					<div className="flex size-10 items-center justify-center rounded-full bg-muted/80 md:size-9 [&>*]:!size-10 md:[&>*]:!size-9 [&>*]:!rounded-full">
 						<ChannelListIcon
 							type={channelType}
 							channelName={channelName}
@@ -74,13 +75,13 @@ export function MentionsListRow({
 				<div className="flex items-center justify-between gap-2">
 					<span
 						className={cn(
-							"min-w-0 truncate text-[13.5px] leading-tight text-foreground",
+							"min-w-0 truncate text-[15px] leading-tight text-foreground md:text-[13.5px]",
 							isUnread ? "font-semibold" : "font-medium",
 						)}
 					>
 						{channelName}
 					</span>
-					<span className="flex shrink-0 items-center gap-1.5 text-[11px] tabular-nums text-muted-foreground">
+					<span className="flex shrink-0 items-center gap-1.5 text-xs tabular-nums text-muted-foreground md:text-[11px]">
 						<span>{createdAtLabel}</span>
 						{isUnread ? <span className="size-1.5 rounded-full bg-primary" aria-hidden /> : null}
 					</span>
@@ -94,7 +95,7 @@ export function MentionsListRow({
 						size="xs"
 						className="mt-0.5 size-[18px] shrink-0 text-[9px]"
 					/>
-					<p className="line-clamp-2 min-w-0 flex-1 text-xs leading-snug text-muted-foreground">
+					<p className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-snug text-muted-foreground md:text-xs">
 						<span className="font-medium text-foreground/90">{authorDisplayName}:</span>{" "}
 						<MentionText text={bodyPreview} selfUserId={selfUserId} groupId={groupId} />
 					</p>
