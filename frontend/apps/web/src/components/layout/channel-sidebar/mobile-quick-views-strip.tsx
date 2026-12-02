@@ -50,17 +50,17 @@ export function MobileQuickViewsStrip({ items, className }: MobileQuickViewsStri
 						aria-current={item.selected ? "page" : undefined}
 						onClick={item.onSelect}
 						className={cn(
-							"relative flex min-w-[88px] shrink-0 flex-col items-center justify-center gap-2 rounded-xl border border-sidebar-border/80 bg-card px-3 py-3 text-sidebar-foreground shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition active:scale-[0.97]",
+							"relative flex min-w-[74px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-xl border border-sidebar-border/80 bg-card px-2.5 py-2 text-sidebar-foreground shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition active:scale-[0.97]",
 							item.selected && "border-foreground/20 bg-sidebar-accent",
 						)}
 					>
 						{badge ? (
-							<span className="absolute top-1.5 right-1.5 inline-flex min-w-[18px] items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[11px] leading-none font-semibold text-primary-foreground">
+							<span className="absolute top-1 right-1 inline-flex min-w-[16px] items-center justify-center rounded-full bg-primary px-1 py-px text-[10px] leading-none font-semibold text-primary-foreground">
 								{badge}
 							</span>
 						) : null}
-						<Icon className="size-[22px] shrink-0 text-foreground" strokeWidth={1.85} aria-hidden />
-						<span className="max-w-full truncate text-xs leading-none font-medium tracking-tight text-sidebar-foreground">
+						<Icon className="size-[19px] shrink-0 text-foreground" strokeWidth={1.85} aria-hidden />
+						<span className="max-w-full truncate text-[11px] leading-none font-medium tracking-tight text-sidebar-foreground">
 							{item.label}
 						</span>
 					</button>
