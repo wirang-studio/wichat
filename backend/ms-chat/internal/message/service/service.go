@@ -154,6 +154,8 @@ func (s service) ListChannelMessages(ctx context.Context, in *models.ListChannel
 func (s service) CreateChannelMessage(ctx context.Context, in *models.CreateChannelMessageInput) (models.PublicMessage, error) {
 	if err := s.applyChannelAccess(ctx, in.AccessToken, in.GroupPublicID, in.ChannelPublicID, channelAccessInput{
 		callerUserID:      &in.CallerUserID,
+		callerDisplayName: &in.CallerDisplayName,
+		callerAvatarURL:   &in.CallerAvatarURL,
 		resolvedChannelID: &in.ResolvedChannelID,
 		callerPermissions: &in.CallerPermissions,
 		channelType:       &in.ChannelType,
@@ -235,9 +237,12 @@ func (s service) CreateChannelMessage(ctx context.Context, in *models.CreateChan
 		}
 	}
 
-	displayName, avatarURL, err := s.callerProfile(ctx, in.AccessToken, in.CallerUserID)
-	if err != nil {
-		return models.PublicMessage{}, err
+	displayName, avatarURL := in.CallerDisplayName, in.CallerAvatarURL
+	if displayName == "" {
+		displayName, avatarURL, err = s.callerProfile(ctx, in.AccessToken, in.CallerUserID)
+		if err != nil {
+			return models.PublicMessage{}, err
+		}
 	}
 
 	createdAt := s.now()
@@ -639,6 +644,8 @@ func hasDangerousControlChars(s string) bool {
 
 type channelAccessInput struct {
 	callerUserID      *string
+	callerDisplayName *string
+	callerAvatarURL   *string
 	resolvedChannelID *string
 	callerPermissions *[]string
 	channelType       *string
@@ -669,6 +676,12 @@ func (s service) applyChannelAccess(ctx context.Context, accessToken, groupID, c
 	}
 	if in.callerUserID != nil {
 		*in.callerUserID = out.GetUserUuid()
+	}
+	if in.callerDisplayName != nil {
+		*in.callerDisplayName = out.GetUserDisplayName()
+	}
+	if in.callerAvatarURL != nil {
+		*in.callerAvatarURL = out.GetUserAvatarUrl()
 	}
 	if in.callerPermissions != nil {
 		*in.callerPermissions = out.GetPermissions()

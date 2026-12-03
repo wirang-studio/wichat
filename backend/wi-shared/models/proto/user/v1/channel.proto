@@ -200,6 +200,8 @@ message AssertGroupChannelAccessResponse {
   int32 slowmode_seconds = 5;
   string content_visibility = 6;
   bool is_private = 7;
+  string user_display_name = 8;
+  string user_avatar_url = 9;
 }
 
 message EnsureGroupDmChannelRequest {

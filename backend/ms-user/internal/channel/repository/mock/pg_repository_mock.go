@@ -744,3 +744,20 @@ func (m pgRepositoryMock) SyncChannelPermissionsWithCategory(
 
 	return ch, nil
 }
+
+func (m pgRepositoryMock) UserProfileByID(_ context.Context, userID string) (string, string, error) {
+	m.st.Lock()
+	defer m.st.Unlock()
+
+	for _, u := range m.st.Users {
+		if u.ID == userID {
+			name := strings.TrimSpace(u.DisplayName)
+			if name == "" {
+				name = strings.TrimSpace(u.Username)
+			}
+			return name, strings.TrimSpace(u.AvatarURL), nil
+		}
+	}
+
+	return "", "", constants.ErrNotFound
+}

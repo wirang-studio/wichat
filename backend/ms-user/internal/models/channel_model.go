@@ -55,6 +55,8 @@ type ChannelAccess struct {
 	SlowmodeSeconds   int32
 	ContentVisibility string
 	IsPrivate         bool
+	UserDisplayName   string
+	UserAvatarURL     string
 }
 
 // PublicChannel is returned to clients (JSON id is public_id).

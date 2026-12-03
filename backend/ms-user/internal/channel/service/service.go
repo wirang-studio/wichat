@@ -945,6 +945,7 @@ func (s service) AssertGroupChannelAccess(ctx context.Context, accessToken, grou
 			dmPerms = append([]string(nil), constants.AllKnownPermissions...)
 		}
 
+		displayName, avatarURL, _ := s.channels.UserProfileByID(ctx, userID)
 		pub := ch.Public()
 		return models.ChannelAccess{
 			ChannelID:         ch.ID,
@@ -954,6 +955,8 @@ func (s service) AssertGroupChannelAccess(ctx context.Context, accessToken, grou
 			SlowmodeSeconds:   pub.SlowmodeSeconds,
 			ContentVisibility: pub.ContentVisibility,
 			IsPrivate:         true,
+			UserDisplayName:   displayName,
+			UserAvatarURL:     avatarURL,
 		}, nil
 	}
 
@@ -1035,6 +1038,7 @@ func (s service) AssertGroupChannelAccess(ctx context.Context, accessToken, grou
 		}
 	}
 
+	displayName, avatarURL, _ := s.channels.UserProfileByID(ctx, userID)
 	pub := ch.Public()
 	return models.ChannelAccess{
 		ChannelID:         ch.ID,
@@ -1044,6 +1048,8 @@ func (s service) AssertGroupChannelAccess(ctx context.Context, accessToken, grou
 		SlowmodeSeconds:   pub.SlowmodeSeconds,
 		ContentVisibility: pub.ContentVisibility,
 		IsPrivate:         isPrivate || pub.IsPrivate,
+		UserDisplayName:   displayName,
+		UserAvatarURL:     avatarURL,
 	}, nil
 }
 

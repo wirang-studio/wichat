@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/uptrace/bun"
@@ -31,6 +32,7 @@ type PgRepository interface {
 	CreateGroupDmChannel(ctx context.Context, groupID, name, userID, peerUserID, createdBy string, now time.Time) (models.Channel, error)
 	DmChannelIDSetForUser(ctx context.Context, groupID, userID string) (map[string]struct{}, error)
 	DmPeerUserIDsForCaller(ctx context.Context, groupID, callerUserID string, channelIDs []string) (map[string]string, error)
+	UserProfileByID(ctx context.Context, userID string) (displayName, avatarURL string, err error)
 	SeedDefaultChannels(ctx context.Context, groupID, createdBy string, createdAt time.Time) error
 	SeedDefaultChannelsWithTemplate(ctx context.Context, groupID, createdBy, template string, createdAt time.Time) error
 }
@@ -717,6 +719,31 @@ func (r pgRepository) DmChannelIDSetForUser(ctx context.Context, groupID, userID
 	}
 
 	return out, nil
+}
+
+func (r pgRepository) UserProfileByID(ctx context.Context, userID string) (string, string, error) {
+	var row struct {
+		DisplayName string `bun:"display_name"`
+		Username    string `bun:"username"`
+		AvatarURL   string `bun:"avatar_url"`
+	}
+	err := r.db.NewSelect().
+		TableExpr("users").
+		ColumnExpr("COALESCE(display_name, '') AS display_name, COALESCE(username, '') AS username, COALESCE(avatar_url, '') AS avatar_url").
+		Where("id = ?", userID).
+		Limit(1).
+		Scan(ctx, &row)
+	if err != nil {
+		r.logIfInfraErr("UserProfileByID", err)
+
+		return "", "", err
+	}
+	name := strings.TrimSpace(row.DisplayName)
+	if name == "" {
+		name = strings.TrimSpace(row.Username)
+	}
+
+	return name, strings.TrimSpace(row.AvatarURL), nil
 }
 
 func (r pgRepository) SeedDefaultChannels(ctx context.Context, groupID, createdBy string, createdAt time.Time) error {

@@ -35,7 +35,7 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 ## Quick Wins (Bisa Dikerjakan Kapan Saja)
 
 - [ ] **[P0-F2 bagian 1]** Perbaiki `has_more: !hasOlder` → `has_more: hasOlder` di `frontend/apps/web/src/features/chat/lib/message-cache-window.ts:279`.
-- [ ] **[P0-B7 bagian 1]** Set `SetMaxOpenConns(25)`, `SetMaxIdleConns(10)`, `SetConnMaxLifetime(30m)`, `SetConnMaxIdleTime(5m)` di `*sql.DB` `ms-chat` & `ms-user`.
+- [x] **[P0-B7 bagian 1]** Set `SetMaxOpenConns(25)`, `SetMaxIdleConns(10)`, `SetConnMaxLifetime(30m)`, `SetConnMaxIdleTime(5m)` di `*sql.DB` `ms-chat` & `ms-user`.
 - [x] **[P1-B2 bagian 1]** Tambahkan `m.client_msg_id` ke `baseMessageSelect` di `backend/ms-chat/internal/message/repository/pg_repository.go:51`.
 
 ---
@@ -115,8 +115,8 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 ## Fase 3 — Performa & Skala (Minggu 2)
 
 ### D2. Pool Postgres Tanpa Batas & Query Amplification (`[P0-B7]`)
-- [ ] Konfigurasi `SetMaxOpenConns`, `SetMaxIdleConns`, `SetConnMaxLifetime`, `SetConnMaxIdleTime` di inisialisasi `*sql.DB` `ms-chat` (`server_run.go:51`) dan `ms-user`.
-- [ ] Gabungkan `display_name` & `avatar_url` ke `AssertGroupChannelAccessResponse` (`channel.proto` + `ms-user`) untuk menghapus RPC ganda `userAuth.Me` di `CreateChannelMessage` (`ms-chat/internal/message/service/service.go:251`).
+- [x] Konfigurasi `SetMaxOpenConns`, `SetMaxIdleConns`, `SetConnMaxLifetime`, `SetConnMaxIdleTime` di inisialisasi `*sql.DB` `ms-chat` (`server_run.go:51`) dan `ms-user`.
+- [x] Gabungkan `display_name` & `avatar_url` ke `AssertGroupChannelAccessResponse` (`channel.proto` + `ms-user`) untuk menghapus RPC ganda `userAuth.Me` di `CreateChannelMessage` (`ms-chat/internal/message/service/service.go:251`).
 - [ ] Tambahkan cache Redis/in-memory ber-TTL pendek untuk validasi session dan permission channel/role (dengan invalidasi saat session dicabut, role/override diubah, atau member berubah).
 
 ### D3. Beban Wire & Tuning Kafka/ES (`[P2-B3]`, `[P2-B4]`)

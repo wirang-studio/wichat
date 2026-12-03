@@ -1424,6 +1424,8 @@ type AssertGroupChannelAccessResponse struct {
 	SlowmodeSeconds   int32                  `protobuf:"varint,5,opt,name=slowmode_seconds,json=slowmodeSeconds,proto3" json:"slowmode_seconds,omitempty"`
 	ContentVisibility string                 `protobuf:"bytes,6,opt,name=content_visibility,json=contentVisibility,proto3" json:"content_visibility,omitempty"`
 	IsPrivate         bool                   `protobuf:"varint,7,opt,name=is_private,json=isPrivate,proto3" json:"is_private,omitempty"`
+	UserDisplayName   string                 `protobuf:"bytes,8,opt,name=user_display_name,json=userDisplayName,proto3" json:"user_display_name,omitempty"`
+	UserAvatarUrl     string                 `protobuf:"bytes,9,opt,name=user_avatar_url,json=userAvatarUrl,proto3" json:"user_avatar_url,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -1505,6 +1507,20 @@ func (x *AssertGroupChannelAccessResponse) GetIsPrivate() bool {
 		return x.IsPrivate
 	}
 	return false
+}
+
+func (x *AssertGroupChannelAccessResponse) GetUserDisplayName() string {
+	if x != nil {
+		return x.UserDisplayName
+	}
+	return ""
+}
+
+func (x *AssertGroupChannelAccessResponse) GetUserAvatarUrl() string {
+	if x != nil {
+		return x.UserAvatarUrl
+	}
+	return ""
 }
 
 type EnsureGroupDmChannelRequest struct {
@@ -1762,7 +1778,7 @@ const file_user_v1_channel_proto_rawDesc = "" +
 	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x1d\n" +
 	"\n" +
-	"channel_id\x18\x03 \x01(\tR\tchannelId\"\xa0\x02\n" +
+	"channel_id\x18\x03 \x01(\tR\tchannelId\"\xf4\x02\n" +
 	" AssertGroupChannelAccessResponse\x12!\n" +
 	"\fchannel_uuid\x18\x01 \x01(\tR\vchannelUuid\x12\x1b\n" +
 	"\tuser_uuid\x18\x02 \x01(\tR\buserUuid\x12 \n" +
@@ -1771,7 +1787,9 @@ const file_user_v1_channel_proto_rawDesc = "" +
 	"\x10slowmode_seconds\x18\x05 \x01(\x05R\x0fslowmodeSeconds\x12-\n" +
 	"\x12content_visibility\x18\x06 \x01(\tR\x11contentVisibility\x12\x1d\n" +
 	"\n" +
-	"is_private\x18\a \x01(\bR\tisPrivate\"}\n" +
+	"is_private\x18\a \x01(\bR\tisPrivate\x12*\n" +
+	"\x11user_display_name\x18\b \x01(\tR\x0fuserDisplayName\x12&\n" +
+	"\x0fuser_avatar_url\x18\t \x01(\tR\ruserAvatarUrl\"}\n" +
 	"\x1bEnsureGroupDmChannelRequest\x12!\n" +
 	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12 \n" +

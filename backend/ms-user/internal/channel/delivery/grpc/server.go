@@ -190,6 +190,8 @@ func (s *Server) AssertGroupChannelAccess(ctx context.Context, req *userv1.Asser
 		SlowmodeSeconds:   access.SlowmodeSeconds,
 		ContentVisibility: access.ContentVisibility,
 		IsPrivate:         access.IsPrivate,
+		UserDisplayName:   access.UserDisplayName,
+		UserAvatarUrl:     access.UserAvatarURL,
 	}, nil
 }
 
