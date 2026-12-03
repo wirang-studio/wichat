@@ -12,6 +12,7 @@ type UserRow struct {
 
 	ID                  string     `bun:"id,pk,type:uuid"`
 	Email               *string    `bun:"email"`
+	EmailHMAC           *string    `bun:"email_hmac,nullzero"`
 	Username            string     `bun:"username"`
 	DisplayName         string     `bun:"display_name"`
 	AvatarURL           string     `bun:"avatar_url"`
@@ -24,6 +25,7 @@ type UserRow struct {
 	Locale              string     `bun:"locale"`
 	TimeFormat          string     `bun:"time_format"`
 	BirthDate           *time.Time `bun:"birth_date,nullzero"`
+	BirthDateEnc        *string    `bun:"birth_date_enc,nullzero"`
 	IsGuest             bool       `bun:"is_guest"`
 	IsInstanceOwner     bool       `bun:"is_instance_owner"`
 	DisabledAt          *time.Time `bun:"disabled_at,nullzero"`
@@ -45,12 +47,13 @@ type UserCredentialRow struct {
 type UserConnectionRow struct {
 	bun.BaseModel `bun:"table:user_connections"`
 
-	ID        string    `bun:"id,pk,type:uuid"`
-	UserID    string    `bun:"user_id,type:uuid"`
-	Kind      string    `bun:"kind"`
-	Provider  string    `bun:"provider"`
-	Subject   string    `bun:"subject"`
-	Scopes    []string  `bun:"scopes,array"`
+	ID          string    `bun:"id,pk,type:uuid"`
+	UserID      string    `bun:"user_id,type:uuid"`
+	Kind        string    `bun:"kind"`
+	Provider    string    `bun:"provider"`
+	Subject     string    `bun:"subject"`
+	SubjectHMAC *string   `bun:"subject_hmac,nullzero"`
+	Scopes      []string  `bun:"scopes,array"`
 	CreatedAt time.Time `bun:"created_at"`
 	UpdatedAt time.Time `bun:"updated_at"`
 }

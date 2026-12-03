@@ -13,6 +13,7 @@ import (
 	"github.com/wichat/wichat/backend/ms-user/pkg/constants"
 	pgErr "github.com/wichat/wichat/backend/ms-user/pkg/db"
 	"github.com/wichat/wichat/backend/ms-user/pkg/token"
+	wicrypto "github.com/wichat/wichat/backend/wi-shared/crypto"
 )
 
 // PgRepository is the Postgres user and workspace store.
@@ -55,11 +56,17 @@ type PgRepository interface {
 
 type pgRepository struct {
 	db *bun.DB
+	kr *wicrypto.Keyring
 }
 
 // NewPgRepository stores users and instance policy in Postgres.
 func NewPgRepository(db *bun.DB) PgRepository {
 	return pgRepository{db: db}
+}
+
+// NewPgRepositoryWithKeyring stores users in Postgres with AEAD PII encryption and HMAC blind indexes.
+func NewPgRepositoryWithKeyring(db *bun.DB, kr *wicrypto.Keyring) PgRepository {
+	return pgRepository{db: db, kr: kr}
 }
 
 // CountUsers returns how many rows exist in users.
@@ -111,20 +118,31 @@ func (r pgRepository) CreateFirstUser(ctx context.Context, user models.User) err
 			return constants.ErrConflict
 		}
 
-		return insertUserWithCredential(ctx, tx, user)
+		return r.insertUserWithCredential(ctx, tx, user)
 	})
 }
 
 // CreateUser inserts a new account row.
 func (r pgRepository) CreateUser(ctx context.Context, user models.User) error {
 	err := r.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		return insertUserWithCredential(ctx, tx, user)
+		return r.insertUserWithCredential(ctx, tx, user)
 	})
 
 	return pgErr.MapUnique(err)
 }
 
 func (r pgRepository) FindUserByEmail(ctx context.Context, email string) (models.User, error) {
+	if r.kr != nil {
+		hmacVal := r.kr.BlindIndex("users.email", wicrypto.NormalizeEmailForIndex(email))
+		var row models.UserRow
+		err := r.db.NewSelect().Model(&row).
+			Where("email_hmac = ? OR lower(email) = lower(?)", hmacVal, email).
+			Scan(ctx)
+		if err != nil {
+			return models.User{}, pgErr.MapNotFound(err)
+		}
+		return r.userRowToModel(ctx, row), nil
+	}
 	return r.findUserBy(ctx, "email = ?", email)
 }
 
@@ -139,10 +157,14 @@ func (r pgRepository) FindUserByLogin(ctx context.Context, login string) (models
 	}
 
 	var row models.UserRow
-	err := r.db.NewSelect().Model(&row).
-		Where("lower(email) = lower(?) OR lower(username) = lower(?)", login, login).
-		Scan(ctx)
-	if err != nil {
+	q := r.db.NewSelect().Model(&row)
+	if r.kr != nil {
+		hmacVal := r.kr.BlindIndex("users.email", wicrypto.NormalizeEmailForIndex(login))
+		q = q.Where("email_hmac = ? OR lower(email) = lower(?) OR lower(username) = lower(?)", hmacVal, login, login)
+	} else {
+		q = q.Where("lower(email) = lower(?) OR lower(username) = lower(?)", login, login)
+	}
+	if err := q.Scan(ctx); err != nil {
 		return models.User{}, pgErr.MapNotFound(err)
 	}
 
@@ -253,7 +275,7 @@ func (r pgRepository) SaveGoogleUser(ctx context.Context, user models.User, iden
 			return err
 		}
 
-		linked, err := findUserByIdentity(ctx, tx, provider, subject)
+		linked, err := r.findUserByIdentity(ctx, tx, provider, subject)
 		if err == nil {
 			if user.AvatarURL != "" && linked.AvatarURL != user.AvatarURL {
 				if _, uerr := tx.NewUpdate().Model((*models.UserRow)(nil)).
@@ -273,9 +295,9 @@ func (r pgRepository) SaveGoogleUser(ctx context.Context, user models.User, iden
 			return err
 		}
 
-		existing, err := findUserByEmailTx(ctx, tx, user.Email)
+		existing, err := r.findUserByEmailTx(ctx, tx, user.Email)
 		if err == nil {
-			if err := insertLoginConnection(ctx, tx, identityID, existing.ID, provider, subject, user.CreatedAt); err != nil {
+			if err := r.insertLoginConnection(ctx, tx, identityID, existing.ID, provider, subject, user.CreatedAt); err != nil {
 				return err
 			}
 			if user.AvatarURL != "" && existing.AvatarURL != user.AvatarURL {
@@ -296,11 +318,14 @@ func (r pgRepository) SaveGoogleUser(ctx context.Context, user models.User, iden
 			return err
 		}
 
-		row := models.UserRowFrom(user)
+		row, err := r.encryptUserRow(user)
+		if err != nil {
+			return err
+		}
 		if _, err := tx.NewInsert().Model(&row).Exec(ctx); err != nil {
 			return err
 		}
-		if err := insertLoginConnection(ctx, tx, identityID, user.ID, provider, subject, user.CreatedAt); err != nil {
+		if err := r.insertLoginConnection(ctx, tx, identityID, user.ID, provider, subject, user.CreatedAt); err != nil {
 			return err
 		}
 		out = user
@@ -330,7 +355,7 @@ func (r pgRepository) userRowToModel(ctx context.Context, row models.UserRow) mo
 		pass = ""
 	}
 
-	return row.ToModel(pass)
+	return r.decryptUserModel(row, pass)
 }
 
 func (r pgRepository) loadPasswordHash(ctx context.Context, userID string) (string, error) {
@@ -458,11 +483,25 @@ func (r pgRepository) UpdateUsername(ctx context.Context, userID, username strin
 
 // UpdateEmail updates the caller's unique email on users.
 func (r pgRepository) UpdateEmail(ctx context.Context, userID, email string, now time.Time) error {
-	res, err := r.db.NewUpdate().Model((*models.UserRow)(nil)).
-		Set("email = ?", email).
+	storedEmail := email
+	var emailHMAC *string
+	if r.kr != nil && email != "" {
+		enc, err := r.kr.EncryptString(email, "users.email:"+userID)
+		if err != nil {
+			return err
+		}
+		storedEmail = enc
+		h := r.kr.BlindIndex("users.email", wicrypto.NormalizeEmailForIndex(email))
+		emailHMAC = &h
+	}
+	q := r.db.NewUpdate().Model((*models.UserRow)(nil)).
+		Set("email = ?", storedEmail).
 		Set("updated_at = ?", now).
-		Where("id = ?", userID).
-		Exec(ctx)
+		Where("id = ?", userID)
+	if emailHMAC != nil {
+		q = q.Set("email_hmac = ?", *emailHMAC)
+	}
+	res, err := q.Exec(ctx)
 	if err != nil {
 		return pgErr.MapUnique(err)
 	}
@@ -506,6 +545,9 @@ func (r pgRepository) SoftDeleteAccount(ctx context.Context, userID, anonymizedU
 			Set("deleted_at = ?", now).
 			Set("disabled_at = NULL").
 			Set("email = NULL").
+			Set("email_hmac = NULL").
+			Set("birth_date = NULL").
+			Set("birth_date_enc = NULL").
 			Set("username = ?", anonymizedUsername).
 			Set("display_name = ?", "Deleted User").
 			Set("avatar_url = ?", "").
@@ -545,21 +587,26 @@ func (r pgRepository) SoftDeleteAccount(ctx context.Context, userID, anonymizedU
 	})
 }
 
-func findUserByIdentity(ctx context.Context, tx bun.Tx, provider, subject string) (models.User, error) {
+func (r pgRepository) findUserByIdentity(ctx context.Context, tx bun.Tx, provider, subject string) (models.User, error) {
 	var conn models.UserConnectionRow
-	err := tx.NewSelect().Model(&conn).
+	q := tx.NewSelect().Model(&conn).
 		Where("kind = ?", constants.ConnectionKindLogin).
-		Where("provider = ?", provider).
-		Where("subject = ?", subject).
-		Scan(ctx)
+		Where("provider = ?", provider)
+	if r.kr != nil {
+		subHMAC := r.kr.BlindIndex("user_connections.subject:"+provider, subject)
+		q = q.Where("(subject_hmac = ? OR subject = ?)", subHMAC, subject)
+	} else {
+		q = q.Where("subject = ?", subject)
+	}
+	err := q.Scan(ctx)
 	if err != nil {
 		return models.User{}, pgErr.MapNotFound(err)
 	}
 
-	return findUserByIDTx(ctx, tx, conn.UserID)
+	return r.findUserByIDTx(ctx, tx, conn.UserID)
 }
 
-func findUserByIDTx(ctx context.Context, tx bun.Tx, id string) (models.User, error) {
+func (r pgRepository) findUserByIDTx(ctx context.Context, tx bun.Tx, id string) (models.User, error) {
 	var row models.UserRow
 	err := tx.NewSelect().Model(&row).Where("id = ?", id).Scan(ctx)
 	if err != nil {
@@ -572,23 +619,41 @@ func findUserByIDTx(ctx context.Context, tx bun.Tx, id string) (models.User, err
 		pass = cred.PasswordHash
 	}
 
-	return row.ToModel(pass), nil
+	return r.decryptUserModel(row, pass), nil
 }
 
-func findUserByEmailTx(ctx context.Context, tx bun.Tx, email string) (models.User, error) {
+func (r pgRepository) findUserByEmailTx(ctx context.Context, tx bun.Tx, email string) (models.User, error) {
 	var row models.UserRow
-	err := tx.NewSelect().Model(&row).Where("email = ?", email).Scan(ctx)
+	q := tx.NewSelect().Model(&row)
+	if r.kr != nil {
+		hmacVal := r.kr.BlindIndex("users.email", wicrypto.NormalizeEmailForIndex(email))
+		q = q.Where("email_hmac = ? OR lower(email) = lower(?)", hmacVal, email)
+	} else {
+		q = q.Where("email = ?", email)
+	}
+	err := q.Scan(ctx)
 	if err != nil {
 		return models.User{}, pgErr.MapNotFound(err)
 	}
 
-	return findUserByIDTx(ctx, tx, row.ID)
+	return r.findUserByIDTx(ctx, tx, row.ID)
 }
 
-func insertLoginConnection(ctx context.Context, tx bun.Tx, id, userID, provider, subject string, at time.Time) error {
+func (r pgRepository) insertLoginConnection(ctx context.Context, tx bun.Tx, id, userID, provider, subject string, at time.Time) error {
+	storedSubject := subject
+	var subHMAC *string
+	if r.kr != nil && subject != "" {
+		enc, err := r.kr.EncryptString(subject, "user_connections.subject:"+provider+":"+userID)
+		if err != nil {
+			return err
+		}
+		storedSubject = enc
+		h := r.kr.BlindIndex("user_connections.subject:"+provider, subject)
+		subHMAC = &h
+	}
 	row := models.UserConnectionRow{
 		ID: id, UserID: userID, Kind: constants.ConnectionKindLogin,
-		Provider: provider, Subject: subject, Scopes: []string{},
+		Provider: provider, Subject: storedSubject, SubjectHMAC: subHMAC, Scopes: []string{},
 		CreatedAt: at, UpdatedAt: at,
 	}
 	_, err := tx.NewInsert().Model(&row).Exec(ctx)
@@ -596,8 +661,11 @@ func insertLoginConnection(ctx context.Context, tx bun.Tx, id, userID, provider,
 	return err
 }
 
-func insertUserWithCredential(ctx context.Context, tx bun.Tx, user models.User) error {
-	row := models.UserRowFrom(user)
+func (r pgRepository) insertUserWithCredential(ctx context.Context, tx bun.Tx, user models.User) error {
+	row, err := r.encryptUserRow(user)
+	if err != nil {
+		return err
+	}
 	if _, err := tx.NewInsert().Model(&row).Exec(ctx); err != nil {
 		return err
 	}
@@ -605,11 +673,56 @@ func insertUserWithCredential(ctx context.Context, tx bun.Tx, user models.User) 
 		return nil
 	}
 
-	_, err := tx.NewInsert().Model(&models.UserCredentialRow{
+	_, err = tx.NewInsert().Model(&models.UserCredentialRow{
 		UserID: user.ID, PasswordHash: user.PasswordHash, UpdatedAt: user.UpdatedAt,
 	}).Exec(ctx)
 
 	return err
+}
+
+func (r pgRepository) encryptUserRow(user models.User) (models.UserRow, error) {
+	row := models.UserRowFrom(user)
+	if r.kr == nil {
+		return row, nil
+	}
+	if user.Email != "" {
+		enc, err := r.kr.EncryptString(user.Email, "users.email:"+user.ID)
+		if err != nil {
+			return models.UserRow{}, err
+		}
+		h := r.kr.BlindIndex("users.email", wicrypto.NormalizeEmailForIndex(user.Email))
+		row.Email = &enc
+		row.EmailHMAC = &h
+	}
+	if user.BirthDate != nil {
+		enc, err := r.kr.EncryptString(user.BirthDate.UTC().Format("2006-01-02"), "users.birth_date:"+user.ID)
+		if err != nil {
+			return models.UserRow{}, err
+		}
+		row.BirthDateEnc = &enc
+		row.BirthDate = nil
+	}
+	return row, nil
+}
+
+func (r pgRepository) decryptUserModel(row models.UserRow, passwordHash string) models.User {
+	u := row.ToModel(passwordHash)
+	if r.kr == nil {
+		return u
+	}
+	if u.Email != "" {
+		if plain, _, err := r.kr.DecryptOrPlaintext(u.Email, "users.email:"+u.ID); err == nil {
+			u.Email = plain
+		}
+	}
+	if row.BirthDateEnc != nil && *row.BirthDateEnc != "" {
+		if plain, err := r.kr.DecryptString(*row.BirthDateEnc, "users.birth_date:"+u.ID); err == nil {
+			if parsed, pErr := time.Parse("2006-01-02", plain); pErr == nil {
+				u.BirthDate = &parsed
+			}
+		}
+	}
+	return u
 }
 
 func (r pgRepository) GetMFATOTP(ctx context.Context, userID string) (models.MFATOTP, error) {

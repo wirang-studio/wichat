@@ -47,6 +47,7 @@ import (
 	userservice "github.com/wichat/wichat/backend/ms-user/internal/user/service"
 	"github.com/wichat/wichat/backend/ms-user/pkg/mfa"
 	googleoauth "github.com/wichat/wichat/backend/ms-user/pkg/oauth"
+	wicrypto "github.com/wichat/wichat/backend/wi-shared/crypto"
 	"github.com/wichat/wichat/backend/wi-shared/infra/minio"
 	"github.com/wichat/wichat/backend/wi-shared/microservices"
 	msNotification "github.com/wichat/wichat/backend/wi-shared/microservices/services/ms-notification"
@@ -128,7 +129,16 @@ func (s *server) Run(ctx context.Context) error {
 	}
 
 	// Repositories
-	userPg := userrepo.NewPgRepository(db)
+	var piiKeyring *wicrypto.Keyring
+	if krCfg, ok, krErr := wicrypto.LoadConfigFromEnv("WICHAT"); krErr != nil {
+		return fmt.Errorf("pii crypto config: %w", krErr)
+	} else if ok {
+		piiKeyring, err = wicrypto.NewKeyring(krCfg)
+		if err != nil {
+			return fmt.Errorf("pii keyring: %w", err)
+		}
+	}
+	userPg := userrepo.NewPgRepositoryWithKeyring(db, piiKeyring)
 	groupPg := grouprepo.NewPgRepository(db, s.log)
 	groupMemberPg := groupmemberrepo.NewPgRepository(db, s.log)
 	groupRolePg := grouprolerepo.NewPgRepository(db, s.log)

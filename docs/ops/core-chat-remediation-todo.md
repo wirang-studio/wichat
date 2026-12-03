@@ -182,9 +182,9 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 
 ### G1. Perlindungan Data Pribadi / PII (`[SEC-PII]`)
 - [x] Tambah helper envelope/AEAD encryption (`AES-256-GCM`) + blind-index HMAC-SHA256 di `backend/wi-shared` dengan master key dari Vault/env (mendukung rotasi key via `key_version`).
-- [ ] Enkripsi kolom PII sensitif di `ms-user` (`users.email` + `email_hmac` untuk lookup login, `birth_date`, `oauth_accounts` identifiers, `mfa_totp` secret) beserta migrasi backfill aman.
-- [ ] Audit & redaksi PII di logger (`logger.go`), error payloads, dan DTO publik agar `email`, `ip_address`, dan token tidak pernah bocor ke log plaintext atau response non-pemilik.
-- [ ] Tambah test unit & migrasi round-trip encrypt/decrypt + lookup HMAC.
+- [x] Enkripsi kolom PII sensitif di `ms-user` (`users.email` + `email_hmac` untuk lookup login, `birth_date`, `oauth_accounts` identifiers, `mfa_totp` secret) beserta migrasi backfill aman.
+- [x] Audit & redaksi PII di logger (`logger.go`), error payloads, dan DTO publik agar `email`, `ip_address`, dan token tidak pernah bocor ke log plaintext atau response non-pemilik.
+- [x] Tambah test unit & migrasi round-trip encrypt/decrypt + lookup HMAC.
 
 ### G2. Enkripsi Pesan At-Rest (`[SEC-MSG-REST]`)
 - [ ] Tambah kolom `body_ciphertext` / `encryption_key_version` (atau enkripsi transparan `messages.body` + `channel_last_message` di layer repository `ms-chat`) memakai DEK per-channel/workspace yang dibungkus KEK dari Vault.
