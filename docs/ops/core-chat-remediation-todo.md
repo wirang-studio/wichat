@@ -15,7 +15,7 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 - [ ] **Fase 1 — Pesan Dijamin Sampai** (`P0-B4`, `P0-B5`, `P1-B2`, `P1-B3`) — *Minggu 1*
 - [ ] **Fase 2 — Realtime & Gateway Tidak Macet** (`P0-B6`, `P0-B3`, `P1-B4`, `P1-B6`, `P1-B8`, `P2-B5`) — *Minggu 1–2*
 - [ ] **Fase 3 — Performa & Skala** (`P0-B7`, `P2-B3`, `P2-B4`) — *Minggu 2*
-- [ ] **Fase 4 — Frontend: Muat, Cache & Reconnect** (`P0-F1`, `P0-F2`, `P0-F3`, `P1-F1`, `P1-F2`, `P2-F1`) — *Minggu 2*
+- [x] **Fase 4 — Frontend: Muat, Cache & Reconnect** (`P0-F1`, `P0-F2`, `P0-F3`, `P1-F1`, `P1-F2`, `P2-F1`) — *Minggu 2*
 - [ ] **Fase 5 — Data & Fitur Fondasi** (`P1-B1`, `P1-B5`, `P1-B7`, `P1-F3`, `P2-B1`, `P2-B2`) — *Minggu 2–3*
 - [ ] **Fase 6 — Perlindungan PII & Enkripsi Pesan (At-Rest)** (`SEC-PII`, `SEC-MSG-REST`) — *Minggu 3–4*
   - *(Catatan: True E2EE ala WhatsApp / Signal-MLS dicatat sebagai opsi terpisah pasca-v1 karena menonaktifkan server-side search ES, preview link/notif, dan plugin server).*
@@ -129,27 +129,27 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 ## Fase 4 — Frontend: Muat, Cache & Reconnect (Minggu 2)
 
 ### E1. Isolasi Channel Frame WS (`[P0-F1]`)
-- [ ] Update `RealtimeChatEventSchema` (`frontend/packages/contracts/src/chat/message.ts:97-123`) untuk menerima `group_id` dan `channel_id`.
-- [ ] Filter event di `dispatchChatFrame` (`frontend/apps/web/src/integrations/realtime/gateway-socket.ts:148-167`) agar hanya memanggil handler bila `parsed.channel_id === ch.channelId && parsed.group_id === ch.groupId`.
+- [x] Update `RealtimeChatEventSchema` (`frontend/packages/contracts/src/chat/message.ts:97-123`) untuk menerima `group_id` dan `channel_id`.
+- [x] Filter event di `dispatchChatFrame` (`frontend/apps/web/src/integrations/realtime/gateway-socket.ts:148-167`) agar hanya memanggil handler bila `parsed.channel_id === ch.channelId && parsed.group_id === ch.groupId`.
 
 ### E2. Jump-to-Message Pagination & Window Celah Seq (`[P0-F2]`)
-- [ ] Perbaiki `installContextMessageWindow` (`frontend/apps/web/src/features/chat/lib/message-cache-window.ts:279`): `has_more: !hasOlder` → `has_more: hasOlder`.
-- [ ] Di `applyMessageToInfinite` / `useChannelRealtime.onMessageCreated` (`use-channel-realtime.ts:77-80`), jika `data?.meta?.newestTrimmed === true`, jangan append pesan WS baru ke window historis—cukup naikkan counter unread / *Jump to latest*, lalu reload window terbaru saat user klik *Jump to latest*.
+- [x] Perbaiki `installContextMessageWindow` (`frontend/apps/web/src/features/chat/lib/message-cache-window.ts:279`): `has_more: !hasOlder` → `has_more: hasOlder`.
+- [x] Di `applyMessageToInfinite` / `useChannelRealtime.onMessageCreated` (`use-channel-realtime.ts:77-80`), jika `data?.meta?.newestTrimmed === true`, jangan append pesan WS baru ke window historis—cukup naikkan counter unread / *Jump to latest*, lalu reload window terbaru saat user klik *Jump to latest*.
 
 ### E3. Reconnect & Resync Channel Non-Aktif (`[P0-F3]`)
-- [ ] Di `gateway-socket.ts:230-233`, saat reconnect (`hasConnectedOnce`), invalidate semua cache `[Q_CHANNEL_MESSAGES]` non-aktif (`refetchType: "none"`) agar pindah channel memicu fetch terbaru.
-- [ ] Set `refetchOnReconnect: false` di `channelMessagesQueryOpts` (`frontend/apps/web/src/services/message/message.query.ts:41`) supaya `replayGapAfterSeq` menangani catch-up channel aktif tanpa refetch multi-page paralel.
+- [x] Di `gateway-socket.ts:230-233`, saat reconnect (`hasConnectedOnce`), invalidate semua cache `[Q_CHANNEL_MESSAGES]` non-aktif (`refetchType: "none"`) agar pindah channel memicu fetch terbaru. *(Diimplementasikan di `useChannelRealtime.onReconnect` yang dipanggil oleh `gateway-socket.ts` saat reconnect).*
+- [x] Set `refetchOnReconnect: false` di `channelMessagesQueryOpts` (`frontend/apps/web/src/services/message/message.query.ts:41`) supaya `replayGapAfterSeq` menangani catch-up channel aktif tanpa refetch multi-page paralel.
 
 ### E4. Recovery Pesan Gagal & Auth Refresh WS (`[P1-F1]`, `[P1-F2]`)
-- [ ] `[P1-F1]` Hapus `await queryClient.cancelQueries({ queryKey })` dari `onMutate` kirim pesan (`message.mutation.ts:54`) dan andalkan deduplikasi `client_msg_id` + sorting `channel_seq`.
-- [ ] `[P1-F1]` Pada `onError` (`message.mutation.ts:83-89`), pertahankan pesan dengan `status: "failed"` beserta tombol **Retry** (pakai `client_msg_id` yang sama) dan **Discard**.
-- [ ] `[P1-F2]` Gunakan `ensureAccessToken()` di `ws.open` (`gateway-socket.ts:216`) alih-alih `forceRefreshAccessToken()` (khususkan `forceRefreshAccessToken()` untuk `presence.auth_required`).
-- [ ] `[P1-F2]` Tangani `subscribe.denied` (`gateway-socket.ts:260-262`) dengan menampilkan error akses / re-query `groupChannelsQueryOpts`.
+- [x] `[P1-F1]` Hapus `await queryClient.cancelQueries({ queryKey })` dari `onMutate` kirim pesan (`message.mutation.ts:54`) dan andalkan deduplikasi `client_msg_id` + sorting `channel_seq`.
+- [x] `[P1-F1]` Pada `onError` (`message.mutation.ts:83-89`), pertahankan pesan dengan `status: "failed"` beserta tombol **Retry** (pakai `client_msg_id` yang sama) dan **Discard**.
+- [x] `[P1-F2]` Gunakan `ensureAccessToken()` di `ws.open` (`gateway-socket.ts:216`) alih-alih `forceRefreshAccessToken()` (khususkan `forceRefreshAccessToken()` untuk `presence.auth_required`).
+- [x] `[P1-F2]` Tangani `subscribe.denied` (`gateway-socket.ts:260-262`) dengan menampilkan error akses / re-query `groupChannelsQueryOpts`.
 
 ### E5. Performa Render Frontend (`[P2-F1]`)
-- [ ] Throttle `handleScroll` di `frontend/apps/web/src/features/chat/lib/use-chat-scroller.ts:276-326`.
-- [ ] Evaluasi penghapusan remount penuh `key={channelId}` di `channel-route-page.tsx:17` bila aman, serta bersihkan komponen demo mati `ChannelView` (`channel-view.tsx`).
-- [ ] Verifikasi `cd frontend/apps/web && pnpm format && pnpm lint && pnpm typecheck` + test E2E reconnect/jump.
+- [x] Throttle `handleScroll` di `frontend/apps/web/src/features/chat/lib/use-chat-scroller.ts:276-326`.
+- [x] Evaluasi penghapusan remount penuh `key={channelId}` di `channel-route-page.tsx:17` bila aman, serta bersihkan komponen demo mati `ChannelView` (`channel-view.tsx`). *(Dipertahankan: `key={channelId}` mengisolasi state scroller/draft antar channel dan `ChannelView` masih dipakai oleh `/dev/chat-ui/page.tsx`).*
+- [x] Verifikasi `cd frontend/apps/web && pnpm format && pnpm lint && pnpm typecheck` + unit test `src/features/chat/lib/test/` *(E2E Playwright reconnect/jump belum dijalankan tanpa stack aktif)*.
 
 ---
 

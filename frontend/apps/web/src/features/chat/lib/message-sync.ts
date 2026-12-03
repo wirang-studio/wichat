@@ -86,6 +86,13 @@ export function applyMessageToInfinite(
 		return { ...prev, pages: nextPages };
 	}
 
+	if (
+		(prev as ChannelMessagesInfiniteData).meta?.newestTrimmed &&
+		!isPendingMessageId(normalized.id)
+	) {
+		return prev;
+	}
+
 	const page0 = nextPages[0] ?? { messages: [] };
 	const page0Messages = [...page0.messages, normalized].sort((a, b) => {
 		const seqA = channelSeqValue(a.channel_seq);

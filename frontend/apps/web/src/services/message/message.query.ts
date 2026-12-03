@@ -38,7 +38,7 @@ export function channelMessagesQueryOpts(groupId: string, channelId: string) {
 		gcTime: 45 * 60_000,
 		networkMode: "offlineFirst",
 		refetchOnWindowFocus: false,
-		refetchOnReconnect: true,
+		refetchOnReconnect: false,
 	});
 }
 

@@ -1,8 +1,8 @@
 "use client";
 
 import { ApiError } from "@wichat/api-client/api-error";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { MessageReplyPreview } from "@wichat/contracts/chat/message";
+import { useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import type { MessageReplyPreview, MessagesList } from "@wichat/contracts/chat/message";
 import type { GroupMember } from "@wichat/contracts/group/member";
 import { ChevronDown, EyeOff, ShieldAlert } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -28,7 +28,10 @@ import {
 } from "@/features/chat/components/message-reactions";
 import { MessageRow } from "@/features/chat/components/message-row";
 import { PinnedMessagesPopover } from "@/features/chat/components/pinned-messages-popover";
-import type { ChannelMessage } from "@/features/chat/lib/channel-message";
+import {
+	removeInfiniteChannelMessage,
+	type ChannelMessage,
+} from "@/features/chat/lib/channel-message";
 import { groupTimelineItems } from "@/features/chat/lib/group-timeline-items";
 import { ChatCacheTrimHintProvider } from "@/features/chat/lib/chat-cache-trim-hint";
 import { type ChannelMessagesInfiniteData } from "@/features/chat/lib/message-cache-window";
@@ -113,6 +116,8 @@ type TimelineMessageItemProps = {
 	onDeleteMessage: (messageId: string) => void;
 	onToggleReaction: (messageId: string, emoji: string) => void;
 	resolveReactor: (userId: string) => ReactionUserInfo | undefined;
+	onRetryFailedMessage?: (message: ChannelMessage) => void;
+	onDiscardFailedMessage?: (messageId: string) => void;
 	selfUserId?: string;
 	groupId?: string;
 };
@@ -141,6 +146,8 @@ const TimelineMessageItem = memo(function TimelineMessageItem({
 	onDeleteMessage,
 	onToggleReaction,
 	resolveReactor,
+	onRetryFailedMessage,
+	onDiscardFailedMessage,
 	selfUserId,
 	groupId,
 }: TimelineMessageItemProps) {
@@ -258,6 +265,29 @@ const TimelineMessageItem = memo(function TimelineMessageItem({
 				groupId={groupId}
 				onMentionMemberClick={groupId ? onSelectAuthor : undefined}
 			/>
+			{message.deliveryStatus === "failed" ? (
+				<div className="mt-1 flex items-center gap-2 text-xs text-destructive">
+					<span>Failed to send</span>
+					{onRetryFailedMessage ? (
+						<button
+							type="button"
+							onClick={() => onRetryFailedMessage(message)}
+							className="font-medium underline underline-offset-2 hover:opacity-80"
+						>
+							Retry
+						</button>
+					) : null}
+					{onDiscardFailedMessage ? (
+						<button
+							type="button"
+							onClick={() => onDiscardFailedMessage(message.id)}
+							className="text-muted-foreground underline underline-offset-2 hover:text-foreground"
+						>
+							Discard
+						</button>
+					) : null}
+				</div>
+			) : null}
 		</MessageRow>
 	);
 });
@@ -734,6 +764,46 @@ function ChannelChatViewBody({
 		);
 	}, []);
 
+	const handleRetryFailedMessage = useCallback(
+		(msg: ChannelMessage) => {
+			createMessage.mutate(
+				{
+					groupId,
+					channelId,
+					body: msg.bodyPlain,
+					reply_to_id: msg.replyTo?.id,
+					replyPreview: msg.replyTo ?? undefined,
+					client_msg_id: msg.clientMsgId,
+					mentioned_user_ids: msg.mentionedUserIds ?? [],
+					authorId: sessionUser?.id,
+					authorDisplayName: sessionUser?.display_name ?? sessionUser?.username,
+					authorAvatarUrl: sessionUser?.avatar_url,
+				},
+				{ onError: (err) => toast.error(translateError(t, err)) },
+			);
+		},
+		[
+			channelId,
+			createMessage,
+			groupId,
+			sessionUser?.avatar_url,
+			sessionUser?.display_name,
+			sessionUser?.id,
+			sessionUser?.username,
+			t,
+		],
+	);
+
+	const handleDiscardFailedMessage = useCallback(
+		(messageId: string) => {
+			queryClient.setQueryData<InfiniteData<MessagesList>>(
+				[Q_CHANNEL_MESSAGES, groupId, channelId],
+				(prev) => removeInfiniteChannelMessage(prev, messageId),
+			);
+		},
+		[channelId, groupId, queryClient],
+	);
+
 	const handleSendMessage = useCallback(
 		(body: string) => {
 			prepareForSend();
@@ -957,6 +1027,8 @@ function ChannelChatViewBody({
 											onDeleteMessage={handleDeleteMessage}
 											onToggleReaction={handleToggleReaction}
 											resolveReactor={resolveReactor}
+											onRetryFailedMessage={handleRetryFailedMessage}
+											onDiscardFailedMessage={handleDiscardFailedMessage}
 											selfUserId={sessionUser?.id}
 											groupId={groupId}
 										/>

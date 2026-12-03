@@ -7,6 +7,7 @@ import type { ChannelsList } from "@wichat/contracts/chat/channel";
 import type { MessagesList } from "@wichat/contracts/chat/message";
 import {
 	applyMessageToInfinite,
+	type ChannelMessagesInfiniteData,
 	GAP_FILL_BURST_MESSAGES,
 	highestSeqInInfinite,
 	mergeGapFillIntoInfinite,
@@ -121,7 +122,17 @@ export function useChannelRealtime(
 				);
 			},
 			onReconnect: () => {
-				const prev = queryClient.getQueryData<InfiniteData<MessagesList>>(queryKey);
+				void queryClient.invalidateQueries({
+					queryKey: [Q_CHANNEL_MESSAGES],
+					predicate: (query) =>
+						query.queryKey[0] === Q_CHANNEL_MESSAGES &&
+						(query.queryKey[1] !== groupId || query.queryKey[2] !== channelId),
+					refetchType: "none",
+				});
+				const prev = queryClient.getQueryData<ChannelMessagesInfiniteData>(queryKey);
+				if (prev?.meta?.newestTrimmed) {
+					return;
+				}
 				const afterSeq = highestSeqInInfinite(prev);
 				if (afterSeq === 0) {
 					void queryClient.invalidateQueries({ queryKey });
@@ -139,6 +150,11 @@ export function useChannelRealtime(
 					.catch(() => {
 						// keep cache until manual refresh
 					});
+			},
+			onSubscribeDenied: () => {
+				void queryClient.invalidateQueries({
+					queryKey: groupChannelsQueryOpts(groupId).queryKey,
+				});
 			},
 		});
 	}, [groupId, channelId, queryClient, sessionUser?.id, onMessageReceived]);

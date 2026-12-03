@@ -115,6 +115,17 @@ export function useChatScroller({
 	});
 
 	const totalSize = virtualizer.getTotalSize();
+	const scrollRafRef = useRef<number | null>(null);
+
+	useEffect(
+		() => () => {
+			if (scrollRafRef.current != null) {
+				cancelAnimationFrame(scrollRafRef.current);
+				scrollRafRef.current = null;
+			}
+		},
+		[],
+	);
 
 	const snapToBottomNow = useCallback((behavior: ScrollBehavior = "auto") => {
 		const el = scrollRef.current;
@@ -274,55 +285,64 @@ export function useChatScroller({
 	}, [snapToBottomNow]);
 
 	const handleScroll = useCallback(() => {
-		const el = scrollRef.current;
-		if (!el) {
+		if (scrollRafRef.current != null) {
 			return;
 		}
-
-		const currentTop = el.scrollTop;
-		const scrollingUp = currentTop < prevScrollTopRef.current - 1;
-		prevScrollTopRef.current = currentTop;
-
-		const distanceFromBottom = el.scrollHeight - currentTop - el.clientHeight;
-		const atExactBottom = distanceFromBottom <= 8;
-		const nearBottomMovingDown = !scrollingUp && distanceFromBottom <= BOTTOM_THRESHOLD_PX;
-
-		let trimHint: CacheTrimHint = "middle";
-		if (distanceFromBottom <= JUMP_PILL_THRESHOLD_PX) {
-			trimHint = "near-bottom";
-		} else if (currentTop <= TOP_LOAD_THRESHOLD_PX) {
-			trimHint = "near-top";
-		}
-		cacheTrimHintRef.current = trimHint;
-
-		if (atExactBottom || nearBottomMovingDown) {
-			modeRef.current = "sticky-bottom";
-			setShowJumpToLatest((prev) => (prev ? false : prev));
-			setUnreadNewCount((prev) => (prev === 0 ? prev : 0));
-		} else {
-			if (scrollingUp && modeRef.current === "sticky-bottom") {
-				modeRef.current = "free-scroll";
-			} else if (distanceFromBottom > BOTTOM_THRESHOLD_PX && modeRef.current === "sticky-bottom") {
-				modeRef.current = "free-scroll";
+		scrollRafRef.current = requestAnimationFrame(() => {
+			scrollRafRef.current = null;
+			const el = scrollRef.current;
+			if (!el) {
+				return;
 			}
-			if (distanceFromBottom > JUMP_PILL_THRESHOLD_PX) {
-				setShowJumpToLatest((prev) => (prev ? prev : true));
-			}
-		}
 
-		const {
-			hasOlderMessages: canLoadMore,
-			isFetchingOlderMessages: busy,
-			fetchOlderMessages: loadOlder,
-		} = paginationRef.current;
-		if (
-			currentTop <= TOP_LOAD_THRESHOLD_PX &&
-			canLoadMore &&
-			!busy &&
-			itemsRef.current.length > 0
-		) {
-			loadOlder();
-		}
+			const currentTop = el.scrollTop;
+			const scrollingUp = currentTop < prevScrollTopRef.current - 1;
+			prevScrollTopRef.current = currentTop;
+
+			const distanceFromBottom = el.scrollHeight - currentTop - el.clientHeight;
+			const atExactBottom = distanceFromBottom <= 8;
+			const nearBottomMovingDown = !scrollingUp && distanceFromBottom <= BOTTOM_THRESHOLD_PX;
+
+			let trimHint: CacheTrimHint = "middle";
+			if (distanceFromBottom <= JUMP_PILL_THRESHOLD_PX) {
+				trimHint = "near-bottom";
+			} else if (currentTop <= TOP_LOAD_THRESHOLD_PX) {
+				trimHint = "near-top";
+			}
+			cacheTrimHintRef.current = trimHint;
+
+			if (atExactBottom || nearBottomMovingDown) {
+				modeRef.current = "sticky-bottom";
+				setShowJumpToLatest((prev) => (prev ? false : prev));
+				setUnreadNewCount((prev) => (prev === 0 ? prev : 0));
+			} else {
+				if (scrollingUp && modeRef.current === "sticky-bottom") {
+					modeRef.current = "free-scroll";
+				} else if (
+					distanceFromBottom > BOTTOM_THRESHOLD_PX &&
+					modeRef.current === "sticky-bottom"
+				) {
+					modeRef.current = "free-scroll";
+				}
+				if (distanceFromBottom > JUMP_PILL_THRESHOLD_PX) {
+					setShowJumpToLatest((prev) => (prev ? prev : true));
+				}
+			}
+
+			const {
+				hasOlderMessages: canLoadMore,
+				isFetchingOlderMessages: busy,
+				fetchOlderMessages: loadOlder,
+			} = paginationRef.current;
+			if (
+				currentTop <= TOP_LOAD_THRESHOLD_PX &&
+				canLoadMore &&
+				!busy &&
+				itemsRef.current.length > 0
+			) {
+				loadOlder();
+			}
+		});
 	}, [cacheTrimHintRef]);
 
 	const scrollToBottom = useCallback(

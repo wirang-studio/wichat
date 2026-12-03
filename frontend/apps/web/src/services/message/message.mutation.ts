@@ -8,6 +8,7 @@ import type {
 	MessagesList,
 } from "@wichat/contracts/chat/message";
 import {
+	markInfiniteChannelMessageFailed,
 	removeInfiniteChannelMessage,
 	updateInfiniteChannelMessageReactions,
 } from "@/features/chat/lib/channel-message";
@@ -51,7 +52,6 @@ export function useCreateMessageMutation() {
 			}),
 		onMutate: async (variables) => {
 			const queryKey = [Q_CHANNEL_MESSAGES, variables.groupId, variables.channelId];
-			await queryClient.cancelQueries({ queryKey });
 
 			const previousMessages = queryClient.getQueryData<InfiniteData<MessagesList>>(queryKey);
 
@@ -72,6 +72,7 @@ export function useCreateMessageMutation() {
 				reactions: [],
 				mentioned_user_ids: variables.mentioned_user_ids ?? [],
 				mine: true,
+				delivery_status: "sending",
 			};
 
 			queryClient.setQueryData<InfiniteData<MessagesList>>(queryKey, (prev) =>
@@ -83,7 +84,7 @@ export function useCreateMessageMutation() {
 		onError: (_err, _variables, context) => {
 			if (context?.queryKey && context.pendingId) {
 				queryClient.setQueryData<InfiniteData<MessagesList>>(context.queryKey, (prev) =>
-					removeInfiniteChannelMessage(prev, context.pendingId),
+					markInfiniteChannelMessageFailed(prev, context.pendingId),
 				);
 			}
 		},

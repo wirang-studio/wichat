@@ -92,6 +92,7 @@ function toChannelMessage(
 		replyTo: msg.reply_to ?? null,
 		bodyPlain: msg.body,
 		mentionedUserIds: msg.mentioned_user_ids,
+		deliveryStatus: msg.delivery_status,
 		mine: msg.mine || (Boolean(currentUserId) && msg.author_id === currentUserId),
 		reactions:
 			rawReactions.length === 0

@@ -52,6 +52,7 @@ export type ChannelRealtimeHandlers = {
 	onMessageDeleted?: (messageId: string) => void;
 	onMessageReactionsUpdated?: (messageId: string, reactions: MessageReactionSummary[]) => void;
 	onReconnect?: () => void;
+	onSubscribeDenied?: (reason?: string) => void;
 };
 
 type Runtime = {
@@ -152,6 +153,12 @@ function dispatchChatFrame(raw: unknown): void {
 	}
 	try {
 		const parsed = RealtimeChatEventSchema.parse(raw);
+		if (
+			(parsed.group_id && parsed.group_id !== ch.groupId) ||
+			(parsed.channel_id && parsed.channel_id !== ch.channelId)
+		) {
+			return;
+		}
 		if (parsed.type === "message.created") {
 			ch.onMessageCreated(parsed.message);
 		} else if (parsed.type === "message.updated") {
@@ -213,7 +220,7 @@ async function connect(): Promise<void> {
 		state.reconnectAttempts = 0;
 		presenceAuthRequiredStreak = 0;
 		void (async () => {
-			const token = (await forceRefreshAccessToken()) || (await ensureAccessToken());
+			const token = (await ensureAccessToken()) || (await forceRefreshAccessToken());
 			if (!token || ws.readyState !== WebSocket.OPEN) {
 				ws.close(4003, "missing access token");
 				scheduleReconnect();
@@ -258,6 +265,10 @@ async function connect(): Promise<void> {
 			return;
 		}
 		if (head.type === "subscribe.denied") {
+			const denied = raw as { reason?: string; channel_id?: string };
+			if (!denied.channel_id || denied.channel_id === rt?.channel?.channelId) {
+				rt?.channel?.onSubscribeDenied?.(denied.reason);
+			}
 			return;
 		}
 		if (head.type === "presence.auth_required") {
