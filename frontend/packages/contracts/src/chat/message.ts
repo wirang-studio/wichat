@@ -13,6 +13,7 @@ export const MessageReactionSummarySchema = z.object({
 	emoji: z.string(),
 	count: z.number().int().nonnegative(),
 	user_ids: z.array(z.string()).default([]),
+	reacted_by_me: z.boolean().optional(),
 });
 export type MessageReactionSummary = z.infer<
 	typeof MessageReactionSummarySchema

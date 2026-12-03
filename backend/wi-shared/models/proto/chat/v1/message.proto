@@ -117,6 +117,7 @@ message MessageReactionSummary {
   string emoji = 1;
   int32 count = 2;
   repeated string user_ids = 3;
+  bool reacted_by_me = 4;
 }
 
 message MessageSummary {

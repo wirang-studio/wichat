@@ -70,9 +70,10 @@ func ReactionSummaries(reactions []models.MessageReactionSummary) []*chatv1.Mess
 	out := make([]*chatv1.MessageReactionSummary, len(reactions))
 	for i, r := range reactions {
 		out[i] = &chatv1.MessageReactionSummary{
-			Emoji:   r.Emoji,
-			Count:   r.Count,
-			UserIds: r.UserIDs,
+			Emoji:       r.Emoji,
+			Count:       r.Count,
+			UserIds:     r.UserIDs,
+			ReactedByMe: r.ReactedByMe,
 		}
 	}
 

@@ -101,7 +101,8 @@ function toChannelMessage(
 				: rawReactions.map((r) => ({
 						emoji: r.emoji,
 						count: r.count,
-						active: Boolean(currentUserId) && r.user_ids.includes(currentUserId),
+						active:
+							r.reacted_by_me ?? (Boolean(currentUserId) && r.user_ids.includes(currentUserId)),
 						userIds: r.user_ids,
 					})),
 		timeLabel: formatMessageTimeLabel(msg.created_at, timeFormat),

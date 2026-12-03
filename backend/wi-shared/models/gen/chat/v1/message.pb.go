@@ -950,6 +950,7 @@ type MessageReactionSummary struct {
 	Emoji         string                 `protobuf:"bytes,1,opt,name=emoji,proto3" json:"emoji,omitempty"`
 	Count         int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
 	UserIds       []string               `protobuf:"bytes,3,rep,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`
+	ReactedByMe   bool                   `protobuf:"varint,4,opt,name=reacted_by_me,json=reactedByMe,proto3" json:"reacted_by_me,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1003,6 +1004,13 @@ func (x *MessageReactionSummary) GetUserIds() []string {
 		return x.UserIds
 	}
 	return nil
+}
+
+func (x *MessageReactionSummary) GetReactedByMe() bool {
+	if x != nil {
+		return x.ReactedByMe
+	}
+	return false
 }
 
 type MessageSummary struct {
@@ -1775,11 +1783,12 @@ const file_chat_v1_message_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tauthor_id\x18\x02 \x01(\tR\bauthorId\x12.\n" +
 	"\x13author_display_name\x18\x03 \x01(\tR\x11authorDisplayName\x12!\n" +
-	"\fbody_preview\x18\x04 \x01(\tR\vbodyPreview\"_\n" +
+	"\fbody_preview\x18\x04 \x01(\tR\vbodyPreview\"\x83\x01\n" +
 	"\x16MessageReactionSummary\x12\x14\n" +
 	"\x05emoji\x18\x01 \x01(\tR\x05emoji\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x05R\x05count\x12\x19\n" +
-	"\buser_ids\x18\x03 \x03(\tR\auserIds\"\xc3\x04\n" +
+	"\buser_ids\x18\x03 \x03(\tR\auserIds\x12\"\n" +
+	"\rreacted_by_me\x18\x04 \x01(\bR\vreactedByMe\"\xc3\x04\n" +
 	"\x0eMessageSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tauthor_id\x18\x02 \x01(\tR\bauthorId\x12.\n" +

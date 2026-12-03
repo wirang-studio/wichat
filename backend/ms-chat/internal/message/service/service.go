@@ -732,6 +732,37 @@ func (s service) callerProfile(ctx context.Context, accessToken, callerUserID st
 	return u.GetDisplayName(), u.GetAvatarUrl(), nil
 }
 
+const maxSummaryReactionUsers = 15
+
+func toPublicReactionSummaries(in []models.MessageReactionSummary, callerUserID string) []models.MessageReactionSummary {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]models.MessageReactionSummary, len(in))
+	for i, r := range in {
+		reacted := r.ReactedByMe
+		if !reacted && callerUserID != "" {
+			for _, uid := range r.UserIDs {
+				if uid == callerUserID {
+					reacted = true
+					break
+				}
+			}
+		}
+		userIDs := r.UserIDs
+		if len(userIDs) > maxSummaryReactionUsers {
+			userIDs = userIDs[:maxSummaryReactionUsers]
+		}
+		out[i] = models.MessageReactionSummary{
+			Emoji:       r.Emoji,
+			Count:       r.Count,
+			UserIDs:     userIDs,
+			ReactedByMe: reacted,
+		}
+	}
+	return out
+}
+
 func toPublicMessage(row models.MessageWithAuthor, callerUserID string) models.PublicMessage {
 	clientMsgID := ""
 	if row.ClientMsgID != nil {
@@ -752,7 +783,7 @@ func toPublicMessage(row models.MessageWithAuthor, callerUserID string) models.P
 		DeletedAt:         row.DeletedAt,
 		IsPinned:          row.IsPinned,
 		ReplyTo:           row.ReplyTo,
-		Reactions:         row.Reactions,
+		Reactions:         toPublicReactionSummaries(row.Reactions, callerUserID),
 		Mine:              row.AuthorID == callerUserID,
 		MentionedUserIDs:  publicMentionIDsFromRow(row),
 	}

@@ -12,9 +12,10 @@ type MessageReplyPreview struct {
 
 // MessageReactionSummary aggregates reactions for one emoji on a message.
 type MessageReactionSummary struct {
-	Emoji   string
-	Count   int32
-	UserIDs []string
+	Emoji       string
+	Count       int32
+	UserIDs     []string
+	ReactedByMe bool
 }
 
 // Message is a stored channel message.

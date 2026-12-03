@@ -15,9 +15,10 @@ type ReplyPreviewBody struct {
 
 // ReactionSummaryBody aggregates reactions for one emoji on a message.
 type ReactionSummaryBody struct {
-	Emoji   string   `json:"emoji"`
-	Count   int32    `json:"count"`
-	UserIDs []string `json:"user_ids"`
+	Emoji       string   `json:"emoji"`
+	Count       int32    `json:"count"`
+	UserIDs     []string `json:"user_ids"`
+	ReactedByMe bool     `json:"reacted_by_me,omitempty"`
 }
 
 // MessageBody is one channel message in JSON.
@@ -114,9 +115,10 @@ func ReactionsFromPB(reactions []*chatv1.MessageReactionSummary) []ReactionSumma
 	out := make([]ReactionSummaryBody, len(reactions))
 	for i, r := range reactions {
 		out[i] = ReactionSummaryBody{
-			Emoji:   r.GetEmoji(),
-			Count:   r.GetCount(),
-			UserIDs: r.GetUserIds(),
+			Emoji:       r.GetEmoji(),
+			Count:       r.GetCount(),
+			UserIDs:     r.GetUserIds(),
+			ReactedByMe: r.GetReactedByMe(),
 		}
 	}
 
