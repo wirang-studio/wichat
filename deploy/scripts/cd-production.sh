@@ -235,7 +235,20 @@ done
 docker compose -f deploy/compose/ms-user.yml exec -T ms-user /bin/grpc-health-probe -addr=:3001 </dev/null
 
 echo "==> Start api-gateway (rolling swap: new container first, swap after healthcheck)"
-API_GATEWAY_IMAGE="\$IMAGE" docker compose -f deploy/compose/api-gateway.yml up -d --no-recreate api-gateway-proxy
+# Legacy PR #93 transition: an api-gateway container created from the pre-proxy
+# compose file may still publish 127.0.0.1:3000. Stop it before the proxy binds
+# :3000. New compose leaves api-gateway internal-only — no host port — so
+# this is a no-op on future deploys and rolling_swap stays zero-downtime.
+for legacy_id in \$(docker compose -f deploy/compose/api-gateway.yml ps -q api-gateway 2>/dev/null || true); do
+  if docker inspect --format '{{json .HostConfig.PortBindings}}' "\$legacy_id" 2>/dev/null | grep -q '"HostPort":"3000"'; then
+    echo "==> Remove legacy api-gateway container \$legacy_id (still publishes host :3000)"
+    docker stop "\$legacy_id"
+    docker rm "\$legacy_id"
+  fi
+done
+# --no-deps: depends_on would start api-gateway before the proxy; a stale
+# container would re-bind host :3000 from its original create config.
+API_GATEWAY_IMAGE="\$IMAGE" docker compose -f deploy/compose/api-gateway.yml up -d --no-recreate --no-deps api-gateway-proxy
 source deploy/scripts/rolling-swap.sh
 rolling_swap deploy/compose/api-gateway.yml api-gateway "API_GATEWAY_IMAGE=\$IMAGE" http
 curl -fsS http://127.0.0.1:3000/api/v1/healthz
