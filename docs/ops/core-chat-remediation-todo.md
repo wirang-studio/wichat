@@ -187,9 +187,9 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 - [x] Tambah test unit & migrasi round-trip encrypt/decrypt + lookup HMAC.
 
 ### G2. Enkripsi Pesan At-Rest (`[SEC-MSG-REST]`)
-- [ ] Tambah kolom `body_ciphertext` / `encryption_key_version` (atau enkripsi transparan `messages.body` + `channel_last_message` di layer repository `ms-chat`) memakai DEK per-channel/workspace yang dibungkus KEK dari Vault.
-- [ ] Enkripsi attachment payload di MinIO (SSE-S3 / SSE-C atau envelope encryption di `ms-chat` sebelum `PutChannelAttachment`, didekripsi saat `ServeFile` setelah verifikasi akses).
-- [ ] Pastikan search indexing (`ms-chat-search-indexer`) dan TLS in-transit tetap berjalan aman tanpa menyimpan plaintext di backup/dump Postgres.
+- [x] Tambah kolom `body_ciphertext` / `encryption_key_version` (atau enkripsi transparan `messages.body` + `channel_last_message` di layer repository `ms-chat`) memakai DEK per-channel/workspace yang dibungkus KEK dari Vault.
+- [x] Enkripsi attachment payload di MinIO (SSE-S3 / SSE-C atau envelope encryption di `ms-chat` sebelum `PutChannelAttachment`, didekripsi saat `ServeFile` setelah verifikasi akses).
+- [x] Pastikan search indexing (`ms-chat-search-indexer`) dan TLS in-transit tetap berjalan aman tanpa menyimpan plaintext di backup/dump Postgres.
 
 ### G3. Opsi Lanjutan Pasca-v1 — True E2EE ala WhatsApp (`[SEC-E2EE-V2]`, Opsional / Override Non-Goal v1)
 - [ ] Registrasi identitas & pre-key bundle per-device (`X3DH` / `Sender Keys` untuk grup atau `MLS`) di `ms-user`.

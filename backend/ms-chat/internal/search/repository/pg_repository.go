@@ -8,6 +8,7 @@ import (
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/dialect/pgdialect"
 	"github.com/wichat/wichat/backend/ms-chat/internal/models"
+	wicrypto "github.com/wichat/wichat/backend/wi-shared/crypto"
 	"github.com/wichat/wichat/backend/wi-shared/infra/logger"
 )
 
@@ -19,6 +20,7 @@ type PgRepository interface {
 type pgRepository struct {
 	db  *bun.DB
 	log logger.Logger
+	kr  *wicrypto.Keyring
 }
 
 // NewPgRepository constructs a Postgres search fallback repository.
@@ -28,6 +30,15 @@ func NewPgRepository(db *bun.DB, log logger.Logger) PgRepository {
 	}
 
 	return pgRepository{db: db, log: log}
+}
+
+// NewPgRepositoryWithKeyring constructs a Postgres search fallback repository with AEAD decryption support.
+func NewPgRepositoryWithKeyring(db *bun.DB, log logger.Logger, kr *wicrypto.Keyring) PgRepository {
+	if db == nil {
+		return nil
+	}
+
+	return pgRepository{db: db, log: log, kr: kr}
 }
 
 func (r pgRepository) SearchMessagesFTS(
@@ -46,6 +57,7 @@ func (r pgRepository) SearchMessagesFTS(
 
 	type row struct {
 		MessagePublicID string    `bun:"message_public_id"`
+		ChannelID       string    `bun:"channel_id"`
 		ChannelPublicID string    `bun:"channel_public_id"`
 		Body            string    `bun:"body"`
 		AuthorName      string    `bun:"author_name"`
@@ -56,6 +68,7 @@ func (r pgRepository) SearchMessagesFTS(
 	err := r.db.NewSelect().
 		TableExpr("messages AS m").
 		ColumnExpr("m.public_id AS message_public_id").
+		ColumnExpr("m.channel_id::text AS channel_id").
 		ColumnExpr("c.public_id AS channel_public_id").
 		ColumnExpr("m.body AS body").
 		ColumnExpr("COALESCE(u.display_name, 'Deleted User') AS author_name").
@@ -80,11 +93,17 @@ func (r pgRepository) SearchMessagesFTS(
 
 	out := make([]models.MessageSearchHit, len(rows))
 	for i, item := range rows {
+		body := item.Body
+		if r.kr != nil && wicrypto.IsEncrypted(body) {
+			if plain, _, decErr := r.kr.DecryptOrPlaintext(body, "messages.body:"+item.ChannelID+":"+item.MessagePublicID); decErr == nil {
+				body = plain
+			}
+		}
 		out[i] = models.MessageSearchHit{
 			MessageID:         item.MessagePublicID,
 			GroupID:           groupPublicID,
 			ChannelID:         item.ChannelPublicID,
-			BodyPreview:       item.Body,
+			BodyPreview:       body,
 			AuthorDisplayName: item.AuthorName,
 			CreatedAt:         item.CreatedAt.UTC().Format(time.RFC3339Nano),
 		}

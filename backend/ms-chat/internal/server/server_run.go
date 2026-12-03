@@ -25,6 +25,7 @@ import (
 	searchkafka "github.com/wichat/wichat/backend/ms-chat/internal/search/delivery/kafka"
 	searchrepo "github.com/wichat/wichat/backend/ms-chat/internal/search/repository"
 	searchservice "github.com/wichat/wichat/backend/ms-chat/internal/search/service"
+	wicrypto "github.com/wichat/wichat/backend/wi-shared/crypto"
 	"github.com/wichat/wichat/backend/wi-shared/infra/elasticsearch"
 	wikafka "github.com/wichat/wichat/backend/wi-shared/infra/kafka"
 	"github.com/wichat/wichat/backend/wi-shared/infra/minio"
@@ -142,12 +143,21 @@ func (s *server) Run(ctx context.Context) error {
 	}
 
 	// Services
+	var msgKeyring *wicrypto.Keyring
+	if krCfg, ok, krErr := wicrypto.LoadConfigFromEnv("WICHAT"); krErr != nil {
+		return fmt.Errorf("message crypto config: %w", krErr)
+	} else if ok {
+		msgKeyring, err = wicrypto.NewKeyring(krCfg)
+		if err != nil {
+			return fmt.Errorf("message keyring: %w", err)
+		}
+	}
 	outboxPg := outboxrepo.NewPgRepository(db, s.log)
-	messagePg := messagerepo.NewPgRepository(db, outboxPg, s.log)
-	messageMinio := messagerepo.NewMinioRepository(minioClient)
+	messagePg := messagerepo.NewPgRepositoryWithKeyring(db, outboxPg, s.log, msgKeyring)
+	messageMinio := messagerepo.NewMinioRepositoryWithKeyring(minioClient, msgKeyring)
 	outboxSvc := outboxservice.NewService(outboxPg, kafkaProducer, topic, s.log)
 	esRepo := searchrepo.NewEsRepository(esClient)
-	searchPgRepo := searchrepo.NewPgRepository(db, s.log)
+	searchPgRepo := searchrepo.NewPgRepositoryWithKeyring(db, s.log, msgKeyring)
 	searchIndexSvc := searchindexservice.NewService(esRepo, s.log)
 	mentionPg := mentionrepo.NewPgRepository(db, s.log)
 	mentionSvc := mentionservice.NewService(mentionPg, userGRPC.Channel, userGRPC.Auth, s.log)

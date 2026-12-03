@@ -11,6 +11,7 @@ import (
 	"github.com/wichat/wichat/backend/ms-chat/pkg/constants"
 	pgErr "github.com/wichat/wichat/backend/ms-chat/pkg/db"
 	"github.com/wichat/wichat/backend/ms-chat/pkg/token"
+	wicrypto "github.com/wichat/wichat/backend/wi-shared/crypto"
 	"github.com/wichat/wichat/backend/wi-shared/infra/logger"
 )
 
@@ -40,11 +41,38 @@ type pgRepository struct {
 	db     *bun.DB
 	outbox outboxrepo.PgRepository
 	log    logger.Logger
+	kr     *wicrypto.Keyring
 }
 
 // NewPgRepository constructs a Postgres message store.
 func NewPgRepository(db *bun.DB, outbox outboxrepo.PgRepository, log logger.Logger) PgRepository {
 	return pgRepository{db: db, outbox: outbox, log: log}
+}
+
+// NewPgRepositoryWithKeyring constructs a Postgres message store with transparent AEAD encryption.
+func NewPgRepositoryWithKeyring(db *bun.DB, outbox outboxrepo.PgRepository, log logger.Logger, kr *wicrypto.Keyring) PgRepository {
+	return pgRepository{db: db, outbox: outbox, log: log, kr: kr}
+}
+
+func (r pgRepository) encryptBody(channelID, publicID, plaintext string) (string, error) {
+	if r.kr == nil || plaintext == "" {
+		return plaintext, nil
+	}
+	return r.kr.EncryptString(plaintext, "messages.body:"+channelID+":"+publicID)
+}
+
+func (r pgRepository) decryptBody(channelID, publicID, stored string) string {
+	if r.kr == nil || stored == "" {
+		return stored
+	}
+	plain, _, err := r.kr.DecryptOrPlaintext(stored, "messages.body:"+channelID+":"+publicID)
+	if err != nil {
+		if r.log != nil {
+			r.log.Error("message body decrypt failed", "channel_id", channelID, "message_id", publicID, "err", err)
+		}
+		return stored
+	}
+	return plain
 }
 
 func (r pgRepository) baseMessageSelect(rows *[]models.MessageListRow) *bun.SelectQuery {
@@ -112,7 +140,12 @@ func (r pgRepository) hydrateRows(ctx context.Context, rows []models.MessageList
 
 	out := make([]models.MessageWithAuthor, len(rows))
 	for i, row := range rows {
+		if row.ReplyPublicID != nil && *row.ReplyPublicID != "" && row.ReplyBody != nil && *row.ReplyBody != "" {
+			plainReply := r.decryptBody(row.ChannelID, *row.ReplyPublicID, *row.ReplyBody)
+			row.ReplyBody = &plainReply
+		}
 		item := row.ToMessageWithAuthor()
+		item.Body = r.decryptBody(item.ChannelID, item.PublicID, item.Body)
 		item.Reactions = reactionsMap[row.ID]
 		out[i] = item
 	}
@@ -298,13 +331,19 @@ func (r pgRepository) Insert(ctx context.Context, channelID, authorID, body stri
 			return models.Message{}, err
 		}
 
+		storedBody, err := r.encryptBody(channelID, publicID, body)
+		if err != nil {
+			return models.Message{}, err
+		}
 		row := models.MessageRowFrom(models.Message{
 			ID: id, PublicID: publicID, ChannelID: channelID, AuthorID: authorID,
-			ReplyToID: replyToID, Body: body, CreatedAt: createdAt,
+			ReplyToID: replyToID, Body: storedBody, CreatedAt: createdAt,
 		})
 		_, err = r.db.NewInsert().Model(&row).Exec(ctx)
 		if err == nil {
-			return row.ToModel(), nil
+			msg := row.ToModel()
+			msg.Body = body
+			return msg, nil
 		}
 		if errors.Is(pgErr.MapUnique(err), constants.ErrConflict) {
 			continue
@@ -319,9 +358,13 @@ func (r pgRepository) Insert(ctx context.Context, channelID, authorID, body stri
 }
 
 func (r pgRepository) UpdateBody(ctx context.Context, channelID, publicID, authorID, body string, editedAt time.Time) (models.MessageWithAuthor, error) {
+	storedBody, err := r.encryptBody(channelID, publicID, body)
+	if err != nil {
+		return models.MessageWithAuthor{}, err
+	}
 	res, err := r.db.NewUpdate().
 		Model((*models.MessageRow)(nil)).
-		Set("body = ?", body).
+		Set("body = ?", storedBody).
 		Set("edited_at = ?", editedAt).
 		Where("channel_id = ? AND public_id = ? AND author_id = ?", channelID, publicID, authorID).
 		Exec(ctx)
@@ -342,10 +385,15 @@ func (r pgRepository) UpdateBodyWithOutbox(ctx context.Context, in *models.Updat
 		return models.MessageWithAuthor{}, errors.New("update message input required")
 	}
 
-	err := r.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+	storedBody, err := r.encryptBody(in.ChannelID, in.PublicID, in.Body)
+	if err != nil {
+		return models.MessageWithAuthor{}, err
+	}
+
+	err = r.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		res, err := tx.NewUpdate().
 			Model((*models.MessageRow)(nil)).
-			Set("body = ?", in.Body).
+			Set("body = ?", storedBody).
 			Set("edited_at = ?", in.EditedAt).
 			Set("updated_at = ?", in.EditedAt).
 			Where("channel_id = ? AND public_id = ? AND author_id = ? AND deleted_at IS NULL", in.ChannelID, in.PublicID, in.AuthorID).
@@ -706,9 +754,13 @@ func (r pgRepository) InsertWithOutbox(ctx context.Context, in *models.InsertMes
 			return err
 		}
 
+		storedBody, err := r.encryptBody(in.ChannelID, in.PublicID, in.Body)
+		if err != nil {
+			return err
+		}
 		row := models.MessageRowFrom(models.Message{
 			ID: in.ID, PublicID: in.PublicID, ChannelID: in.ChannelID, AuthorID: in.AuthorID,
-			ClientMsgID: in.ClientMsgID, ReplyToID: in.ReplyToID, ChannelSeq: channelSeq, Body: in.Body, CreatedAt: in.CreatedAt,
+			ClientMsgID: in.ClientMsgID, ReplyToID: in.ReplyToID, ChannelSeq: channelSeq, Body: storedBody, CreatedAt: in.CreatedAt,
 		})
 		if _, err := tx.NewInsert().Model(&row).Exec(ctx); err != nil {
 			return err
@@ -731,6 +783,7 @@ func (r pgRepository) InsertWithOutbox(ctx context.Context, in *models.InsertMes
 		}
 
 		inserted = row.ToModel()
+		inserted.Body = in.Body
 
 		return nil
 	})
@@ -775,7 +828,7 @@ func (r pgRepository) ListLatestByChannelPublicIDs(ctx context.Context, channelP
 	var rows []models.ChannelLastMessageRow
 	err := r.db.NewSelect().
 		TableExpr("messages AS m").
-		ColumnExpr("DISTINCT ON (c.public_id) m.public_id, c.public_id AS channel_public_id, COALESCE(m.author_id::text, '') AS sender_public_id, m.body, m.created_at").
+		ColumnExpr("DISTINCT ON (c.public_id) m.public_id, m.channel_id::text AS channel_id, c.public_id AS channel_public_id, COALESCE(m.author_id::text, '') AS sender_public_id, m.body, m.created_at").
 		Join("JOIN channels AS c ON c.id = m.channel_id").
 		Where("c.public_id IN (?) AND m.deleted_at IS NULL", bun.List(channelPublicIDs)).
 		OrderExpr("c.public_id, m.channel_seq DESC, m.id DESC").
@@ -784,6 +837,10 @@ func (r pgRepository) ListLatestByChannelPublicIDs(ctx context.Context, channelP
 		r.logIfInfraErr("ListLatestByChannelPublicIDs", err)
 
 		return nil, err
+	}
+
+	for i := range rows {
+		rows[i].Body = r.decryptBody(rows[i].ChannelID, rows[i].PublicID, rows[i].Body)
 	}
 
 	return rows, nil

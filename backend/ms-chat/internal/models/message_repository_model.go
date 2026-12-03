@@ -131,6 +131,7 @@ func (r MessageListRow) ToMessageWithAuthor() MessageWithAuthor {
 // ChannelLastMessageRow scans the latest message per channel public ID.
 type ChannelLastMessageRow struct {
 	PublicID        string    `bun:"public_id"`
+	ChannelID       string    `bun:"channel_id"`
 	ChannelPublicID string    `bun:"channel_public_id"`
 	SenderPublicID  string    `bun:"sender_public_id"`
 	Body            string    `bun:"body"`
