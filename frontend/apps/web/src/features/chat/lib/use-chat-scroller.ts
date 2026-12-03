@@ -56,7 +56,7 @@ function estimateTimelineItemSize(item: TimelineItem | undefined): number {
 	if (!item) {
 		return 76;
 	}
-	if (item.kind === "date-divider") {
+	if (item.kind === "date-divider" || item.kind === "unread-divider") {
 		return 44;
 	}
 	if (item.message.bodyPlain.includes("```wichat-attachment\n")) {

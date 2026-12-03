@@ -43,6 +43,7 @@ import { extractMentionPublicUserIds } from "@/features/chat/lib/mention-markdow
 import { messageMentionsSelf } from "@/features/chat/lib/mention-text";
 import { isPendingMessageId } from "@/features/chat/lib/message-seq";
 import { subscribeJumpToMessage } from "@/features/search/lib/jump-to-message-event";
+import { sendTypingStarted } from "@/integrations/realtime/gateway-socket";
 import { useChannelRealtime } from "@/features/chat/lib/use-channel-realtime";
 import { useChatScroller } from "@/features/chat/lib/use-chat-scroller";
 import { translateError } from "@/integrations/i18n/translate-error";
@@ -356,11 +357,21 @@ const ChannelSlowmodeComposer = memo(function ChannelSlowmodeComposer({
 		[channelId, groupId],
 	);
 
+	const handleComposerChange = useCallback(
+		(value: string) => {
+			if (!composerDisabled && value.trim().length > 0) {
+				sendTypingStarted(groupId, channelId);
+			}
+		},
+		[channelId, composerDisabled, groupId],
+	);
+
 	return (
 		<ChatComposer
 			groupId={groupId}
 			selfUserId={selfUserId}
 			callerPermissions={callerPermissions}
+			onChange={handleComposerChange}
 			onSubmit={onSubmit}
 			onUploadFile={handleUploadFile}
 			disabled={composerDisabled}
@@ -494,7 +505,25 @@ function ChannelChatViewBody({
 		refetch,
 	} = useChannelMessages(groupId, channelId);
 
-	const timelineItems = useMemo(() => groupTimelineItems(messages), [messages]);
+	const [unreadDividerState, setUnreadDividerState] = useState<{
+		channelId: string;
+		afterSeq: number;
+	} | null>(null);
+	if (activeChannel?.id === channelId && unreadDividerState?.channelId !== channelId) {
+		const hasUnread =
+			(activeChannel.unread_count ?? 0) > 0 && (activeChannel.last_read_seq ?? 0) > 0;
+		setUnreadDividerState({
+			channelId,
+			afterSeq: hasUnread ? (activeChannel.last_read_seq ?? 0) : 0,
+		});
+	}
+	const unreadDividerAfterSeq =
+		unreadDividerState?.channelId === channelId ? unreadDividerState.afterSeq : 0;
+
+	const timelineItems = useMemo(
+		() => groupTimelineItems(messages, unreadDividerAfterSeq),
+		[messages, unreadDividerAfterSeq],
+	);
 	const showLoadingSkeleton = messages.length === 0 && !isError && (isPending || isFetching);
 	const showEmpty = !isPending && !isFetching && !isError && messages.length === 0;
 	const showBackgroundRefresh = isFetching && !isPending && messages.length > 0;
@@ -652,14 +681,85 @@ function ChannelChatViewBody({
 		});
 	}, [scrollToMessage]);
 
-	const handleRealtimeMessage = useCallback(
-		(authorId: string) => {
-			notifyIncomingMessage(Boolean(sessionUser?.id) && authorId === sessionUser?.id);
+	const [typingState, setTypingState] = useState<{
+		channelId: string;
+		users: Record<string, number>;
+	}>({ channelId, users: {} });
+	const hasActiveTypers =
+		typingState.channelId === channelId && Object.keys(typingState.users).length > 0;
+	useEffect(() => {
+		if (!hasActiveTypers) {
+			return;
+		}
+		const id = window.setInterval(() => {
+			const now = Date.now();
+			setTypingState((prev) => {
+				if (prev.channelId !== channelId) {
+					return prev;
+				}
+				let changed = false;
+				const next: Record<string, number> = {};
+				for (const [uid, expiresAt] of Object.entries(prev.users)) {
+					if (expiresAt > now) {
+						next[uid] = expiresAt;
+					} else {
+						changed = true;
+					}
+				}
+				return changed ? { channelId, users: next } : prev;
+			});
+		}, 1000);
+		return () => window.clearInterval(id);
+	}, [channelId, hasActiveTypers]);
+
+	const handleTypingStarted = useCallback(
+		(userId: string) => {
+			if (!userId || userId === sessionUser?.id) {
+				return;
+			}
+			setTypingState((prev) => ({
+				channelId,
+				users: {
+					...(prev.channelId === channelId ? prev.users : {}),
+					[userId]: Date.now() + 4_500,
+				},
+			}));
 		},
-		[notifyIncomingMessage, sessionUser?.id],
+		[channelId, sessionUser?.id],
 	);
 
-	useChannelRealtime(groupId, channelId, handleRealtimeMessage);
+	const handleRealtimeMessage = useCallback(
+		(authorId: string) => {
+			if (authorId) {
+				setTypingState((prev) => {
+					if (prev.channelId !== channelId || !(authorId in prev.users)) {
+						return prev;
+					}
+					const next = { ...prev.users };
+					delete next[authorId];
+					return { channelId, users: next };
+				});
+			}
+			notifyIncomingMessage(Boolean(sessionUser?.id) && authorId === sessionUser?.id);
+		},
+		[channelId, notifyIncomingMessage, sessionUser?.id],
+	);
+
+	useChannelRealtime(groupId, channelId, handleRealtimeMessage, handleTypingStarted);
+
+	const typingNames = useMemo(() => {
+		if (typingState.channelId !== channelId) {
+			return [];
+		}
+		const ids = Object.keys(typingState.users);
+		if (ids.length === 0) {
+			return [];
+		}
+		return ids.map((uid) => {
+			const member = memberById.get(uid);
+			return member?.display_name || member?.username || "Someone";
+		});
+	}, [channelId, memberById, typingState]);
 
 	const createMessage = useCreateMessageMutation();
 	const updateMessage = useUpdateMessageMutation();
@@ -1023,6 +1123,17 @@ function ChannelChatViewBody({
 											</div>
 										);
 									}
+									if (item.kind === "unread-divider") {
+										return (
+											<div key={item.key} className="my-3 flex items-center gap-2 px-4">
+												<div className="h-px flex-1 bg-destructive/60" />
+												<span className="rounded-full bg-destructive/10 px-2.5 py-0.5 text-[11px] font-semibold text-destructive">
+													{t("chat.new_messages", { defaultValue: "New messages" })}
+												</span>
+												<div className="h-px flex-1 bg-destructive/60" />
+											</div>
+										);
+									}
 
 									const message = item.message;
 									const member = memberById.get(message.authorId);
@@ -1095,6 +1206,18 @@ function ChannelChatViewBody({
 								</div>
 							) : null}
 						</div>
+
+						{typingNames.length > 0 ? (
+							<div className="flex h-5 items-center px-4 text-xs text-muted-foreground">
+								<span className="truncate">
+									{typingNames.length === 1
+										? `${typingNames[0]} is typing...`
+										: typingNames.length === 2
+											? `${typingNames[0]} and ${typingNames[1]} are typing...`
+											: `${typingNames.slice(0, 2).join(", ")} and ${typingNames.length - 2} more are typing...`}
+								</span>
+							</div>
+						) : null}
 
 						<ChannelSlowmodeComposer
 							groupId={groupId}

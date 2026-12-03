@@ -3,8 +3,10 @@ import {
 	RealtimeChannelsUpdatedSchema,
 	type RealtimeChannelActivity,
 } from "@wichat/contracts/chat/channel";
+import { isPublicEntityId } from "@wichat/contracts/common";
 import {
 	RealtimeChatEventSchema,
+	RealtimeTypingStartedSchema,
 	type Message,
 	type MessageReactionSummary,
 } from "@wichat/contracts/chat/message";
@@ -51,6 +53,7 @@ export type ChannelRealtimeHandlers = {
 	onMessageUpdated?: (message: Message) => void;
 	onMessageDeleted?: (messageId: string) => void;
 	onMessageReactionsUpdated?: (messageId: string, reactions: MessageReactionSummary[]) => void;
+	onTypingStarted?: (userId: string) => void;
 	onReconnect?: () => void;
 	onSubscribeDenied?: (reason?: string) => void;
 };
@@ -268,6 +271,20 @@ async function connect(): Promise<void> {
 			const denied = raw as { reason?: string; channel_id?: string };
 			if (!denied.channel_id || denied.channel_id === rt?.channel?.channelId) {
 				rt?.channel?.onSubscribeDenied?.(denied.reason);
+			}
+			return;
+		}
+		if (head.type === "typing.start") {
+			try {
+				const parsed = RealtimeTypingStartedSchema.parse(raw);
+				if (
+					parsed.group_id === rt?.channel?.groupId &&
+					parsed.channel_id === rt?.channel?.channelId
+				) {
+					rt?.channel?.onTypingStarted?.(parsed.user_id);
+				}
+			} catch {
+				// ignore malformed typing frame
 			}
 			return;
 		}
@@ -507,4 +524,30 @@ export function setGatewaySocketActivity(activity: "active" | "idle"): void {
 	if (state.ws?.readyState === WebSocket.OPEN) {
 		heartbeat(state.ws);
 	}
+}
+
+const TYPING_SEND_THROTTLE_MS = 2_500;
+let lastTypingSentKey = "";
+let lastTypingSentAt = 0;
+
+export function sendTypingStarted(groupId: string, channelId: string): void {
+	const state = rt;
+	if (!state?.ws || state.ws.readyState !== WebSocket.OPEN) {
+		return;
+	}
+	if (!isPublicEntityId(groupId) || !isPublicEntityId(channelId)) {
+		return;
+	}
+	const key = `${groupId}:${channelId}`;
+	const now = Date.now();
+	if (lastTypingSentKey === key && now - lastTypingSentAt < TYPING_SEND_THROTTLE_MS) {
+		return;
+	}
+	lastTypingSentKey = key;
+	lastTypingSentAt = now;
+	sendJson(state.ws, {
+		type: "typing.start",
+		group_id: groupId,
+		channel_id: channelId,
+	});
 }

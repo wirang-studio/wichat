@@ -61,6 +61,7 @@ export function useChannelRealtime(
 	groupId: string,
 	channelId: string,
 	onMessageReceived?: (authorId: string) => void,
+	onTypingStarted?: (userId: string) => void,
 ) {
 	const queryClient = useQueryClient();
 	const { data: sessionUser } = useQuery(sessionQueryOpts());
@@ -121,6 +122,7 @@ export function useChannelRealtime(
 					updateInfiniteChannelMessageReactions(prev, messageId, reactions),
 				);
 			},
+			onTypingStarted,
 			onReconnect: () => {
 				void queryClient.invalidateQueries({
 					queryKey: [Q_CHANNEL_MESSAGES],
@@ -157,5 +159,5 @@ export function useChannelRealtime(
 				});
 			},
 		});
-	}, [groupId, channelId, queryClient, sessionUser?.id, onMessageReceived]);
+	}, [groupId, channelId, queryClient, sessionUser?.id, onMessageReceived, onTypingStarted]);
 }

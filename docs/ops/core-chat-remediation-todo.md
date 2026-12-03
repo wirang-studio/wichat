@@ -169,8 +169,8 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 
 ### F3. Read State, Unread Count & Typing Indicators (`[P1-B7]`, `[P1-F3]`)
 - [x] `[P1-B7]` Buat migrasi tabel `channel_read_states (user_id, channel_id, last_read_seq, updated_at)` + endpoint mark-as-read dan hitung unread di `ListGroupChannels` dari `channels.message_seq - last_read_seq`.
-- [ ] `[P1-B7]` Tambah relay ephemeral `typing.start` di WS gateway via Redis Pub/Sub / hub (dengan throttle per user/channel).
-- [ ] `[P1-F3]` Hubungkan data unread ke badge/dot `ProductionChannelSidebar` & `SidebarChannelRow`, divider *"New messages"* di timeline, serta UI indikator typing di atas `ChatComposer`.
+- [x] `[P1-B7]` Tambah relay ephemeral `typing.start` di WS gateway via Redis Pub/Sub / hub (dengan throttle per user/channel).
+- [x] `[P1-F3]` Hubungkan data unread ke badge/dot `ProductionChannelSidebar` & `SidebarChannelRow`, divider *"New messages"* di timeline, serta UI indikator typing di atas `ChatComposer`.
 
 ### F4. Skema DB & Streaming Attachment (`[P2-B1]`, `[P2-B2]`)
 - [x] `[P2-B1]` Hapus index redundan `messages_channel_created_at` (`00021_messages.sql:14`), tambah guard keunikan pasangan DM di `dm_participants` (`00055_dm_participants.sql`).

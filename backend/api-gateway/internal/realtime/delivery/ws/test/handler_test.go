@@ -19,6 +19,7 @@ import (
 	"github.com/wichat/wichat/backend/api-gateway/internal/realtime/hub"
 	"github.com/wichat/wichat/backend/wi-shared/infra/logger"
 	"github.com/wichat/wichat/backend/wi-shared/microservices"
+	msuserchannel "github.com/wichat/wichat/backend/wi-shared/microservices/services/ms-user/grpc/channel"
 	userv1 "github.com/wichat/wichat/backend/wi-shared/models/gen/user/v1"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -461,4 +462,105 @@ func TestRealtimeMultiConnRealisticLoad(t *testing.T) {
 		wsWritePercentile(sorted, 0.99),
 		maxLat,
 	)
+}
+
+type stubTypingChannelClient struct {
+	msuserchannel.Client
+}
+
+func (s *stubTypingChannelClient) AssertGroupChannelAccess(_ context.Context, _ *userv1.AssertGroupChannelAccessRequest) (*userv1.AssertGroupChannelAccessResponse, error) {
+	return &userv1.AssertGroupChannelAccessResponse{}, nil
+}
+
+func TestRealtimeTypingStartRelayAndThrottle(t *testing.T) {
+	t.Parallel()
+
+	groupID := "0123456789abcdef01234567"
+	channelID := "fedcba9876543210fedcba98"
+
+	ms := &microservices.Clients{}
+	ms.User.GRPC.Presence = &stubPresenceClient{}
+	ms.User.GRPC.Channel = &stubTypingChannelClient{}
+
+	h := ws.NewHandler(ms, hub.New(), logger.New(logger.Options{Service: "gateway-test", Env: "test", Level: "error"}), "")
+	srv := httptest.NewServer(http.HandlerFunc(h.Realtime))
+	defer srv.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	sender, resp1, err := dialRealtimeWS(ctx, srv.URL, "sender-tok")
+	if resp1 != nil && resp1.Body != nil {
+		_ = resp1.Body.Close()
+	}
+	if err != nil {
+		t.Fatalf("dial sender: %v", err)
+	}
+	defer func() { _ = sender.Close(websocket.StatusNormalClosure, "") }()
+
+	viewer, resp2, err := dialRealtimeWS(ctx, srv.URL, "viewer-tok")
+	if resp2 != nil && resp2.Body != nil {
+		_ = resp2.Body.Close()
+	}
+	if err != nil {
+		t.Fatalf("dial viewer: %v", err)
+	}
+	defer func() { _ = viewer.Close(websocket.StatusNormalClosure, "") }()
+
+	// Authenticate sender via presence.heartbeat (first frame).
+	if err := sender.Write(ctx, websocket.MessageText, []byte(`{"type":"presence.heartbeat","activity":"active"}`)); err != nil {
+		t.Fatalf("sender heartbeat: %v", err)
+	}
+	if _, _, err := sender.Read(ctx); err != nil {
+		t.Fatalf("sender read heartbeat ack: %v", err)
+	}
+
+	subFrame, _ := json.Marshal(map[string]string{
+		"type":       "subscribe",
+		"group_id":   groupID,
+		"channel_id": channelID,
+	})
+	if err := sender.Write(ctx, websocket.MessageText, subFrame); err != nil {
+		t.Fatalf("sender subscribe: %v", err)
+	}
+	if err := viewer.Write(ctx, websocket.MessageText, subFrame); err != nil {
+		t.Fatalf("viewer subscribe: %v", err)
+	}
+	time.Sleep(50 * time.Millisecond)
+
+	typingFrame, _ := json.Marshal(map[string]string{
+		"type":       "typing.start",
+		"group_id":   groupID,
+		"channel_id": channelID,
+	})
+	// Send two typing.start frames immediately; the second must be throttled.
+	if err := sender.Write(ctx, websocket.MessageText, typingFrame); err != nil {
+		t.Fatalf("sender typing 1: %v", err)
+	}
+	if err := sender.Write(ctx, websocket.MessageText, typingFrame); err != nil {
+		t.Fatalf("sender typing 2: %v", err)
+	}
+
+	_, raw, err := viewer.Read(ctx)
+	if err != nil {
+		t.Fatalf("viewer read typing: %v", err)
+	}
+	var got struct {
+		Type      string `json:"type"`
+		GroupID   string `json:"group_id"`
+		ChannelID string `json:"channel_id"`
+		UserID    string `json:"user_id"`
+	}
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatalf("unmarshal typing: %v", err)
+	}
+	if got.Type != "typing.start" || got.GroupID != groupID || got.ChannelID != channelID || got.UserID != "user-1" {
+		t.Fatalf("unexpected typing event: %+v", got)
+	}
+
+	shortCtx, shortCancel := context.WithTimeout(ctx, 120*time.Millisecond)
+	defer shortCancel()
+	if _, extra, err := viewer.Read(shortCtx); err == nil {
+		t.Fatalf("expected second typing.start to be throttled, got %s", string(extra))
+	}
 }

@@ -8,6 +8,10 @@ export type TimelineItem =
 			isoDate: string;
 	  }
 	| {
+			kind: "unread-divider";
+			key: string;
+	  }
+	| {
 			kind: "message";
 			key: string;
 			message: ChannelMessage;
@@ -24,10 +28,11 @@ function toLocalDayKey(iso: string): string {
 	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export function groupTimelineItems(messages: ChannelMessage[]): TimelineItem[] {
+export function groupTimelineItems(messages: ChannelMessage[], unreadAfterSeq = 0): TimelineItem[] {
 	const items: TimelineItem[] = [];
 	let prevDayKey = "";
 	let prevMsg: ChannelMessage | null = null;
+	let insertedUnreadDivider = false;
 
 	for (const msg of messages) {
 		const dayKey = msg.dayKey ?? toLocalDayKey(msg.createdAt);
@@ -39,6 +44,20 @@ export function groupTimelineItems(messages: ChannelMessage[]): TimelineItem[] {
 				isoDate: msg.createdAt,
 			});
 			prevDayKey = dayKey;
+			prevMsg = null;
+		}
+
+		if (
+			!insertedUnreadDivider &&
+			unreadAfterSeq > 0 &&
+			typeof msg.channelSeq === "number" &&
+			msg.channelSeq > unreadAfterSeq
+		) {
+			items.push({
+				kind: "unread-divider",
+				key: "unread-divider",
+			});
+			insertedUnreadDivider = true;
 			prevMsg = null;
 		}
 

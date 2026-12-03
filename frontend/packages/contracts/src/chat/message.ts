@@ -131,3 +131,12 @@ export const RealtimeChatEventSchema = z.discriminatedUnion("type", [
 	RealtimeMessageReactionsUpdatedSchema,
 ]);
 export type RealtimeChatEvent = z.infer<typeof RealtimeChatEventSchema>;
+
+export const RealtimeTypingStartedSchema = z.object({
+	type: z.literal("typing.start"),
+	group_id: z.string(),
+	channel_id: z.string(),
+	user_id: z.string(),
+});
+
+export type RealtimeTypingStarted = z.infer<typeof RealtimeTypingStartedSchema>;
