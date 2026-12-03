@@ -63,7 +63,11 @@ rolling_swap() {
 		# First deploy: nothing to swap, plain up + probe.
 		echo "==> rolling_swap: no running $service container (first deploy), plain up"
 		env "$image_var" docker compose -f "$compose_file" up -d --wait
-		docker compose -f "$compose_file" exec -T "$service" /bin/grpc-health-probe -addr="$probe_addr" </dev/null
+		if [ "$probe_addr" = "http" ]; then
+			docker compose -f "$compose_file" exec -T "$service" /bin/healthcheck </dev/null
+		else
+			docker compose -f "$compose_file" exec -T "$service" /bin/grpc-health-probe -addr="$probe_addr" </dev/null
+		fi
 		return 0
 	fi
 
@@ -92,9 +96,16 @@ rolling_swap() {
 	echo "==> rolling_swap: waiting for new $service container ($new_id) to serve"
 	local i probe_ok=0
 	for i in $(seq 1 60); do
-		if docker exec "$new_id" /bin/grpc-health-probe -addr="$probe_addr" </dev/null >/dev/null 2>&1; then
-			probe_ok=1
-			break
+		if [ "$probe_addr" = "http" ]; then
+			if docker exec "$new_id" /bin/healthcheck </dev/null >/dev/null 2>&1; then
+				probe_ok=1
+				break
+			fi
+		else
+			if docker exec "$new_id" /bin/grpc-health-probe -addr="$probe_addr" </dev/null >/dev/null 2>&1; then
+				probe_ok=1
+				break
+			fi
 		fi
 		sleep 2
 	done

@@ -101,7 +101,7 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 
 ### C2. Gateway Multi-Replika & Zero-Downtime Deploy (`[P1-B4]`)
 - [ ] Pindahkan broadcast WS yang dipicu HTTP (`handler_presence.go:81`, `handler_dm.go:46`, `server_handler.go:71-76`) ke Kafka atau Redis Pub/Sub agar semua replika `api-gateway` menerima fanout.
-- [ ] Konfigurasi `deploy/compose/api-gateway.yml` agar siap di belakang reverse proxy dengan `rolling-swap` (tidak terkunci stop-then-start di `127.0.0.1:3000`).
+- [x] Konfigurasi `deploy/compose/api-gateway.yml` agar siap di belakang reverse proxy dengan `rolling-swap` (tidak terkunci stop-then-start di `127.0.0.1:3000`).
 
 ### C3. Envelope WS, Error Auth Subscribe & Cleanup (`[P1-B6]`, `[P1-B8]`, `[P2-B5]`, + kontrak backend `[P0-F1]`)
 - [x] `[P0-F1 backend]` Tambahkan `group_id` dan `channel_id` ke semua frame chat WS di `backend/wi-shared/realtime/chat_event.go:50-53` dan `envelope_from_chat_events.go`.
