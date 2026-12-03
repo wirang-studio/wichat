@@ -251,10 +251,15 @@ func (h handler) UploadChannelAttachment(w http.ResponseWriter, r *http.Request)
 	}
 
 	r.Body = http.MaxBytesReader(w, r.Body, maxAttachmentUploadBytes+maxMultipartOverhead)
-	if err := r.ParseMultipartForm(maxAttachmentUploadBytes); err != nil {
+	if err := r.ParseMultipartForm(1 << 20); err != nil {
 		authHttp.WriteOutbound(w, r, h.log, exception.InvalidInput(exception.MsgInvalidInput, map[string]any{"field": "file"}))
 		return
 	}
+	defer func() {
+		if r.MultipartForm != nil {
+			_ = r.MultipartForm.RemoveAll()
+		}
+	}()
 
 	file, header, err := r.FormFile("file")
 	if err != nil {

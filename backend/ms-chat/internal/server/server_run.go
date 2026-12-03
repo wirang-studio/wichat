@@ -164,6 +164,22 @@ func (s *server) Run(ctx context.Context) error {
 	searchQuerySvc := searchservice.NewQueryServiceWithFallback(esRepo, searchPgRepo, userGRPC.Channel, s.log)
 	searchIndexer := searchkafka.NewSearchIndexer(kafkaConsumer, searchIndexSvc, s.log)
 	messageSvc := messageservice.NewService(messagePg, mentionPg, messageMinio, userGRPC.Auth, userGRPC.Channel, userGRPC.GroupRole, outboxPg, s.log)
+	go func() {
+		ticker := time.NewTicker(time.Hour)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if deleted, gcErr := messageSvc.CleanupOrphanAttachments(ctx, 24*time.Hour, 100); gcErr != nil {
+					s.log.Error("orphan attachment gc failed", "err", gcErr)
+				} else if deleted > 0 {
+					s.log.Info("orphan attachment gc completed", "deleted", deleted)
+				}
+			}
+		}
+	}()
 
 	// Health probe: Postgres + ms-user reachability, re-checked every 10s.
 	// The standard grpc health service and General.Health both report it.

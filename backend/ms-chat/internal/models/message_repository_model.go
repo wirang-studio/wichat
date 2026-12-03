@@ -137,3 +137,18 @@ type ChannelLastMessageRow struct {
 	Body            string    `bun:"body"`
 	CreatedAt       time.Time `bun:"created_at"`
 }
+
+// MessageAttachmentRow maps message_attachments for Bun.
+type MessageAttachmentRow struct {
+	bun.BaseModel `bun:"table:message_attachments"`
+
+	ID          string    `bun:"id,pk,type:uuid"`
+	ChannelID   string    `bun:"channel_id,type:uuid"`
+	MessageID   *string   `bun:"message_id,type:uuid,nullzero"`
+	UploaderID  string    `bun:"uploader_id,type:uuid"`
+	ObjectKey   string    `bun:"object_key"`
+	Filename    string    `bun:"filename"`
+	ContentType string    `bun:"content_type"`
+	SizeBytes   int64     `bun:"size_bytes"`
+	CreatedAt   time.Time `bun:"created_at"`
+}

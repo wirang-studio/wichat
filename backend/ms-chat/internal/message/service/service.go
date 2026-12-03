@@ -41,6 +41,7 @@ type Service interface {
 	SetChannelMessagePinned(ctx context.Context, in *models.SetChannelMessagePinnedInput) (models.PublicMessage, error)
 	ListPinnedChannelMessages(ctx context.Context, in *models.ListPinnedChannelMessagesInput) ([]models.PublicMessage, error)
 	UploadChannelAttachment(ctx context.Context, in *models.UploadChannelAttachmentInput) (models.MessageAttachment, error)
+	CleanupOrphanAttachments(ctx context.Context, maxAge time.Duration, limit int) (int, error)
 	ResolveMessageChannelSeq(ctx context.Context, in *models.ResolveMessageChannelSeqInput) (models.MessageChannelSeqResult, error)
 	GetLatestChannelMessages(ctx context.Context, in *models.GetLatestChannelMessagesInput) ([]models.ChannelLastMessage, error)
 }
@@ -873,6 +874,22 @@ func (s service) UploadChannelAttachment(ctx context.Context, in *models.UploadC
 		return models.MessageAttachment{}, err
 	}
 
+	at := s.now()
+	if s.messages != nil {
+		if insErr := s.messages.InsertAttachment(ctx, models.MessageAttachmentRow{
+			ID:          attachmentID,
+			ChannelID:   in.ResolvedChannelID,
+			UploaderID:  in.CallerUserID,
+			ObjectKey:   messagerepo.ChannelAttachmentObjectKey(in.ResolvedChannelID, attachmentID, safeFilename),
+			Filename:    safeFilename,
+			ContentType: contentType,
+			SizeBytes:   size,
+			CreatedAt:   at,
+		}); insErr != nil && s.log != nil {
+			s.log.Error("insert message_attachment row failed", "attachment_id", attachmentID, "err", insErr)
+		}
+	}
+
 	att := models.MessageAttachment{
 		ID:          attachmentID,
 		URL:         publicURL,
@@ -882,7 +899,6 @@ func (s service) UploadChannelAttachment(ctx context.Context, in *models.UploadC
 	}
 
 	if s.outbox != nil {
-		at := s.now()
 		outboxRow, err := pkgChatEvents.EncodeAttachmentCreated(
 			in.GroupPublicID,
 			in.ChannelPublicID,
@@ -899,6 +915,40 @@ func (s service) UploadChannelAttachment(ctx context.Context, in *models.UploadC
 	}
 
 	return att, nil
+}
+
+func (s service) CleanupOrphanAttachments(ctx context.Context, maxAge time.Duration, limit int) (int, error) {
+	if s.messages == nil || s.attachments == nil {
+		return 0, nil
+	}
+	if maxAge <= 0 {
+		maxAge = 24 * time.Hour
+	}
+	if limit <= 0 {
+		limit = 100
+	}
+	cutoff := s.now().Add(-maxAge)
+	orphans, err := s.messages.ListOrphanAttachments(ctx, cutoff, limit)
+	if err != nil {
+		return 0, err
+	}
+	deleted := 0
+	for _, orphan := range orphans {
+		if err := s.attachments.DeleteChannelAttachment(ctx, orphan.ObjectKey); err != nil {
+			if s.log != nil {
+				s.log.Error("delete orphan attachment object", "attachment_id", orphan.ID, "err", err)
+			}
+			continue
+		}
+		if err := s.messages.DeleteAttachmentByID(ctx, orphan.ID); err != nil {
+			if s.log != nil {
+				s.log.Error("delete orphan attachment row", "attachment_id", orphan.ID, "err", err)
+			}
+			continue
+		}
+		deleted++
+	}
+	return deleted, nil
 }
 
 func normalizeMIME(raw string) string {

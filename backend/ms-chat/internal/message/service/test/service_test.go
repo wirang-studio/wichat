@@ -5,6 +5,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/wichat/wichat/backend/ms-chat/internal/message/repository/mock"
 	"github.com/wichat/wichat/backend/ms-chat/internal/message/service"
@@ -352,6 +353,7 @@ type fakeMinioRepo struct {
 	lastFilename    string
 	lastContentType string
 	lastSize        int64
+	deletedKeys     []string
 	err             error
 }
 
@@ -364,6 +366,14 @@ func (f *fakeMinioRepo) PutChannelAttachment(_ context.Context, channelID, attac
 	f.lastContentType = contentType
 	f.lastSize = size
 	return "http://localhost:9000/wichat-public/channels/" + channelID + "/attachments/" + attachmentID + "/" + filename, nil
+}
+
+func (f *fakeMinioRepo) DeleteChannelAttachment(_ context.Context, objectKey string) error {
+	if f.err != nil {
+		return f.err
+	}
+	f.deletedKeys = append(f.deletedKeys, objectKey)
+	return nil
 }
 
 func TestUploadChannelAttachment(t *testing.T) {
@@ -839,5 +849,43 @@ func TestGetLatestChannelMessages_filtersAllowedAndReturnsLatest(t *testing.T) {
 
 	if _, err := svc.GetLatestChannelMessages(ctx, &models.GetLatestChannelMessagesInput{}); err == nil {
 		t.Fatal("expected unauthenticated error")
+	}
+}
+
+func TestCleanupOrphanAttachments(t *testing.T) {
+	ctx := context.Background()
+	st := mock.NewState()
+	minioRepo := &fakeMinioRepo{}
+	svc := service.NewService(
+		mock.NewPgRepositoryMock(st),
+		nil,
+		minioRepo,
+		nil,
+		fakeChannel{},
+		nil,
+		outboxmock.NewPgRepositoryMock(outboxmock.NewState()),
+		nil,
+	)
+
+	now := time.Now().UTC()
+	msgID := "msg-1"
+	st.Attachments = []models.MessageAttachmentRow{
+		{ID: "att-old-orphan", ChannelID: "ch-1", ObjectKey: "channels/ch-1/attachments/att-old-orphan/a.png", CreatedAt: now.Add(-48 * time.Hour)},
+		{ID: "att-fresh-orphan", ChannelID: "ch-1", ObjectKey: "channels/ch-1/attachments/att-fresh-orphan/b.png", CreatedAt: now.Add(-1 * time.Hour)},
+		{ID: "att-linked", ChannelID: "ch-1", MessageID: &msgID, ObjectKey: "channels/ch-1/attachments/att-linked/c.png", CreatedAt: now.Add(-48 * time.Hour)},
+	}
+
+	deleted, err := svc.CleanupOrphanAttachments(ctx, 24*time.Hour, 100)
+	if err != nil {
+		t.Fatalf("CleanupOrphanAttachments: %v", err)
+	}
+	if deleted != 1 {
+		t.Fatalf("expected 1 orphan deleted, got %d", deleted)
+	}
+	if len(minioRepo.deletedKeys) != 1 || minioRepo.deletedKeys[0] != "channels/ch-1/attachments/att-old-orphan/a.png" {
+		t.Fatalf("unexpected deleted MinIO keys: %v", minioRepo.deletedKeys)
+	}
+	if len(st.Attachments) != 2 {
+		t.Fatalf("expected 2 remaining attachments, got %d", len(st.Attachments))
 	}
 }

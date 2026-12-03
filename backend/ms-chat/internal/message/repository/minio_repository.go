@@ -17,6 +17,7 @@ const attachmentEnvelopePrefix = "WENC1:"
 // MinioRepository persists channel message attachments in object storage.
 type MinioRepository interface {
 	PutChannelAttachment(ctx context.Context, channelID, attachmentID, filename, contentType string, body io.Reader, size int64) (publicURL string, err error)
+	DeleteChannelAttachment(ctx context.Context, objectKey string) error
 }
 
 type minioRepository struct {
@@ -40,7 +41,7 @@ func (r minioRepository) PutChannelAttachment(
 	body io.Reader,
 	size int64,
 ) (string, error) {
-	key := channelAttachmentObjectKey(channelID, attachmentID, filename)
+	key := ChannelAttachmentObjectKey(channelID, attachmentID, filename)
 	uploadBody := body
 	uploadSize := size
 	if r.kr != nil {
@@ -106,7 +107,15 @@ func DecryptAttachmentPayload(kr *wicrypto.Keyring, channelID, attachmentID stri
 	return wicrypto.DecryptWithKey(dek, sealed, aad)
 }
 
-func channelAttachmentObjectKey(channelID, attachmentID, filename string) string {
+func (r minioRepository) DeleteChannelAttachment(ctx context.Context, objectKey string) error {
+	if r.client == nil || strings.TrimSpace(objectKey) == "" {
+		return nil
+	}
+	return r.client.Delete(ctx, objectKey)
+}
+
+// ChannelAttachmentObjectKey builds the canonical MinIO object key for a channel attachment.
+func ChannelAttachmentObjectKey(channelID, attachmentID, filename string) string {
 	cleanName := path.Base(strings.ReplaceAll(strings.TrimSpace(filename), "\\", "/"))
 	if cleanName == "" || cleanName == "." || cleanName == ".." || cleanName == "/" {
 		cleanName = "file"

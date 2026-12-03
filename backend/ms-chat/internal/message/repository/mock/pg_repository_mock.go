@@ -27,8 +27,9 @@ type State struct {
 	Authors    map[string]string
 	Avatars    map[string]string
 	Reactions  []reactionRecord
-	ChannelSeq map[string]int64
-	Outbox     []models.EventOutboxInsert
+	ChannelSeq  map[string]int64
+	Outbox      []models.EventOutboxInsert
+	Attachments []models.MessageAttachmentRow
 	// FailOutbox makes WithOutbox repository methods fail at outbox insert (message unchanged).
 	FailOutbox bool
 }
@@ -537,4 +538,39 @@ func (m pgRepositoryMock) ListLatestByChannelPublicIDs(_ context.Context, channe
 	}
 
 	return out, nil
+}
+
+func (m pgRepositoryMock) InsertAttachment(_ context.Context, att models.MessageAttachmentRow) error {
+	m.st.mu.Lock()
+	defer m.st.mu.Unlock()
+	m.st.Attachments = append(m.st.Attachments, att)
+	return nil
+}
+
+func (m pgRepositoryMock) ListOrphanAttachments(_ context.Context, olderThan time.Time, limit int) ([]models.MessageAttachmentRow, error) {
+	m.st.mu.Lock()
+	defer m.st.mu.Unlock()
+	var out []models.MessageAttachmentRow
+	for _, a := range m.st.Attachments {
+		if a.MessageID == nil && a.CreatedAt.Before(olderThan) {
+			out = append(out, a)
+			if limit > 0 && len(out) >= limit {
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
+func (m pgRepositoryMock) DeleteAttachmentByID(_ context.Context, id string) error {
+	m.st.mu.Lock()
+	defer m.st.mu.Unlock()
+	kept := m.st.Attachments[:0]
+	for _, a := range m.st.Attachments {
+		if a.ID != id {
+			kept = append(kept, a)
+		}
+	}
+	m.st.Attachments = kept
+	return nil
 }

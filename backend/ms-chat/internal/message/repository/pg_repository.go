@@ -35,6 +35,9 @@ type PgRepository interface {
 	SetPinnedWithOutbox(ctx context.Context, in *models.SetPinnedWithOutboxInput) (models.MessageWithAuthor, error)
 	FindLastMessageTimeByAuthor(ctx context.Context, channelID, authorID string) (*time.Time, error)
 	ListLatestByChannelPublicIDs(ctx context.Context, channelPublicIDs []string) ([]models.ChannelLastMessageRow, error)
+	InsertAttachment(ctx context.Context, att models.MessageAttachmentRow) error
+	ListOrphanAttachments(ctx context.Context, olderThan time.Time, limit int) ([]models.MessageAttachmentRow, error)
+	DeleteAttachmentByID(ctx context.Context, id string) error
 }
 
 type pgRepository struct {
@@ -844,4 +847,37 @@ func (r pgRepository) ListLatestByChannelPublicIDs(ctx context.Context, channelP
 	}
 
 	return rows, nil
+}
+
+func (r pgRepository) InsertAttachment(ctx context.Context, att models.MessageAttachmentRow) error {
+	_, err := r.db.NewInsert().Model(&att).Exec(ctx)
+	if err != nil {
+		r.logIfInfraErr("InsertAttachment", err)
+	}
+	return err
+}
+
+func (r pgRepository) ListOrphanAttachments(ctx context.Context, olderThan time.Time, limit int) ([]models.MessageAttachmentRow, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	var rows []models.MessageAttachmentRow
+	err := r.db.NewSelect().Model(&rows).
+		Where("message_id IS NULL AND created_at < ?", olderThan).
+		OrderExpr("created_at ASC").
+		Limit(int64(limit)).
+		Scan(ctx)
+	if err != nil {
+		r.logIfInfraErr("ListOrphanAttachments", err)
+		return nil, err
+	}
+	return rows, nil
+}
+
+func (r pgRepository) DeleteAttachmentByID(ctx context.Context, id string) error {
+	_, err := r.db.NewDelete().Model((*models.MessageAttachmentRow)(nil)).Where("id = ?", id).Exec(ctx)
+	if err != nil {
+		r.logIfInfraErr("DeleteAttachmentByID", err)
+	}
+	return err
 }

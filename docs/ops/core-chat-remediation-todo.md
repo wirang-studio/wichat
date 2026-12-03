@@ -174,7 +174,7 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 
 ### F4. Skema DB & Streaming Attachment (`[P2-B1]`, `[P2-B2]`)
 - [x] `[P2-B1]` Hapus index redundan `messages_channel_created_at` (`00021_messages.sql:14`), tambah guard keunikan pasangan DM di `dm_participants` (`00055_dm_participants.sql`).
-- [ ] `[P2-B2]` Hubungkan `UploadChannelAttachment` (`ms-chat/internal/message/service/service.go:806-883`) dengan tabel `message_attachments`, ganti buffer 25 MiB di RAM `api-gateway` (`handler_message.go:256`) dengan presigned URL / streaming, dan tambah GC untuk upload yatim di MinIO.
+- [x] `[P2-B2]` Hubungkan `UploadChannelAttachment` (`ms-chat/internal/message/service/service.go:806-883`) dengan tabel `message_attachments`, ganti buffer 25 MiB di RAM `api-gateway` (`handler_message.go:256`) dengan presigned URL / streaming, dan tambah GC untuk upload yatim di MinIO.
 
 ---
 
