@@ -14,6 +14,14 @@ func MessageSummary(msg models.PublicMessage) *chatv1.MessageSummary {
 	if msg.EditedAt != nil {
 		editedAt = msg.EditedAt.UTC().Format(time.RFC3339Nano)
 	}
+	var updatedAt string
+	if !msg.UpdatedAt.IsZero() {
+		updatedAt = msg.UpdatedAt.UTC().Format(time.RFC3339Nano)
+	}
+	var deletedAt string
+	if msg.DeletedAt != nil {
+		deletedAt = msg.DeletedAt.UTC().Format(time.RFC3339Nano)
+	}
 	var reply *chatv1.MessageReplyPreview
 	if msg.ReplyTo != nil {
 		reply = &chatv1.MessageReplyPreview{
@@ -34,6 +42,8 @@ func MessageSummary(msg models.PublicMessage) *chatv1.MessageSummary {
 		Body:              msg.Body,
 		CreatedAt:         msg.CreatedAt.UTC().Format(time.RFC3339Nano),
 		EditedAt:          editedAt,
+		UpdatedAt:         updatedAt,
+		DeletedAt:         deletedAt,
 		IsPinned:          msg.IsPinned,
 		ReplyTo:           reply,
 		Reactions:         ReactionSummaries(msg.Reactions),
@@ -60,9 +70,10 @@ func ReactionSummaries(reactions []models.MessageReactionSummary) []*chatv1.Mess
 	out := make([]*chatv1.MessageReactionSummary, len(reactions))
 	for i, r := range reactions {
 		out[i] = &chatv1.MessageReactionSummary{
-			Emoji:   r.Emoji,
-			Count:   r.Count,
-			UserIds: r.UserIDs,
+			Emoji:       r.Emoji,
+			Count:       r.Count,
+			UserIds:     r.UserIDs,
+			ReactedByMe: r.ReactedByMe,
 		}
 	}
 

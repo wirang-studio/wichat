@@ -276,7 +276,7 @@ export function installContextMessageWindow(
 	);
 	return applyBoundedMessageCache(
 		{
-			pages: [{ messages: sorted, has_more: !hasOlder }],
+			pages: [{ messages: sorted, has_more: hasOlder }],
 			pageParams: [undefined],
 			meta: {
 				historyStartReached: !hasOlder,

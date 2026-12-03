@@ -22,12 +22,15 @@ type Handler interface {
 	SyncChannelPermissions(w http.ResponseWriter, r *http.Request)
 	ReorderGroupChannels(w http.ResponseWriter, r *http.Request)
 	EnsureGroupDmChannel(w http.ResponseWriter, r *http.Request)
+	MarkChannelRead(w http.ResponseWriter, r *http.Request)
 	WithGroupBroadcaster(b GroupRealtimeBroadcaster) Handler
 }
 
 // GroupRealtimeBroadcaster pushes group-scoped events to subscribed WebSocket clients.
 type GroupRealtimeBroadcaster interface {
 	DeliverGroup(groupID string, payload []byte) error
+	DeliverGroupFiltered(groupID string, allowedUserIDs map[string]struct{}, payload []byte) error
+	RevokeUserChannel(groupID, channelID, userID string)
 }
 
 type handler struct {

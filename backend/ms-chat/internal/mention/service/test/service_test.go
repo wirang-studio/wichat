@@ -116,16 +116,26 @@ func (fakeMentionsRepo) LookupUserInternalID(context.Context, string) (string, e
 }
 
 func (f fakeMentionsRepo) ListForMentionedUser(
-	context.Context, string, string, int, time.Time, string, bool,
+	_ context.Context, _, _ string, allowedChannelPublicIDs []string, _ int, _ time.Time, _ string, _ bool,
 ) ([]models.GroupMentionHit, error) {
-	return f.hits, nil
+	allowed := make(map[string]struct{}, len(allowedChannelPublicIDs))
+	for _, id := range allowedChannelPublicIDs {
+		allowed[id] = struct{}{}
+	}
+	var out []models.GroupMentionHit
+	for _, h := range f.hits {
+		if _, ok := allowed[h.ChannelID]; ok {
+			out = append(out, h)
+		}
+	}
+	return out, nil
 }
 
 func (fakeMentionsRepo) MarkRead(context.Context, string, string, []string, time.Time) error {
 	return nil
 }
 
-func (fakeMentionsRepo) CountUnread(context.Context, string, string) (int, error) {
+func (fakeMentionsRepo) CountUnread(context.Context, string, string, []string) (int, error) {
 	return 0, nil
 }
 

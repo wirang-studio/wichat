@@ -13,6 +13,7 @@ export const MessageReactionSummarySchema = z.object({
 	emoji: z.string(),
 	count: z.number().int().nonnegative(),
 	user_ids: z.array(z.string()).default([]),
+	reacted_by_me: z.boolean().optional(),
 });
 export type MessageReactionSummary = z.infer<
 	typeof MessageReactionSummarySchema
@@ -33,6 +34,7 @@ export const MessageSchema = z.object({
 	reactions: z.array(MessageReactionSummarySchema).default([]),
 	mine: z.boolean().default(false),
 	mentioned_user_ids: z.array(mentionUserIdSchema).optional().default([]),
+	delivery_status: z.enum(["sending", "failed"]).optional(),
 });
 export type Message = z.infer<typeof MessageSchema>;
 
@@ -96,21 +98,29 @@ export type UploadAttachmentResponse = z.infer<
 
 export const RealtimeMessageCreatedSchema = z.object({
 	type: z.literal("message.created"),
+	group_id: publicEntityIdSchema.optional(),
+	channel_id: publicEntityIdSchema.optional(),
 	message: MessageSchema,
 });
 
 export const RealtimeMessageUpdatedSchema = z.object({
 	type: z.literal("message.updated"),
+	group_id: publicEntityIdSchema.optional(),
+	channel_id: publicEntityIdSchema.optional(),
 	message: MessageSchema,
 });
 
 export const RealtimeMessageDeletedSchema = z.object({
 	type: z.literal("message.deleted"),
+	group_id: publicEntityIdSchema.optional(),
+	channel_id: publicEntityIdSchema.optional(),
 	message_id: publicEntityIdSchema,
 });
 
 export const RealtimeMessageReactionsUpdatedSchema = z.object({
 	type: z.literal("message.reactions.updated"),
+	group_id: publicEntityIdSchema.optional(),
+	channel_id: publicEntityIdSchema.optional(),
 	message_id: publicEntityIdSchema,
 	reactions: z.array(MessageReactionSummarySchema).default([]),
 });
@@ -122,3 +132,12 @@ export const RealtimeChatEventSchema = z.discriminatedUnion("type", [
 	RealtimeMessageReactionsUpdatedSchema,
 ]);
 export type RealtimeChatEvent = z.infer<typeof RealtimeChatEventSchema>;
+
+export const RealtimeTypingStartedSchema = z.object({
+	type: z.literal("typing.start"),
+	group_id: z.string(),
+	channel_id: z.string(),
+	user_id: z.string(),
+});
+
+export type RealtimeTypingStarted = z.infer<typeof RealtimeTypingStartedSchema>;

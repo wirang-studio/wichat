@@ -80,6 +80,7 @@ function toChannelMessage(
 	const rawReactions = msg.reactions ?? [];
 	return {
 		id: msg.id,
+		channelSeq: msg.channel_seq,
 		clientMsgId: msg.client_msg_id,
 		authorId: msg.author_id,
 		authorDisplayName: msg.author_display_name,
@@ -92,6 +93,7 @@ function toChannelMessage(
 		replyTo: msg.reply_to ?? null,
 		bodyPlain: msg.body,
 		mentionedUserIds: msg.mentioned_user_ids,
+		deliveryStatus: msg.delivery_status,
 		mine: msg.mine || (Boolean(currentUserId) && msg.author_id === currentUserId),
 		reactions:
 			rawReactions.length === 0
@@ -99,7 +101,8 @@ function toChannelMessage(
 				: rawReactions.map((r) => ({
 						emoji: r.emoji,
 						count: r.count,
-						active: Boolean(currentUserId) && r.user_ids.includes(currentUserId),
+						active:
+							r.reacted_by_me ?? (Boolean(currentUserId) && r.user_ids.includes(currentUserId)),
 						userIds: r.user_ids,
 					})),
 		timeLabel: formatMessageTimeLabel(msg.created_at, timeFormat),

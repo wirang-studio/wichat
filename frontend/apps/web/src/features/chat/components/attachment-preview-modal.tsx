@@ -17,6 +17,7 @@ import {
 	type TextPreviewData,
 } from "@/features/chat/lib/attachment-preview";
 import type { InlineAttachmentPayload } from "@/features/chat/lib/composer-markdown";
+import { useAuthorizedObjectUrl } from "@/hooks/use-authorized-object-url";
 import { resolvePublicObjectUrl } from "@/lib/public-object-url";
 import { cn } from "@/lib/utils";
 
@@ -27,7 +28,7 @@ type AttachmentPreviewModalProps = {
 
 export function AttachmentPreviewModal({ attachment, onClose }: AttachmentPreviewModalProps) {
 	const { t } = useTranslation();
-	const resolvedUrl = resolvePublicObjectUrl(attachment.url);
+	const resolvedUrl = useAuthorizedObjectUrl(resolvePublicObjectUrl(attachment.url));
 	const isImage = isImageContentType(attachment.content_type);
 	const meta = useMemo(
 		() => getAttachmentVisualMeta(attachment.filename, attachment.content_type),

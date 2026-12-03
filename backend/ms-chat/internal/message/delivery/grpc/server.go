@@ -2,12 +2,14 @@ package grpc
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	messageservice "github.com/wichat/wichat/backend/ms-chat/internal/message/service"
 	"github.com/wichat/wichat/backend/ms-chat/internal/models"
 	chatPb "github.com/wichat/wichat/backend/ms-chat/pkg/chat-pb"
 	"github.com/wichat/wichat/backend/ms-chat/pkg/constants"
+	"github.com/wichat/wichat/backend/wi-shared/exception"
 	chatv1 "github.com/wichat/wichat/backend/wi-shared/models/gen/chat/v1"
 	responsegrpc "github.com/wichat/wichat/backend/wi-shared/response/grpc"
 )
@@ -33,6 +35,14 @@ func (s *server) ListChannelMessages(ctx context.Context, req *chatv1.ListChanne
 	if limit <= 0 {
 		limit = constants.DefaultMessageListLimit
 	}
+	var updatedAfter *time.Time
+	if raw := strings.TrimSpace(req.GetUpdatedAfter()); raw != "" {
+		parsed, err := time.Parse(time.RFC3339Nano, raw)
+		if err != nil {
+			return nil, responsegrpc.ToStatus(exception.InvalidInput(exception.MsgInvalidInput, map[string]any{"field": "updated_after"}))
+		}
+		updatedAfter = &parsed
+	}
 	// Service
 	messages, hasMore, err := s.svc.ListChannelMessages(ctx, &models.ListChannelMessagesInput{
 		AccessToken:      req.GetAccessToken(),
@@ -41,6 +51,7 @@ func (s *server) ListChannelMessages(ctx context.Context, req *chatv1.ListChanne
 		Limit:            limit,
 		BeforeChannelSeq: req.GetBeforeChannelSeq(),
 		AfterChannelSeq:  req.GetAfterChannelSeq(),
+		UpdatedAfter:     updatedAfter,
 	})
 	if err != nil {
 		return nil, responsegrpc.ToStatus(err)

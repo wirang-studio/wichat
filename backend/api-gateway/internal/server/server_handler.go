@@ -22,14 +22,14 @@ import (
 	"github.com/wichat/wichat/backend/wi-shared/microservices"
 )
 
-func (s *server) buildHandler(ms *microservices.Clients, rtHub *hub.Hub, monitor *microservices.HealthMonitor, objects minio.Client) (http.Handler, error) {
+func (s *server) buildHandler(ms *microservices.Clients, rtHub *hub.Hub, broadcaster groupBroadcaster, monitor *microservices.HealthMonitor, objects minio.Client) (http.Handler, error) {
 	if err := middleware.ConfigureTrustedProxies(s.cfg.TrustedProxies); err != nil {
 		return nil, err
 	}
 
 	// Routes
 	mux := http.NewServeMux()
-	s.mapHandlers(mux, ms, rtHub, monitor, objects)
+	s.mapHandlers(mux, ms, rtHub, broadcaster, monitor, objects)
 
 	// Middleware
 	return middleware.CORS(s.cfg.WebOrigin, middleware.CrossOriginStateChange(s.cfg.WebOrigin, middleware.Chain(mux))), nil
@@ -57,7 +57,7 @@ func RegisterHealthRoutes(mux *http.ServeMux, monitor *microservices.HealthMonit
 	})
 }
 
-func (s *server) mapHandlers(mux *http.ServeMux, ms *microservices.Clients, rtHub *hub.Hub, monitor *microservices.HealthMonitor, objects minio.Client) {
+func (s *server) mapHandlers(mux *http.ServeMux, ms *microservices.Clients, rtHub *hub.Hub, broadcaster groupBroadcaster, monitor *microservices.HealthMonitor, objects minio.Client) {
 	// Health
 	RegisterHealthRoutes(mux, monitor)
 
@@ -69,11 +69,11 @@ func (s *server) mapHandlers(mux *http.ServeMux, ms *microservices.Clients, rtHu
 	dev := strings.EqualFold(strings.TrimSpace(s.cfg.Env), "development")
 	authdelivery.Register(mux, authdelivery.NewHandler(ms, s.log, s.cfg.SecureCookies(), s.cfg.WebOrigin, s.cfg.TurnstileVerifySecret()), dev)
 	userdelivery.Register(mux, userdelivery.NewHandler(ms, s.log).
-		WithPresenceBroadcaster(rtHub))
+		WithPresenceBroadcaster(broadcaster))
 	groupdelivery.Register(mux, groupdelivery.NewHandler(ms, s.log))
-	groupmemberdelivery.Register(mux, groupmemberdelivery.NewHandler(ms, s.log))
+	groupmemberdelivery.Register(mux, groupmemberdelivery.NewHandler(ms, s.log).WithRealtimeRevoker(rtHub))
 	grouproledelivery.Register(mux, grouproledelivery.NewHandler(ms, s.log))
-	channeldelivery.Register(mux, channeldelivery.NewHandler(ms, s.log).WithGroupBroadcaster(rtHub))
+	channeldelivery.Register(mux, channeldelivery.NewHandler(ms, s.log).WithGroupBroadcaster(broadcaster))
 	channelcategorydelivery.Register(mux, channelcategorydelivery.NewHandler(ms, s.log))
 	invitedelivery.Register(mux, invitedelivery.NewHandler(ms, s.log, s.cfg.WebOrigin, s.cfg.TurnstileVerifySecret()))
 	chatdelivery.Register(mux, chatdelivery.NewHandler(ms, s.log))

@@ -310,6 +310,8 @@ type ChannelBody struct {
 	RTCRegion             string                  `json:"rtc_region"`
 	CallerPermissions     []string                `json:"caller_permissions"`
 	DmPeerUserID          string                  `json:"dm_peer_user_id,omitempty"`
+	LastReadSeq           int64                   `json:"last_read_seq"`
+	UnreadCount           int64                   `json:"unread_count"`
 	LastMessage           *ChannelLastMessageBody `json:"last_message,omitempty"`
 }
 
@@ -816,6 +818,8 @@ func ChannelFromPB(c *userv1.ChannelSummary) ChannelBody {
 		RTCRegion:             c.GetRtcRegion(),
 		CallerPermissions:     callerPerms,
 		DmPeerUserID:          c.GetDmPeerUserId(),
+		LastReadSeq:           c.GetLastReadSeq(),
+		UnreadCount:           c.GetUnreadCount(),
 	}
 }
 

@@ -15,9 +15,10 @@ type ReplyPreviewBody struct {
 
 // ReactionSummaryBody aggregates reactions for one emoji on a message.
 type ReactionSummaryBody struct {
-	Emoji   string   `json:"emoji"`
-	Count   int32    `json:"count"`
-	UserIDs []string `json:"user_ids"`
+	Emoji       string   `json:"emoji"`
+	Count       int32    `json:"count"`
+	UserIDs     []string `json:"user_ids"`
+	ReactedByMe bool     `json:"reacted_by_me,omitempty"`
 }
 
 // MessageBody is one channel message in JSON.
@@ -31,6 +32,8 @@ type MessageBody struct {
 	Body              string                `json:"body"`
 	CreatedAt         string                `json:"created_at"`
 	EditedAt          string                `json:"edited_at,omitempty"`
+	UpdatedAt         string                `json:"updated_at,omitempty"`
+	DeletedAt         string                `json:"deleted_at,omitempty"`
 	IsPinned          bool                  `json:"is_pinned,omitempty"`
 	ReplyTo           *ReplyPreviewBody     `json:"reply_to,omitempty"`
 	Reactions         []ReactionSummaryBody `json:"reactions,omitempty"`
@@ -112,9 +115,10 @@ func ReactionsFromPB(reactions []*chatv1.MessageReactionSummary) []ReactionSumma
 	out := make([]ReactionSummaryBody, len(reactions))
 	for i, r := range reactions {
 		out[i] = ReactionSummaryBody{
-			Emoji:   r.GetEmoji(),
-			Count:   r.GetCount(),
-			UserIDs: r.GetUserIds(),
+			Emoji:       r.GetEmoji(),
+			Count:       r.GetCount(),
+			UserIDs:     r.GetUserIds(),
+			ReactedByMe: r.GetReactedByMe(),
 		}
 	}
 
@@ -147,6 +151,8 @@ func MessageFromPB(msg *chatv1.MessageSummary) MessageBody {
 		Body:              msg.GetBody(),
 		CreatedAt:         msg.GetCreatedAt(),
 		EditedAt:          msg.GetEditedAt(),
+		UpdatedAt:         msg.GetUpdatedAt(),
+		DeletedAt:         msg.GetDeletedAt(),
 		IsPinned:          msg.GetIsPinned(),
 		ReplyTo:           reply,
 		Reactions:         ReactionsFromPB(msg.GetReactions()),

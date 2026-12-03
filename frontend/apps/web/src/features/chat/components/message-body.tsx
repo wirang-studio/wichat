@@ -39,6 +39,7 @@ import {
 	mentionRoleIdFromHref,
 	mentionUserIdFromHref,
 } from "@/features/chat/lib/mention-markdown";
+import { useAuthorizedObjectUrl } from "@/hooks/use-authorized-object-url";
 import { resolvePublicObjectUrl } from "@/lib/public-object-url";
 import { cn } from "@/lib/utils";
 import { groupRolesQueryOpts } from "@/services/group-role/group-role.query";
@@ -179,7 +180,8 @@ const AttachmentPreview = memo(function AttachmentPreview({
 	onOpenLightbox,
 }: AttachmentPreviewProps) {
 	const { t } = useTranslation();
-	const resolvedUrl = resolvePublicObjectUrl(url);
+	const rawResolvedUrl = resolvePublicObjectUrl(url);
+	const resolvedUrl = useAuthorizedObjectUrl(rawResolvedUrl);
 	const isImage = isImageContentType(contentType);
 	const [dims, setDims] = useState<FittedImageDimensions | null>(
 		() => imageDimensionCache.get(resolvedUrl) ?? null,

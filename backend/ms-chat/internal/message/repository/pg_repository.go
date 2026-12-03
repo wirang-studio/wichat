@@ -11,12 +11,14 @@ import (
 	"github.com/wichat/wichat/backend/ms-chat/pkg/constants"
 	pgErr "github.com/wichat/wichat/backend/ms-chat/pkg/db"
 	"github.com/wichat/wichat/backend/ms-chat/pkg/token"
+	wicrypto "github.com/wichat/wichat/backend/wi-shared/crypto"
 	"github.com/wichat/wichat/backend/wi-shared/infra/logger"
 )
 
 // PgRepository persists channel messages and reactions.
 type PgRepository interface {
 	ListByChannel(ctx context.Context, channelID string, limit int, beforeChannelSeq, afterChannelSeq int64) ([]models.MessageWithAuthor, bool, error)
+	ListUpdatedAfter(ctx context.Context, channelID string, limit int, updatedAfter time.Time) ([]models.MessageWithAuthor, bool, error)
 	ListPinnedByChannel(ctx context.Context, channelID string) ([]models.MessageWithAuthor, error)
 	FindByPublicIDInChannel(ctx context.Context, channelID, publicID string) (models.MessageWithAuthor, error)
 	FindByClientMsgIDInChannel(ctx context.Context, channelID, authorID, clientMsgID string) (models.MessageWithAuthor, error)
@@ -33,12 +35,16 @@ type PgRepository interface {
 	SetPinnedWithOutbox(ctx context.Context, in *models.SetPinnedWithOutboxInput) (models.MessageWithAuthor, error)
 	FindLastMessageTimeByAuthor(ctx context.Context, channelID, authorID string) (*time.Time, error)
 	ListLatestByChannelPublicIDs(ctx context.Context, channelPublicIDs []string) ([]models.ChannelLastMessageRow, error)
+	InsertAttachment(ctx context.Context, att models.MessageAttachmentRow) error
+	ListOrphanAttachments(ctx context.Context, olderThan time.Time, limit int) ([]models.MessageAttachmentRow, error)
+	DeleteAttachmentByID(ctx context.Context, id string) error
 }
 
 type pgRepository struct {
 	db     *bun.DB
 	outbox outboxrepo.PgRepository
 	log    logger.Logger
+	kr     *wicrypto.Keyring
 }
 
 // NewPgRepository constructs a Postgres message store.
@@ -46,13 +52,39 @@ func NewPgRepository(db *bun.DB, outbox outboxrepo.PgRepository, log logger.Logg
 	return pgRepository{db: db, outbox: outbox, log: log}
 }
 
+// NewPgRepositoryWithKeyring constructs a Postgres message store with transparent AEAD encryption.
+func NewPgRepositoryWithKeyring(db *bun.DB, outbox outboxrepo.PgRepository, log logger.Logger, kr *wicrypto.Keyring) PgRepository {
+	return pgRepository{db: db, outbox: outbox, log: log, kr: kr}
+}
+
+func (r pgRepository) encryptBody(channelID, publicID, plaintext string) (string, error) {
+	if r.kr == nil || plaintext == "" {
+		return plaintext, nil
+	}
+	return r.kr.EncryptString(plaintext, "messages.body:"+channelID+":"+publicID)
+}
+
+func (r pgRepository) decryptBody(channelID, publicID, stored string) string {
+	if r.kr == nil || stored == "" {
+		return stored
+	}
+	plain, _, err := r.kr.DecryptOrPlaintext(stored, "messages.body:"+channelID+":"+publicID)
+	if err != nil {
+		if r.log != nil {
+			r.log.Error("message body decrypt failed", "channel_id", channelID, "message_id", publicID, "err", err)
+		}
+		return stored
+	}
+	return plain
+}
+
 func (r pgRepository) baseMessageSelect(rows *[]models.MessageListRow) *bun.SelectQuery {
 	return r.db.NewSelect().Model(rows).
-		ColumnExpr("m.id, m.public_id, m.channel_id, m.author_id, m.reply_to_id, m.channel_seq, m.body, m.created_at, m.edited_at, m.is_pinned, m.pinned_at, m.pinned_by").
-		ColumnExpr("u.display_name AS author_display_name, COALESCE(u.avatar_url, '') AS author_avatar_url").
-		ColumnExpr("rm.public_id AS reply_public_id, rm.author_id AS reply_author_id, ru.display_name AS reply_author_name, rm.body AS reply_body").
-		Join("JOIN users AS u ON u.id = m.author_id").
-		Join("LEFT JOIN messages AS rm ON rm.id = m.reply_to_id").
+		ColumnExpr("m.id, m.public_id, m.channel_id, COALESCE(m.author_id::text, '') AS author_id, m.client_msg_id, m.reply_to_id, m.channel_seq, m.body, m.created_at, m.edited_at, m.updated_at, m.deleted_at, m.is_pinned, m.pinned_at, m.pinned_by").
+		ColumnExpr("COALESCE(u.display_name, 'Deleted User') AS author_display_name, COALESCE(u.avatar_url, '') AS author_avatar_url").
+		ColumnExpr("rm.public_id AS reply_public_id, COALESCE(rm.author_id::text, '') AS reply_author_id, COALESCE(ru.display_name, 'Deleted User') AS reply_author_name, rm.body AS reply_body").
+		Join("LEFT JOIN users AS u ON u.id = m.author_id").
+		Join("LEFT JOIN messages AS rm ON rm.id = m.reply_to_id AND rm.deleted_at IS NULL").
 		Join("LEFT JOIN users AS ru ON ru.id = rm.author_id")
 }
 
@@ -111,7 +143,12 @@ func (r pgRepository) hydrateRows(ctx context.Context, rows []models.MessageList
 
 	out := make([]models.MessageWithAuthor, len(rows))
 	for i, row := range rows {
+		if row.ReplyPublicID != nil && *row.ReplyPublicID != "" && row.ReplyBody != nil && *row.ReplyBody != "" {
+			plainReply := r.decryptBody(row.ChannelID, *row.ReplyPublicID, *row.ReplyBody)
+			row.ReplyBody = &plainReply
+		}
 		item := row.ToMessageWithAuthor()
+		item.Body = r.decryptBody(item.ChannelID, item.PublicID, item.Body)
 		item.Reactions = reactionsMap[row.ID]
 		out[i] = item
 	}
@@ -131,7 +168,7 @@ func (r pgRepository) ListByChannel(
 
 	var rows []models.MessageListRow
 	q := r.baseMessageSelect(&rows).
-		Where("m.channel_id = ?", channelID).
+		Where("m.channel_id = ? AND m.deleted_at IS NULL", channelID).
 		OrderExpr("m.channel_seq DESC, m.id DESC").
 		Limit(int64(limit + 1))
 	if beforeChannelSeq > 0 {
@@ -167,7 +204,7 @@ func (r pgRepository) ListByChannel(
 func (r pgRepository) listAfterChannelSeq(ctx context.Context, channelID string, limit int, afterChannelSeq int64) ([]models.MessageWithAuthor, bool, error) {
 	var rows []models.MessageListRow
 	err := r.baseMessageSelect(&rows).
-		Where("m.channel_id = ? AND m.channel_seq > ?", channelID, afterChannelSeq).
+		Where("m.channel_id = ? AND m.deleted_at IS NULL AND m.channel_seq > ?", channelID, afterChannelSeq).
 		OrderExpr("m.channel_seq ASC, m.id ASC").
 		Limit(int64(limit + 1)).
 		Scan(ctx)
@@ -190,10 +227,36 @@ func (r pgRepository) listAfterChannelSeq(ctx context.Context, channelID string,
 	return hydrated, hasMore, nil
 }
 
+func (r pgRepository) ListUpdatedAfter(ctx context.Context, channelID string, limit int, updatedAfter time.Time) ([]models.MessageWithAuthor, bool, error) {
+	var rows []models.MessageListRow
+	err := r.baseMessageSelect(&rows).
+		Where("m.channel_id = ? AND m.updated_at > ?", channelID, updatedAfter).
+		OrderExpr("m.updated_at ASC, m.id ASC").
+		Limit(int64(limit + 1)).
+		Scan(ctx)
+	if err != nil {
+		r.logIfInfraErr("ListUpdatedAfter", err)
+
+		return nil, false, err
+	}
+
+	hasMore := len(rows) > limit
+	if hasMore {
+		rows = rows[:limit]
+	}
+
+	hydrated, err := r.hydrateRows(ctx, rows)
+	if err != nil {
+		return nil, false, err
+	}
+
+	return hydrated, hasMore, nil
+}
+
 func (r pgRepository) ListPinnedByChannel(ctx context.Context, channelID string) ([]models.MessageWithAuthor, error) {
 	var rows []models.MessageListRow
 	if err := r.baseMessageSelect(&rows).
-		Where("m.channel_id = ? AND m.is_pinned = true", channelID).
+		Where("m.channel_id = ? AND m.deleted_at IS NULL AND m.is_pinned = true", channelID).
 		OrderExpr("m.pinned_at DESC, m.created_at DESC").
 		Scan(ctx); err != nil {
 		r.logIfInfraErr("ListPinnedByChannel", err)
@@ -214,7 +277,7 @@ func (r pgRepository) ListPinnedByChannel(ctx context.Context, channelID string)
 func (r pgRepository) FindByPublicIDInChannel(ctx context.Context, channelID, publicID string) (models.MessageWithAuthor, error) {
 	var rows []models.MessageListRow
 	if err := r.baseMessageSelect(&rows).
-		Where("m.channel_id = ? AND m.public_id = ?", channelID, publicID).
+		Where("m.channel_id = ? AND m.public_id = ? AND m.deleted_at IS NULL", channelID, publicID).
 		Limit(1).
 		Scan(ctx); err != nil {
 		r.logIfInfraErr("FindByPublicIDInChannel", err)
@@ -238,7 +301,7 @@ func (r pgRepository) FindByPublicIDInChannel(ctx context.Context, channelID, pu
 func (r pgRepository) FindByClientMsgIDInChannel(ctx context.Context, channelID, authorID, clientMsgID string) (models.MessageWithAuthor, error) {
 	var rows []models.MessageListRow
 	err := r.baseMessageSelect(&rows).
-		Where("m.channel_id = ? AND m.author_id = ? AND m.client_msg_id = ?", channelID, authorID, clientMsgID).
+		Where("m.channel_id = ? AND m.author_id = ? AND m.client_msg_id = ? AND m.deleted_at IS NULL", channelID, authorID, clientMsgID).
 		Limit(1).
 		Scan(ctx)
 	if err != nil {
@@ -271,13 +334,19 @@ func (r pgRepository) Insert(ctx context.Context, channelID, authorID, body stri
 			return models.Message{}, err
 		}
 
+		storedBody, err := r.encryptBody(channelID, publicID, body)
+		if err != nil {
+			return models.Message{}, err
+		}
 		row := models.MessageRowFrom(models.Message{
 			ID: id, PublicID: publicID, ChannelID: channelID, AuthorID: authorID,
-			ReplyToID: replyToID, Body: body, CreatedAt: createdAt,
+			ReplyToID: replyToID, Body: storedBody, CreatedAt: createdAt,
 		})
 		_, err = r.db.NewInsert().Model(&row).Exec(ctx)
 		if err == nil {
-			return row.ToModel(), nil
+			msg := row.ToModel()
+			msg.Body = body
+			return msg, nil
 		}
 		if errors.Is(pgErr.MapUnique(err), constants.ErrConflict) {
 			continue
@@ -292,9 +361,13 @@ func (r pgRepository) Insert(ctx context.Context, channelID, authorID, body stri
 }
 
 func (r pgRepository) UpdateBody(ctx context.Context, channelID, publicID, authorID, body string, editedAt time.Time) (models.MessageWithAuthor, error) {
+	storedBody, err := r.encryptBody(channelID, publicID, body)
+	if err != nil {
+		return models.MessageWithAuthor{}, err
+	}
 	res, err := r.db.NewUpdate().
 		Model((*models.MessageRow)(nil)).
-		Set("body = ?", body).
+		Set("body = ?", storedBody).
 		Set("edited_at = ?", editedAt).
 		Where("channel_id = ? AND public_id = ? AND author_id = ?", channelID, publicID, authorID).
 		Exec(ctx)
@@ -315,12 +388,18 @@ func (r pgRepository) UpdateBodyWithOutbox(ctx context.Context, in *models.Updat
 		return models.MessageWithAuthor{}, errors.New("update message input required")
 	}
 
-	err := r.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+	storedBody, err := r.encryptBody(in.ChannelID, in.PublicID, in.Body)
+	if err != nil {
+		return models.MessageWithAuthor{}, err
+	}
+
+	err = r.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		res, err := tx.NewUpdate().
 			Model((*models.MessageRow)(nil)).
-			Set("body = ?", in.Body).
+			Set("body = ?", storedBody).
 			Set("edited_at = ?", in.EditedAt).
-			Where("channel_id = ? AND public_id = ? AND author_id = ?", in.ChannelID, in.PublicID, in.AuthorID).
+			Set("updated_at = ?", in.EditedAt).
+			Where("channel_id = ? AND public_id = ? AND author_id = ? AND deleted_at IS NULL", in.ChannelID, in.PublicID, in.AuthorID).
 			Exec(ctx)
 		if err != nil {
 			return err
@@ -380,10 +459,19 @@ func (r pgRepository) DeleteByPublicIDWithOutbox(ctx context.Context, in *models
 	}
 
 	err := r.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		res, err := tx.NewDelete().
+		deletedAt := in.DeletedAt
+		if deletedAt.IsZero() {
+			deletedAt = time.Now().UTC()
+		}
+		q := tx.NewUpdate().
 			Model((*models.MessageRow)(nil)).
-			Where("channel_id = ? AND public_id = ?", in.ChannelID, in.PublicID).
-			Exec(ctx)
+			Set("deleted_at = ?", deletedAt).
+			Set("updated_at = ?", deletedAt).
+			Where("channel_id = ? AND public_id = ? AND deleted_at IS NULL", in.ChannelID, in.PublicID)
+		if in.DeletedBy != "" {
+			q = q.Set("deleted_by = ?", in.DeletedBy)
+		}
+		res, err := q.Exec(ctx)
 		if err != nil {
 			return err
 		}
@@ -577,7 +665,8 @@ func (r pgRepository) SetPinnedWithOutbox(ctx context.Context, in *models.SetPin
 		q := tx.NewUpdate().
 			Model((*models.MessageRow)(nil)).
 			Set("is_pinned = ?", in.Pinned).
-			Where("channel_id = ? AND public_id = ?", in.ChannelID, in.PublicID)
+			Set("updated_at = ?", in.Now).
+			Where("channel_id = ? AND public_id = ? AND deleted_at IS NULL", in.ChannelID, in.PublicID)
 		if in.Pinned {
 			q = q.Set("pinned_at = ?", in.Now).Set("pinned_by = ?", in.UserID)
 		} else {
@@ -638,14 +727,43 @@ func (r pgRepository) InsertWithOutbox(ctx context.Context, in *models.InsertMes
 
 	var inserted models.Message
 	err := r.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		var mentionRows []models.MessageMentionRow
+		if len(in.MentionedUserIDs) > 0 {
+			var groupID string
+			if err := tx.NewSelect().TableExpr("channels").
+				ColumnExpr("group_id").
+				Where("id = ?", in.ChannelID).
+				Scan(ctx, &groupID); err != nil {
+				return err
+			}
+			mentionRows = make([]models.MessageMentionRow, 0, len(in.MentionedUserIDs))
+			for _, uid := range in.MentionedUserIDs {
+				if uid == "" || uid == in.AuthorID {
+					continue
+				}
+				mentionRows = append(mentionRows, models.MessageMentionRow{
+					MessageID:       in.ID,
+					GroupID:         groupID,
+					ChannelID:       in.ChannelID,
+					MentionedUserID: uid,
+					AuthorID:        in.AuthorID,
+					CreatedAt:       in.CreatedAt,
+				})
+			}
+		}
+
 		channelSeq, err := r.nextChannelSeq(ctx, tx, in.ChannelID)
 		if err != nil {
 			return err
 		}
 
+		storedBody, err := r.encryptBody(in.ChannelID, in.PublicID, in.Body)
+		if err != nil {
+			return err
+		}
 		row := models.MessageRowFrom(models.Message{
 			ID: in.ID, PublicID: in.PublicID, ChannelID: in.ChannelID, AuthorID: in.AuthorID,
-			ClientMsgID: in.ClientMsgID, ReplyToID: in.ReplyToID, ChannelSeq: channelSeq, Body: in.Body, CreatedAt: in.CreatedAt,
+			ClientMsgID: in.ClientMsgID, ReplyToID: in.ReplyToID, ChannelSeq: channelSeq, Body: storedBody, CreatedAt: in.CreatedAt,
 		})
 		if _, err := tx.NewInsert().Model(&row).Exec(ctx); err != nil {
 			return err
@@ -661,36 +779,14 @@ func (r pgRepository) InsertWithOutbox(ctx context.Context, in *models.InsertMes
 			return err
 		}
 
-		if len(in.MentionedUserIDs) > 0 {
-			var groupID string
-			if err := tx.NewSelect().TableExpr("channels").
-				ColumnExpr("group_id").
-				Where("id = ?", in.ChannelID).
-				Scan(ctx, &groupID); err != nil {
+		if len(mentionRows) > 0 {
+			if _, err := tx.NewInsert().Model(&mentionRows).Exec(ctx); err != nil {
 				return err
-			}
-			rows := make([]models.MessageMentionRow, 0, len(in.MentionedUserIDs))
-			for _, uid := range in.MentionedUserIDs {
-				if uid == "" || uid == in.AuthorID {
-					continue
-				}
-				rows = append(rows, models.MessageMentionRow{
-					MessageID:       in.ID,
-					GroupID:         groupID,
-					ChannelID:       in.ChannelID,
-					MentionedUserID: uid,
-					AuthorID:        in.AuthorID,
-					CreatedAt:       in.CreatedAt,
-				})
-			}
-			if len(rows) > 0 {
-				if _, err := tx.NewInsert().Model(&rows).Exec(ctx); err != nil {
-					return err
-				}
 			}
 		}
 
 		inserted = row.ToModel()
+		inserted.Body = in.Body
 
 		return nil
 	})
@@ -735,9 +831,9 @@ func (r pgRepository) ListLatestByChannelPublicIDs(ctx context.Context, channelP
 	var rows []models.ChannelLastMessageRow
 	err := r.db.NewSelect().
 		TableExpr("messages AS m").
-		ColumnExpr("DISTINCT ON (c.public_id) m.public_id, c.public_id AS channel_public_id, m.author_id::text AS sender_public_id, m.body, m.created_at").
+		ColumnExpr("DISTINCT ON (c.public_id) m.public_id, m.channel_id::text AS channel_id, c.public_id AS channel_public_id, COALESCE(m.author_id::text, '') AS sender_public_id, m.body, m.created_at").
 		Join("JOIN channels AS c ON c.id = m.channel_id").
-		Where("c.public_id IN (?)", bun.List(channelPublicIDs)).
+		Where("c.public_id IN (?) AND m.deleted_at IS NULL", bun.List(channelPublicIDs)).
 		OrderExpr("c.public_id, m.channel_seq DESC, m.id DESC").
 		Scan(ctx, &rows)
 	if err != nil {
@@ -746,5 +842,42 @@ func (r pgRepository) ListLatestByChannelPublicIDs(ctx context.Context, channelP
 		return nil, err
 	}
 
+	for i := range rows {
+		rows[i].Body = r.decryptBody(rows[i].ChannelID, rows[i].PublicID, rows[i].Body)
+	}
+
 	return rows, nil
+}
+
+func (r pgRepository) InsertAttachment(ctx context.Context, att models.MessageAttachmentRow) error {
+	_, err := r.db.NewInsert().Model(&att).Exec(ctx)
+	if err != nil {
+		r.logIfInfraErr("InsertAttachment", err)
+	}
+	return err
+}
+
+func (r pgRepository) ListOrphanAttachments(ctx context.Context, olderThan time.Time, limit int) ([]models.MessageAttachmentRow, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	var rows []models.MessageAttachmentRow
+	err := r.db.NewSelect().Model(&rows).
+		Where("message_id IS NULL AND created_at < ?", olderThan).
+		OrderExpr("created_at ASC").
+		Limit(int64(limit)).
+		Scan(ctx)
+	if err != nil {
+		r.logIfInfraErr("ListOrphanAttachments", err)
+		return nil, err
+	}
+	return rows, nil
+}
+
+func (r pgRepository) DeleteAttachmentByID(ctx context.Context, id string) error {
+	_, err := r.db.NewDelete().Model((*models.MessageAttachmentRow)(nil)).Where("id = ?", id).Exec(ctx)
+	if err != nil {
+		r.logIfInfraErr("DeleteAttachmentByID", err)
+	}
+	return err
 }

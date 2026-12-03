@@ -30,6 +30,8 @@ service ChannelService {
   rpc AssertGroupChannelAccess(AssertGroupChannelAccessRequest) returns (AssertGroupChannelAccessResponse);
   // EnsureGroupDmChannel returns an existing or new DM channel between the caller and peer in a group.
   rpc EnsureGroupDmChannel(EnsureGroupDmChannelRequest) returns (EnsureGroupDmChannelResponse);
+  // MarkChannelRead advances the caller's read cursor for a channel.
+  rpc MarkChannelRead(MarkChannelReadRequest) returns (MarkChannelReadResponse);
 }
 
 // ChannelSummary is channel metadata for the sidebar.
@@ -71,6 +73,10 @@ message ChannelSummary {
   repeated string caller_permissions = 20;
   // Other participant when type is dm (internal user id); empty otherwise.
   string dm_peer_user_id = 21;
+  // Last message sequence read by the authenticated caller.
+  int64 last_read_seq = 24;
+  // Number of unread messages for the authenticated caller.
+  int64 unread_count = 25;
 }
 
 message ListGroupChannelsRequest {
@@ -199,6 +205,9 @@ message AssertGroupChannelAccessResponse {
   string channel_type = 4;
   int32 slowmode_seconds = 5;
   string content_visibility = 6;
+  bool is_private = 7;
+  string user_display_name = 8;
+  string user_avatar_url = 9;
 }
 
 message EnsureGroupDmChannelRequest {
@@ -210,5 +219,16 @@ message EnsureGroupDmChannelRequest {
 message EnsureGroupDmChannelResponse {
   ChannelSummary channel = 1;
   bool created = 2;
+}
+
+message MarkChannelReadRequest {
+  string access_token = 1;
+  string group_id = 2;
+  string channel_id = 3;
+  int64 last_read_seq = 4;
+}
+
+message MarkChannelReadResponse {
+  int64 last_read_seq = 1;
 }
 

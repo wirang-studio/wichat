@@ -6,16 +6,13 @@
 # gateway fails Validate at startup (see backend/api-gateway/.env.example).
 # Env comes from the CD-written backend/api-gateway/.env (Vault:
 # wistudio/wichat/wichat-api-gateway). Run from the repo root on wistudio:
-#   API_GATEWAY_IMAGE=wichat/api-gateway:<sha> docker compose -f deploy/compose/api-gateway.yml up -d --wait
-# Port 3000 is bound to 127.0.0.1 only: public exposure is via the reverse
-# proxy / domain (https://wichat.my.id -> FE, gateway.wichat.my.id ->
-# gateway), never by binding 0.0.0.0.
-# The host port stays on purpose: port 3000 is the reverse-proxy entry
-# point, so a second gateway container cannot bind it — the gateway keeps
-# the stop-then-start deploy (see deploy/scripts/cd-production.sh) and
-# does NOT use the rolling swap in deploy/scripts/rolling-swap.sh. Its
-# deploy gap is covered by the gateway retry backoff (wi-shared) and the
-# frontend transient-error handling instead.
+#   docker compose -f deploy/compose/api-gateway.yml up -d api-gateway-proxy
+#   source deploy/scripts/rolling-swap.sh && rolling_swap deploy/compose/api-gateway.yml api-gateway "API_GATEWAY_IMAGE=wichat/api-gateway:<sha>" http
+# Port 3000 is bound to 127.0.0.1 on api-gateway-proxy only: public exposure
+# is via the reverse proxy / domain (https://wichat.my.id -> FE,
+# gateway.wichat.my.id -> gateway), never by binding 0.0.0.0.
+# Keeping host port 3000 on api-gateway-proxy allows api-gateway itself to
+# scale to 2 during rolling-swap without port conflicts.
 name: wichat
 
 services:
@@ -26,6 +23,13 @@ services:
       dockerfile: api-gateway/Dockerfile
     env_file:
       - ../../backend/api-gateway/.env
+    restart: unless-stopped
+
+  api-gateway-proxy:
+    image: caddy:2-alpine
+    command: caddy reverse-proxy --from http://:3000 --to http://api-gateway:3000
     ports:
       - "127.0.0.1:3000:3000"
+    depends_on:
+      - api-gateway
     restart: unless-stopped

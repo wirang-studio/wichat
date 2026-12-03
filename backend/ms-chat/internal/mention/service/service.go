@@ -116,34 +116,26 @@ func (s service) ListGroupMentions(
 	if err != nil {
 		return nil, "", err
 	}
-
-	fetchLimit := limit * 3
-	if fetchLimit > 150 {
-		fetchLimit = 150
+	if len(allowed) == 0 {
+		return []models.GroupMentionHit{}, "", nil
+	}
+	allowedIDs := make([]string, 0, len(allowed))
+	for id := range allowed {
+		allowedIDs = append(allowedIDs, id)
 	}
 
-	raw, err := s.mentions.ListForMentionedUser(
+	hits, err := s.mentions.ListForMentionedUser(
 		ctx,
 		groupInternalID,
 		userInternalID,
-		fetchLimit,
+		allowedIDs,
+		limit,
 		cursor,
 		channelKind,
 		unreadOnly,
 	)
 	if err != nil {
 		return nil, "", err
-	}
-
-	hits := make([]models.GroupMentionHit, 0, limit)
-	for _, h := range raw {
-		if _, ok := allowed[h.ChannelID]; !ok {
-			continue
-		}
-		hits = append(hits, h)
-		if len(hits) >= limit {
-			break
-		}
 	}
 
 	var nextCursor string
@@ -175,17 +167,17 @@ func (s service) CountGroupMentionsUnread(ctx context.Context, accessToken, grou
 		return 0, nil
 	}
 
-	count, err := s.mentions.CountUnread(ctx, groupInternalID, userInternalID)
-	if err != nil {
-		return 0, err
-	}
-
 	allowed, err := channelacl.AllowedIDs(ctx, s.channel, accessToken, groupPublicID)
 	if err != nil {
 		return 0, err
 	}
+	if len(allowed) == 0 {
+		return 0, nil
+	}
+	allowedIDs := make([]string, 0, len(allowed))
+	for id := range allowed {
+		allowedIDs = append(allowedIDs, id)
+	}
 
-	// ponytail: exact ACL-unread count needs join; over-count is safe for badge when channel revoked
-	_ = allowed
-	return count, nil
+	return s.mentions.CountUnread(ctx, groupInternalID, userInternalID, allowedIDs)
 }

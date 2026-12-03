@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	authHttp "github.com/wichat/wichat/backend/api-gateway/pkg/auth-http"
 	chatHttp "github.com/wichat/wichat/backend/api-gateway/pkg/chat-http"
@@ -51,6 +52,14 @@ func (h handler) ListChannelMessages(w http.ResponseWriter, r *http.Request) {
 		afterChannelSeq = parsed
 	}
 
+	updatedAfter := strings.TrimSpace(r.URL.Query().Get("updated_after"))
+	if updatedAfter != "" {
+		if _, err := time.Parse(time.RFC3339Nano, updatedAfter); err != nil {
+			authHttp.WriteOutbound(w, r, h.log, exception.InvalidInput(exception.MsgInvalidInput, map[string]any{"field": "updated_after"}))
+			return
+		}
+	}
+
 	out, err := h.ms.Chat.GRPC.Message.ListChannelMessages(r.Context(), &chatv1.ListChannelMessagesRequest{
 		AccessToken:      token,
 		GroupId:          groupID,
@@ -58,6 +67,7 @@ func (h handler) ListChannelMessages(w http.ResponseWriter, r *http.Request) {
 		Limit:            limit,
 		BeforeChannelSeq: beforeChannelSeq,
 		AfterChannelSeq:  afterChannelSeq,
+		UpdatedAfter:     updatedAfter,
 	})
 	if err != nil {
 		authHttp.WriteOutbound(w, r, h.log, err)
@@ -241,10 +251,15 @@ func (h handler) UploadChannelAttachment(w http.ResponseWriter, r *http.Request)
 	}
 
 	r.Body = http.MaxBytesReader(w, r.Body, maxAttachmentUploadBytes+maxMultipartOverhead)
-	if err := r.ParseMultipartForm(maxAttachmentUploadBytes); err != nil {
+	if err := r.ParseMultipartForm(1 << 20); err != nil {
 		authHttp.WriteOutbound(w, r, h.log, exception.InvalidInput(exception.MsgInvalidInput, map[string]any{"field": "file"}))
 		return
 	}
+	defer func() {
+		if r.MultipartForm != nil {
+			_ = r.MultipartForm.RemoveAll()
+		}
+	}()
 
 	file, header, err := r.FormFile("file")
 	if err != nil {

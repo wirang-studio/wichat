@@ -22,13 +22,14 @@ type PgRepository interface {
 	ListForMentionedUser(
 		ctx context.Context,
 		groupID, mentionedUserID string,
+		allowedChannelPublicIDs []string,
 		limit int,
 		cursor time.Time,
 		channelKind string,
 		unreadOnly bool,
 	) ([]models.GroupMentionHit, error)
 	MarkRead(ctx context.Context, groupID, mentionedUserID string, messagePublicIDs []string, at time.Time) error
-	CountUnread(ctx context.Context, groupID, mentionedUserID string) (int, error)
+	CountUnread(ctx context.Context, groupID, mentionedUserID string, allowedChannelPublicIDs []string) (int, error)
 	MentionedPublicUserIDsByMessageIDs(ctx context.Context, messageInternalIDs []string) (map[string][]string, error)
 }
 
@@ -107,11 +108,15 @@ func (r pgRepository) LookupUserInternalID(ctx context.Context, userID string) (
 func (r pgRepository) ListForMentionedUser(
 	ctx context.Context,
 	groupID, mentionedUserID string,
+	allowedChannelPublicIDs []string,
 	limit int,
 	cursor time.Time,
 	channelKind string,
 	unreadOnly bool,
 ) ([]models.GroupMentionHit, error) {
+	if len(allowedChannelPublicIDs) == 0 {
+		return nil, nil
+	}
 	if limit <= 0 {
 		limit = constants.DefaultMentionListLimit
 	}
@@ -137,16 +142,18 @@ func (r pgRepository) ListForMentionedUser(
 		ColumnExpr("c.public_id AS channel_public_id").
 		ColumnExpr("c.name AS channel_name").
 		ColumnExpr("c.type AS channel_type").
-		ColumnExpr("u.display_name AS author_name").
+		ColumnExpr("COALESCE(u.display_name, 'Deleted User') AS author_name").
 		ColumnExpr("m.body AS body").
 		ColumnExpr("mm.created_at AS created_at").
 		ColumnExpr("mm.read_at AS read_at").
 		Join("JOIN messages AS m ON m.id = mm.message_id").
 		Join("JOIN channels AS c ON c.id = mm.channel_id").
-		Join("JOIN users AS u ON u.id = m.author_id").
+		Join("LEFT JOIN users AS u ON u.id = m.author_id").
 		Where("mm.group_id = ?", groupID).
 		Where("mm.mentioned_user_id = ?", mentionedUserID).
-		Where("m.author_id <> mm.mentioned_user_id").
+		Where("c.public_id = ANY(?)", pgdialect.Array(allowedChannelPublicIDs)).
+		Where("m.deleted_at IS NULL").
+		Where("m.author_id IS DISTINCT FROM mm.mentioned_user_id").
 		OrderExpr("mm.created_at DESC").
 		Limit(int64(limit))
 
@@ -222,14 +229,20 @@ func (r pgRepository) MarkRead(
 	return err
 }
 
-func (r pgRepository) CountUnread(ctx context.Context, groupID, mentionedUserID string) (int, error) {
+func (r pgRepository) CountUnread(ctx context.Context, groupID, mentionedUserID string, allowedChannelPublicIDs []string) (int, error) {
+	if len(allowedChannelPublicIDs) == 0 {
+		return 0, nil
+	}
 	count, err := r.db.NewSelect().
 		TableExpr("message_mentions AS mm").
 		ColumnExpr("count(*)").
 		Join("JOIN messages AS m ON m.id = mm.message_id").
+		Join("JOIN channels AS c ON c.id = mm.channel_id").
 		Where("mm.group_id = ?", groupID).
 		Where("mm.mentioned_user_id = ?", mentionedUserID).
-		Where("m.author_id <> mm.mentioned_user_id").
+		Where("c.public_id = ANY(?)", pgdialect.Array(allowedChannelPublicIDs)).
+		Where("m.deleted_at IS NULL").
+		Where("m.author_id IS DISTINCT FROM mm.mentioned_user_id").
 		Where("mm.read_at IS NULL").
 		Count(ctx)
 	if err != nil {

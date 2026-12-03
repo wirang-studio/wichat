@@ -4,6 +4,8 @@ import {
 	CreateGroupChannelResponseSchema,
 	EnsureGroupDmRequestSchema,
 	EnsureGroupDmResponseSchema,
+	MarkChannelReadRequestSchema,
+	MarkChannelReadResponseSchema,
 	ReorderGroupChannelsRequestSchema,
 	UpdateGroupChannelRequestSchema,
 	UpdateGroupChannelResponseSchema,
@@ -121,4 +123,15 @@ export async function reorderGroupChannels(
 		sidebar_section: payload.sidebarSection,
 	});
 	return api.put(`/groups/${encodeURIComponent(groupId)}/channels/order`, OkSchema, body);
+}
+
+export async function markChannelRead(groupId: string, channelId: string, lastReadSeq?: number) {
+	const body = MarkChannelReadRequestSchema.parse(
+		lastReadSeq !== undefined ? { last_read_seq: lastReadSeq } : {},
+	);
+	return api.post(
+		`/groups/${encodeURIComponent(groupId)}/channels/${encodeURIComponent(channelId)}/read`,
+		MarkChannelReadResponseSchema,
+		body,
+	);
 }

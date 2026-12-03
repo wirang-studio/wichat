@@ -2,7 +2,6 @@ package config
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
 	sharedconfig "github.com/wichat/wichat/backend/wi-shared/config"
@@ -91,10 +90,10 @@ func Load(envFile string) (Config, error) {
 		return Config{}, err
 	}
 
-	if strings.TrimSpace(cfg.InstanceID) == "" || cfg.InstanceID == "local" {
-		if host, err := os.Hostname(); err == nil && strings.TrimSpace(host) != "" {
-			cfg.InstanceID = host
-		}
+	// Preserve explicit or default "local" InstanceID unless empty, so container
+	// recreates do not churn ephemeral Kafka consumer group IDs.
+	if strings.TrimSpace(cfg.InstanceID) == "" {
+		cfg.InstanceID = "local"
 	}
 
 	return cfg, nil
@@ -215,8 +214,8 @@ func (c Config) RealtimeKafkaGroupID() string {
 		prefix = "api-gateway-realtime"
 	}
 	instance := strings.TrimSpace(c.InstanceID)
-	if instance == "" {
-		instance = "unknown"
+	if instance == "" || instance == "local" {
+		instance = "primary"
 	}
 	return fmt.Sprintf("%s-%s", prefix, instance)
 }

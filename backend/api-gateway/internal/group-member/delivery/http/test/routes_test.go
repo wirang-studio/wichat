@@ -18,6 +18,9 @@ func (groupMemberRouteStub) BanGroupMembers(http.ResponseWriter, *http.Request) 
 func (groupMemberRouteStub) ListGroupBans(http.ResponseWriter, *http.Request)      {}
 func (groupMemberRouteStub) UnbanGroupMember(http.ResponseWriter, *http.Request)   {}
 func (groupMemberRouteStub) TimeoutGroupMember(http.ResponseWriter, *http.Request) {}
+func (s groupMemberRouteStub) WithRealtimeRevoker(groupmemberhttp.RealtimeRevoker) groupmemberhttp.Handler {
+	return s
+}
 
 func TestRegisterMountsGroupMemberRoutes(t *testing.T) {
 	mux := http.NewServeMux()

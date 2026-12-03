@@ -49,6 +49,15 @@ type subscribeDeniedEvent struct {
 	Code      string `json:"code"`
 }
 
+type typingStartedEvent struct {
+	Type      string `json:"type"`
+	GroupID   string `json:"group_id"`
+	ChannelID string `json:"channel_id"`
+	UserID    string `json:"user_id"`
+}
+
+const typingThrottleInterval = 2 * time.Second
+
 func (h Handler) writeSubscribeDenied(ctx context.Context, conn *websocket.Conn, scope, groupID, channelID, code string) {
 	payload, err := json.Marshal(subscribeDeniedEvent{
 		Type:      "subscribe.denied",
@@ -175,6 +184,9 @@ func (h Handler) Realtime(w http.ResponseWriter, r *http.Request) {
 	var subMu sync.Mutex
 	var subCancel context.CancelFunc
 	var groupSubCancel context.CancelFunc
+	var subscribedGroupID string
+	var subscribedChannelID string
+	var lastTypingAt time.Time
 
 	for {
 		_, data, err := conn.Read(connCtx)
@@ -266,9 +278,15 @@ func (h Handler) Realtime(w http.ResponseWriter, r *http.Request) {
 				if utils.IsClientCanceled(err) {
 					continue
 				}
-				if st, ok := status.FromError(err); ok && st.Code() == codes.PermissionDenied {
-					h.log.Info("realtime subscribe channel denied", "group_id", groupID, "channel_id", channelID)
-					h.writeSubscribeDenied(connCtx, conn, "channel", groupID, channelID, "forbidden")
+				if st, ok := status.FromError(err); ok {
+					switch st.Code() {
+					case codes.PermissionDenied:
+						h.log.Info("realtime subscribe channel denied", "group_id", groupID, "channel_id", channelID)
+						h.writeSubscribeDenied(connCtx, conn, "channel", groupID, channelID, "forbidden")
+					case codes.Unauthenticated:
+						h.log.Info("realtime subscribe channel unauthenticated", "group_id", groupID, "channel_id", channelID)
+						h.writeSubscribeDenied(connCtx, conn, "channel", groupID, channelID, "unauthenticated")
+					}
 				}
 				continue
 			}
@@ -279,9 +297,45 @@ func (h Handler) Realtime(w http.ResponseWriter, r *http.Request) {
 			}
 			fanoutCtx, fanoutStop := context.WithCancel(connCtx)
 			subCancel = fanoutStop
+			subscribedGroupID = groupID
+			subscribedChannelID = channelID
 			subMu.Unlock()
 
 			go h.hub.Subscribe(fanoutCtx, conn, groupID, channelID)
+
+		case "typing.start":
+			groupID := strings.ToLower(strings.TrimSpace(msg.GroupID))
+			channelID := strings.ToLower(strings.TrimSpace(msg.ChannelID))
+			if !publicEntityID.MatchString(groupID) || !publicEntityID.MatchString(channelID) {
+				continue
+			}
+			userIDMu.Lock()
+			uid := authedUserID
+			userIDMu.Unlock()
+			if uid == "" {
+				continue
+			}
+			now := time.Now()
+			subMu.Lock()
+			allowed := subscribedGroupID == groupID && subscribedChannelID == channelID
+			throttled := !lastTypingAt.IsZero() && now.Sub(lastTypingAt) < typingThrottleInterval
+			if allowed && !throttled {
+				lastTypingAt = now
+			}
+			subMu.Unlock()
+			if !allowed || throttled {
+				continue
+			}
+			payload, mErr := json.Marshal(typingStartedEvent{
+				Type:      "typing.start",
+				GroupID:   groupID,
+				ChannelID: channelID,
+				UserID:    uid,
+			})
+			if mErr != nil {
+				continue
+			}
+			_ = h.hub.Deliver(groupID, channelID, payload)
 		}
 	}
 }

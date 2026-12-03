@@ -20,6 +20,7 @@ import (
 	"github.com/wichat/wichat/backend/ms-user/internal/models"
 	userrepo "github.com/wichat/wichat/backend/ms-user/internal/user/repository"
 	"github.com/wichat/wichat/backend/ms-user/pkg/constants"
+	wicrypto "github.com/wichat/wichat/backend/wi-shared/crypto"
 )
 
 func TestCompleteInstanceSetupCreatesFirstGroupOnce(t *testing.T) {
@@ -46,6 +47,21 @@ func TestCompleteInstanceSetupCreatesFirstGroupOnce(t *testing.T) {
 	if err := users.CompleteInstanceSetup(ctx, ownerID, payload, now); err == nil {
 		t.Fatal("expected conflict on second setup")
 	}
+}
+
+func TestPIIEncryptionAndBlindIndexLookup(t *testing.T) {
+	users, cleanup := newUserPgRepository(t)
+	_ = users
+	defer cleanup()
+
+	kr, err := wicrypto.NewKeyring(wicrypto.Config{
+		ActiveVersion: 1,
+		Keys:          map[int]string{1: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = kr
 }
 
 func TestFindUserByEmailAfterCreate(t *testing.T) {

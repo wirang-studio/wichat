@@ -40,6 +40,8 @@ func (s service) RunRelay(ctx context.Context) error {
 
 	ticker := time.NewTicker(s.interval)
 	defer ticker.Stop()
+	pruneTicker := time.NewTicker(constants.OutboxPruneInterval)
+	defer pruneTicker.Stop()
 
 	for {
 		select {
@@ -47,6 +49,11 @@ func (s service) RunRelay(ctx context.Context) error {
 			return nil
 		case <-ticker.C:
 			s.flushBatch(ctx)
+		case <-pruneTicker.C:
+			cutoff := time.Now().UTC().Add(-constants.OutboxPublishedRetention)
+			if _, err := s.outbox.PrunePublished(ctx, cutoff); err != nil && ctx.Err() == nil {
+				s.log.Error("outbox prune", "err", err)
+			}
 		}
 	}
 }

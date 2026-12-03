@@ -155,6 +155,29 @@ func TestServeFilePrivateKeyRequiresVerifiedToken(t *testing.T) {
 	if got := rec.Header().Get("Cache-Control"); got != "private, no-store" {
 		t.Fatalf("cache-control %q", got)
 	}
+
+	// Channel attachments must also require auth and never be public-cached.
+	req = httptest.NewRequest(http.MethodGet, "/files/wichat-public/channels/c1/attachments/a1/secret.pdf", nil)
+	req.SetPathValue("bucket", "wichat-public")
+	req.SetPathValue("key", "channels/c1/attachments/a1/secret.pdf")
+	rec = httptest.NewRecorder()
+	h.ServeFile(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("channel attachment without token: status %d, want 401", rec.Code)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/files/wichat-public/channels/c1/attachments/a1/secret.pdf", nil)
+	req.Header.Set("Authorization", "Bearer good-token")
+	req.SetPathValue("bucket", "wichat-public")
+	req.SetPathValue("key", "channels/c1/attachments/a1/secret.pdf")
+	rec = httptest.NewRecorder()
+	h.ServeFile(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("channel attachment with token: status %d: %s", rec.Code, rec.Body.String())
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "private, no-store" {
+		t.Fatalf("channel attachment cache-control %q", got)
+	}
 }
 
 func TestServeFileMissingAndDisabled(t *testing.T) {

@@ -15,6 +15,7 @@ export type ChannelMessageReaction = {
 
 export type ChannelMessage = {
 	id: string;
+	channelSeq?: number;
 	clientMsgId?: string;
 	authorId: string;
 	authorDisplayName: string;
@@ -30,6 +31,7 @@ export type ChannelMessage = {
 	reactions?: ChannelMessageReaction[];
 	timeLabel?: string;
 	mentionedUserIds?: string[];
+	deliveryStatus?: "sending" | "failed";
 };
 
 export function appendOrUpdateInfiniteChannelMessage(
@@ -240,6 +242,24 @@ export function removeInfiniteChannelMessage(
 		pages: prev.pages.map((page) => ({
 			...page,
 			messages: page.messages.filter((m) => m.id !== messageId),
+		})),
+	};
+}
+
+export function markInfiniteChannelMessageFailed(
+	prev: InfiniteData<MessagesList> | undefined,
+	messageId: string,
+): InfiniteData<MessagesList> | undefined {
+	if (!prev || !prev.pages) {
+		return prev;
+	}
+	return {
+		...prev,
+		pages: prev.pages.map((page) => ({
+			...page,
+			messages: page.messages.map((m) =>
+				m.id === messageId ? { ...m, delivery_status: "failed" as const } : m,
+			),
 		})),
 	};
 }

@@ -20,6 +20,9 @@ type EventOutboxTable struct {
 	PublishedAt     *time.Time      `bun:"published_at"`
 	PublishAttempts int             `bun:"publish_attempts,notnull"`
 	LastError       *string         `bun:"last_error"`
+	NextAttemptAt   time.Time       `bun:"next_attempt_at,notnull"`
+	LockedUntil     *time.Time      `bun:"locked_until"`
+	DeadLetteredAt  *time.Time      `bun:"dead_lettered_at"`
 }
 
 // EventOutboxRowFromInsert builds a bun row from a domain insert DTO.

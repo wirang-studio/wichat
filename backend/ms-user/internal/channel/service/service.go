@@ -18,6 +18,7 @@ import (
 	"github.com/wichat/wichat/backend/ms-user/internal/models"
 	"github.com/wichat/wichat/backend/ms-user/pkg/access"
 	"github.com/wichat/wichat/backend/ms-user/pkg/constants"
+	"github.com/wichat/wichat/backend/ms-user/pkg/ttlcache"
 	"github.com/wichat/wichat/backend/ms-user/pkg/validator"
 	"github.com/wichat/wichat/backend/wi-shared/exception"
 	"github.com/wichat/wichat/backend/wi-shared/infra/logger"
@@ -36,10 +37,14 @@ type Service interface {
 	ReorderGroupChannels(ctx context.Context, accessToken, groupPublicID, sidebarSection, categoryPublicID string, channelPublicIDs []string) error
 	AssertGroupChannelAccess(ctx context.Context, accessToken, groupPublicID, channelPublicID string) (models.ChannelAccess, error)
 	EnsureGroupDmChannel(ctx context.Context, accessToken, groupPublicID, peerUserID string) (models.PublicChannel, bool, error)
+	MarkChannelRead(ctx context.Context, accessToken, groupPublicID, channelPublicID string, lastReadSeq int64) (int64, error)
 	SeedDefaultChannels(ctx context.Context, groupID, ownerUserID string, createdAt time.Time) error
 	SeedDefaultChannelsWithTemplate(ctx context.Context, groupID, ownerUserID, template string, createdAt time.Time) error
 	WithGroupActivityLog(r groupactivitysvc.Recorder) Service
+	WithAccessCache(c *ttlcache.Cache[string, models.ChannelAccess]) Service
 }
+
+const channelAccessCacheTTL = 5 * time.Second
 
 type service struct {
 	channels      channelrepo.PgRepository
@@ -49,6 +54,7 @@ type service struct {
 	roles         grouprolerepo.PgRepository
 	sessions      authrepo.SessionRepository
 	groupActivity groupactivitysvc.Recorder
+	accessCache   *ttlcache.Cache[string, models.ChannelAccess]
 	secret        []byte
 	log           logger.Logger
 	now           func() time.Time
@@ -83,6 +89,11 @@ func NewService(
 
 func (s service) WithGroupActivityLog(r groupactivitysvc.Recorder) Service {
 	s.groupActivity = r
+	return s
+}
+
+func (s service) WithAccessCache(c *ttlcache.Cache[string, models.ChannelAccess]) Service {
+	s.accessCache = c
 	return s
 }
 
@@ -316,6 +327,11 @@ func (s service) ListGroupChannels(ctx context.Context, accessToken, groupPublic
 		return nil, nil, err
 	}
 
+	readStates, err := s.channels.ReadStatesForUser(ctx, group.ID, userID)
+	if err != nil {
+		return nil, nil, err
+	}
+
 	outChannels := make([]models.PublicChannel, 0, len(channels))
 	for _, ch := range channels {
 		if ch.Type == constants.ChannelKindDM {
@@ -324,6 +340,10 @@ func (s service) ListGroupChannels(ctx context.Context, accessToken, groupPublic
 			}
 			pub := ch.Public()
 			pub.DmPeerUserID = dmPeers[ch.ID]
+			pub.LastReadSeq = readStates[ch.ID]
+			if ch.MessageSeq > pub.LastReadSeq {
+				pub.UnreadCount = ch.MessageSeq - pub.LastReadSeq
+			}
 			if bypass || s.roles == nil {
 				pub.CallerPermissions = append([]string(nil), constants.AllKnownPermissions...)
 			} else {
@@ -336,6 +356,10 @@ func (s service) ListGroupChannels(ctx context.Context, accessToken, groupPublic
 			continue
 		}
 		pub := ch.Public()
+		pub.LastReadSeq = readStates[ch.ID]
+		if ch.MessageSeq > pub.LastReadSeq {
+			pub.UnreadCount = ch.MessageSeq - pub.LastReadSeq
+		}
 		if bypass || s.roles == nil {
 			pub.CallerPermissions = append([]string(nil), constants.AllKnownPermissions...)
 			outChannels = append(outChannels, pub)
@@ -483,6 +507,7 @@ func (s service) UpdateGroupChannel(
 		return models.PublicChannel{}, err
 	}
 
+	s.accessCache.Clear()
 	s.recordGroupActivity(ctx, models.GroupActivityLogEntry{
 		GroupID:    group.ID,
 		ActorID:    userID,
@@ -517,6 +542,7 @@ func (s service) DeleteGroupChannel(
 		return err
 	}
 
+	s.accessCache.Clear()
 	s.recordGroupActivity(ctx, models.GroupActivityLogEntry{
 		GroupID:    group.ID,
 		ActorID:    userID,
@@ -624,6 +650,7 @@ func (s service) UpsertChannelPermission(
 		Metadata:   map[string]any{"target_type": tType, "target_id": tID},
 	})
 
+	s.accessCache.Clear()
 	return override, nil
 }
 
@@ -660,6 +687,7 @@ func (s service) DeleteChannelPermission(
 		Metadata:   map[string]any{"target_type": tType, "target_id": tID},
 	})
 
+	s.accessCache.Clear()
 	return nil
 }
 
@@ -685,6 +713,7 @@ func (s service) SyncChannelPermissions(
 		return models.PublicChannel{}, err
 	}
 
+	s.accessCache.Clear()
 	s.recordGroupActivity(ctx, models.GroupActivityLogEntry{
 		GroupID:    group.ID,
 		ActorID:    userID,
@@ -892,6 +921,20 @@ func (s service) AssertGroupChannelAccess(ctx context.Context, accessToken, grou
 		return models.ChannelAccess{}, err
 	}
 
+	cacheKey := userID + ":" + groupID + ":" + channelID
+	if cached, ok := s.accessCache.Get(cacheKey); ok {
+		return cached, nil
+	}
+
+	res, err := s.computeGroupChannelAccess(ctx, userID, groupID, channelID)
+	if err != nil {
+		return models.ChannelAccess{}, err
+	}
+	s.accessCache.Set(cacheKey, res, channelAccessCacheTTL)
+	return res, nil
+}
+
+func (s service) computeGroupChannelAccess(ctx context.Context, userID, groupID, channelID string) (models.ChannelAccess, error) {
 	group, err := s.groups.FindGroupByPublicID(ctx, groupID)
 	if err != nil {
 		if errors.Is(err, constants.ErrNotFound) {
@@ -945,6 +988,7 @@ func (s service) AssertGroupChannelAccess(ctx context.Context, accessToken, grou
 			dmPerms = append([]string(nil), constants.AllKnownPermissions...)
 		}
 
+		displayName, avatarURL, _ := s.channels.UserProfileByID(ctx, userID)
 		pub := ch.Public()
 		return models.ChannelAccess{
 			ChannelID:         ch.ID,
@@ -953,9 +997,13 @@ func (s service) AssertGroupChannelAccess(ctx context.Context, accessToken, grou
 			ChannelType:       pub.Type,
 			SlowmodeSeconds:   pub.SlowmodeSeconds,
 			ContentVisibility: pub.ContentVisibility,
+			IsPrivate:         true,
+			UserDisplayName:   displayName,
+			UserAvatarURL:     avatarURL,
 		}, nil
 	}
 
+	isPrivate := ch.IsPrivate
 	var perms []string
 	if member.Role == constants.GroupRoleOwner {
 		perms = append([]string(nil), constants.AllKnownPermissions...)
@@ -984,6 +1032,9 @@ func (s service) AssertGroupChannelAccess(ctx context.Context, accessToken, grou
 					}
 				}
 				if cat != nil {
+					if cat.IsPrivate {
+						isPrivate = true
+					}
 					allOverrides, err := s.categories.ListGroupCategoryPermissionOverrides(ctx, group.ID)
 					if err != nil {
 						return models.ChannelAccess{}, err
@@ -1030,6 +1081,7 @@ func (s service) AssertGroupChannelAccess(ctx context.Context, accessToken, grou
 		}
 	}
 
+	displayName, avatarURL, _ := s.channels.UserProfileByID(ctx, userID)
 	pub := ch.Public()
 	return models.ChannelAccess{
 		ChannelID:         ch.ID,
@@ -1038,6 +1090,9 @@ func (s service) AssertGroupChannelAccess(ctx context.Context, accessToken, grou
 		ChannelType:       pub.Type,
 		SlowmodeSeconds:   pub.SlowmodeSeconds,
 		ContentVisibility: pub.ContentVisibility,
+		IsPrivate:         isPrivate || pub.IsPrivate,
+		UserDisplayName:   displayName,
+		UserAvatarURL:     avatarURL,
 	}, nil
 }
 
@@ -1128,4 +1183,20 @@ func (s service) SeedDefaultChannels(ctx context.Context, groupID, ownerUserID s
 
 func (s service) SeedDefaultChannelsWithTemplate(ctx context.Context, groupID, ownerUserID, template string, createdAt time.Time) error {
 	return s.channels.SeedDefaultChannelsWithTemplate(ctx, groupID, ownerUserID, template, createdAt)
+}
+
+func (s service) MarkChannelRead(
+	ctx context.Context,
+	accessToken, groupPublicID, channelPublicID string,
+	lastReadSeq int64,
+) (int64, error) {
+	chAccess, err := s.AssertGroupChannelAccess(ctx, accessToken, groupPublicID, channelPublicID)
+	if err != nil {
+		return 0, err
+	}
+	if lastReadSeq < 0 {
+		lastReadSeq = 0
+	}
+
+	return s.channels.MarkChannelReadForUser(ctx, chAccess.ChannelID, chAccess.UserID, lastReadSeq, s.now())
 }

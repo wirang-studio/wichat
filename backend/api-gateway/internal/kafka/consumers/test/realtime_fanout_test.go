@@ -3,6 +3,7 @@ package consumers_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -189,5 +190,127 @@ func TestRealtimeFanout_MessageCreated_DeliversChannelAndGroupActivity(t *testin
 	}
 	if act.LastMessage.ID != messageID || act.LastMessage.BodyPreview != "hello world" {
 		t.Fatalf("unexpected last_message: %+v", act.LastMessage)
+	}
+}
+
+func TestRealtimeFanout_PrivateChannelDoesNotLeakGroupActivity(t *testing.T) {
+	const (
+		groupID     = "aaaaaaaaaaaaaaaaaaaaaaaa"
+		privateChan = "bbbbbbbbbbbbbbbbbbbbbbbb"
+		otherChanID = "cccccccccccccccccccccccc"
+		senderID    = "dddddddddddddddddddddddd"
+		messageID   = "eeeeeeeeeeeeeeeeeeeeeeee"
+	)
+	h := hub.New()
+
+	clientA, closeA := dialHubClient(t, h, groupID, privateChan)
+	defer closeA()
+	clientB, closeB := dialHubClient(t, h, groupID, otherChanID)
+	defer closeB()
+
+	time.Sleep(30 * time.Millisecond)
+
+	ev := chatEvents.MessageCreated{
+		Type:        chatEvents.TypeMessageCreated,
+		GroupID:     groupID,
+		ChannelID:   privateChan,
+		ChannelType: "text_only",
+		IsPrivate:   true,
+		Message: chatEvents.Message{
+			ID:         messageID,
+			ChannelSeq: 1,
+			AuthorID:   senderID,
+			Body:       "top secret",
+			CreatedAt:  "2026-12-03T12:00:00Z",
+		},
+	}
+	payload, err := chatEvents.Marshal(ev)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	consumer := &stubConsumer{msgs: make(chan wikafka.Incoming, 1)}
+	consumer.msgs <- wikafka.Incoming{Value: payload}
+	close(consumer.msgs)
+
+	fanout := consumers.NewRealtimeFanout(consumer, h, logger.New(logger.Options{Service: "test", Env: "test", Level: "error"}))
+	if err := fanout.Run(context.Background()); err != nil && !errors.Is(err, context.Canceled) {
+		t.Fatalf("fanout run: %v", err)
+	}
+
+	readCtx, readCancel := context.WithTimeout(context.Background(), time.Second)
+	defer readCancel()
+
+	// Client A (subscribed to privateChan) receives message.created + redacted channel.activity.
+	for i := 0; i < 2; i++ {
+		_, msg, err := clientA.Read(readCtx)
+		if err != nil {
+			t.Fatalf("clientA read %d: %v", i, err)
+		}
+		var act realtime.ChannelActivityEvent
+		if err := json.Unmarshal(msg, &act); err == nil && act.Type == realtime.TypeChannelActivity {
+			if act.LastMessage.BodyPreview != "" {
+				t.Fatalf("expected empty preview on private channel activity, got %q", act.LastMessage.BodyPreview)
+			}
+		}
+	}
+
+	// Client B (not subscribed to privateChan) must NOT receive channel.activity.
+	shortCtx, shortCancel := context.WithTimeout(context.Background(), 120*time.Millisecond)
+	defer shortCancel()
+	if _, msgB, err := clientB.Read(shortCtx); err == nil {
+		t.Fatalf("expected clientB not to receive private channel activity, got %s", string(msgB))
+	}
+}
+
+func TestRealtimeFanout_GatewayBroadcastGroupAndFiltered(t *testing.T) {
+	const (
+		groupID   = "aaaaaaaaaaaaaaaaaaaaaaaa"
+		channelID = "bbbbbbbbbbbbbbbbbbbbbbbb"
+	)
+	h := hub.New()
+	clientAllowed, closeAllowed := dialHubClient(t, h, groupID, channelID)
+	defer closeAllowed()
+	time.Sleep(30 * time.Millisecond)
+
+	// Unfiltered group broadcast reaches group subscribers.
+	rawGroup, _ := json.Marshal(consumers.GatewayBroadcastEvent{
+		Type:    consumers.TypeGatewayBroadcast,
+		GroupID: groupID,
+		Payload: json.RawMessage(`{"type":"presence.updated","user_id":"u1"}`),
+	})
+	// Filtered broadcast for a different user is dropped for un-bound conns.
+	rawFiltered, _ := json.Marshal(consumers.GatewayBroadcastEvent{
+		Type:           consumers.TypeGatewayBroadcast,
+		GroupID:        groupID,
+		AllowedUserIDs: []string{"other-user"},
+		Payload:        json.RawMessage(`{"type":"channels.updated","group_id":"` + groupID + `"}`),
+	})
+
+	msgCh := make(chan wikafka.Incoming, 2)
+	msgCh <- wikafka.Incoming{Value: rawGroup}
+	msgCh <- wikafka.Incoming{Value: rawFiltered}
+	close(msgCh)
+	consumer := &stubConsumer{msgs: msgCh}
+	fanout := consumers.NewRealtimeFanout(consumer, h, logger.New(logger.Options{Service: "test", Env: "test", Level: "error"}))
+
+	runCtx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	_ = fanout.Run(runCtx)
+
+	readCtx, readCancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer readCancel()
+	_, msg, err := clientAllowed.Read(readCtx)
+	if err != nil {
+		t.Fatalf("read group broadcast: %v", err)
+	}
+	if !strings.Contains(string(msg), `"presence.updated"`) {
+		t.Fatalf("unexpected payload: %s", string(msg))
+	}
+
+	shortCtx, shortCancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer shortCancel()
+	if _, extra, err := clientAllowed.Read(shortCtx); err == nil {
+		t.Fatalf("expected filtered broadcast not to reach unbound client, got %s", string(extra))
 	}
 }

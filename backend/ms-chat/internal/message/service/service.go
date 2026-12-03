@@ -41,6 +41,7 @@ type Service interface {
 	SetChannelMessagePinned(ctx context.Context, in *models.SetChannelMessagePinnedInput) (models.PublicMessage, error)
 	ListPinnedChannelMessages(ctx context.Context, in *models.ListPinnedChannelMessagesInput) ([]models.PublicMessage, error)
 	UploadChannelAttachment(ctx context.Context, in *models.UploadChannelAttachmentInput) (models.MessageAttachment, error)
+	CleanupOrphanAttachments(ctx context.Context, maxAge time.Duration, limit int) (int, error)
 	ResolveMessageChannelSeq(ctx context.Context, in *models.ResolveMessageChannelSeqInput) (models.MessageChannelSeqResult, error)
 	GetLatestChannelMessages(ctx context.Context, in *models.GetLatestChannelMessagesInput) ([]models.ChannelLastMessage, error)
 }
@@ -131,11 +132,20 @@ func (s service) ListChannelMessages(ctx context.Context, in *models.ListChannel
 	}
 
 	// Repository
-	beforeSeq := in.BeforeChannelSeq
-	if in.AfterChannelSeq > 0 {
-		beforeSeq = 0
+	var (
+		rows    []models.MessageWithAuthor
+		hasMore bool
+		err     error
+	)
+	if in.UpdatedAfter != nil {
+		rows, hasMore, err = s.messages.ListUpdatedAfter(ctx, in.ResolvedChannelID, limit, *in.UpdatedAfter)
+	} else {
+		beforeSeq := in.BeforeChannelSeq
+		if in.AfterChannelSeq > 0 {
+			beforeSeq = 0
+		}
+		rows, hasMore, err = s.messages.ListByChannel(ctx, in.ResolvedChannelID, limit, beforeSeq, in.AfterChannelSeq)
 	}
-	rows, hasMore, err := s.messages.ListByChannel(ctx, in.ResolvedChannelID, limit, beforeSeq, in.AfterChannelSeq)
 	if err != nil {
 		return nil, false, err
 	}
@@ -154,9 +164,12 @@ func (s service) ListChannelMessages(ctx context.Context, in *models.ListChannel
 func (s service) CreateChannelMessage(ctx context.Context, in *models.CreateChannelMessageInput) (models.PublicMessage, error) {
 	if err := s.applyChannelAccess(ctx, in.AccessToken, in.GroupPublicID, in.ChannelPublicID, channelAccessInput{
 		callerUserID:      &in.CallerUserID,
+		callerDisplayName: &in.CallerDisplayName,
+		callerAvatarURL:   &in.CallerAvatarURL,
 		resolvedChannelID: &in.ResolvedChannelID,
 		callerPermissions: &in.CallerPermissions,
 		channelType:       &in.ChannelType,
+		isPrivate:         &in.IsPrivate,
 		slowmodeSeconds:   &in.SlowmodeSeconds,
 	}); err != nil {
 		return models.PublicMessage{}, err
@@ -185,20 +198,6 @@ func (s service) CreateChannelMessage(ctx context.Context, in *models.CreateChan
 			return models.PublicMessage{}, exception.InvalidInput(exception.MsgInvalidInput, map[string]any{"field": "client_msg_id"})
 		}
 		clientMsgIDPtr = &clientMsgID
-		existing, err := s.messages.FindByClientMsgIDInChannel(ctx, in.ResolvedChannelID, in.CallerUserID, clientMsgID)
-		if err != nil && !errors.Is(err, constants.ErrNotFound) {
-			return models.PublicMessage{}, err
-		}
-		if err == nil {
-			out := toPublicMessage(existing, in.CallerUserID)
-			displayName, avatarURL, pErr := s.callerProfile(ctx, in.AccessToken, in.CallerUserID)
-			if pErr == nil {
-				out.AuthorDisplayName = displayName
-				out.AuthorAvatarURL = avatarURL
-			}
-
-			return out, nil
-		}
 	}
 
 	// Slowmode enforcement
@@ -248,9 +247,12 @@ func (s service) CreateChannelMessage(ctx context.Context, in *models.CreateChan
 		}
 	}
 
-	displayName, avatarURL, err := s.callerProfile(ctx, in.AccessToken, in.CallerUserID)
-	if err != nil {
-		return models.PublicMessage{}, err
+	displayName, avatarURL := in.CallerDisplayName, in.CallerAvatarURL
+	if displayName == "" {
+		displayName, avatarURL, err = s.callerProfile(ctx, in.AccessToken, in.CallerUserID)
+		if err != nil {
+			return models.PublicMessage{}, err
+		}
 	}
 
 	createdAt := s.now()
@@ -305,9 +307,11 @@ func (s service) CreateChannelMessage(ctx context.Context, in *models.CreateChan
 			MentionedUserIDs: mentionInternalIDs,
 			BuildOutbox: func(channelSeq int64) (models.EventOutboxInsert, error) {
 				wire.ChannelSeq = channelSeq
-				outboxRow, err := pkgChatEvents.EncodeMessageCreated(
+				outboxRow, err := pkgChatEvents.EncodeMessageCreatedWithScope(
 					in.GroupPublicID,
 					in.ChannelPublicID,
+					in.ChannelType,
+					in.IsPrivate,
 					wire,
 					createdAt,
 				)
@@ -445,6 +449,8 @@ func (s service) DeleteChannelMessage(ctx context.Context, in *models.DeleteChan
 	return s.messages.DeleteByPublicIDWithOutbox(ctx, &models.DeleteMessageWithOutboxInput{
 		ChannelID: in.ResolvedChannelID,
 		PublicID:  msgPubID,
+		DeletedAt: at,
+		DeletedBy: in.CallerUserID,
 		Outbox:    toEventOutboxInsert(outboxRow),
 	})
 }
@@ -650,9 +656,12 @@ func hasDangerousControlChars(s string) bool {
 
 type channelAccessInput struct {
 	callerUserID      *string
+	callerDisplayName *string
+	callerAvatarURL   *string
 	resolvedChannelID *string
 	callerPermissions *[]string
 	channelType       *string
+	isPrivate         *bool
 	slowmodeSeconds   *int32
 }
 
@@ -680,11 +689,20 @@ func (s service) applyChannelAccess(ctx context.Context, accessToken, groupID, c
 	if in.callerUserID != nil {
 		*in.callerUserID = out.GetUserUuid()
 	}
+	if in.callerDisplayName != nil {
+		*in.callerDisplayName = out.GetUserDisplayName()
+	}
+	if in.callerAvatarURL != nil {
+		*in.callerAvatarURL = out.GetUserAvatarUrl()
+	}
 	if in.callerPermissions != nil {
 		*in.callerPermissions = out.GetPermissions()
 	}
 	if in.channelType != nil {
 		*in.channelType = out.GetChannelType()
+	}
+	if in.isPrivate != nil {
+		*in.isPrivate = out.GetIsPrivate()
 	}
 	if in.slowmodeSeconds != nil {
 		*in.slowmodeSeconds = out.GetSlowmodeSeconds()
@@ -714,6 +732,37 @@ func (s service) callerProfile(ctx context.Context, accessToken, callerUserID st
 	return u.GetDisplayName(), u.GetAvatarUrl(), nil
 }
 
+const maxSummaryReactionUsers = 15
+
+func toPublicReactionSummaries(in []models.MessageReactionSummary, callerUserID string) []models.MessageReactionSummary {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]models.MessageReactionSummary, len(in))
+	for i, r := range in {
+		reacted := r.ReactedByMe
+		if !reacted && callerUserID != "" {
+			for _, uid := range r.UserIDs {
+				if uid == callerUserID {
+					reacted = true
+					break
+				}
+			}
+		}
+		userIDs := r.UserIDs
+		if len(userIDs) > maxSummaryReactionUsers {
+			userIDs = userIDs[:maxSummaryReactionUsers]
+		}
+		out[i] = models.MessageReactionSummary{
+			Emoji:       r.Emoji,
+			Count:       r.Count,
+			UserIDs:     userIDs,
+			ReactedByMe: reacted,
+		}
+	}
+	return out
+}
+
 func toPublicMessage(row models.MessageWithAuthor, callerUserID string) models.PublicMessage {
 	clientMsgID := ""
 	if row.ClientMsgID != nil {
@@ -730,9 +779,11 @@ func toPublicMessage(row models.MessageWithAuthor, callerUserID string) models.P
 		Body:              row.Body,
 		CreatedAt:         row.CreatedAt,
 		EditedAt:          row.EditedAt,
+		UpdatedAt:         row.UpdatedAt,
+		DeletedAt:         row.DeletedAt,
 		IsPinned:          row.IsPinned,
 		ReplyTo:           row.ReplyTo,
-		Reactions:         row.Reactions,
+		Reactions:         toPublicReactionSummaries(row.Reactions, callerUserID),
 		Mine:              row.AuthorID == callerUserID,
 		MentionedUserIDs:  publicMentionIDsFromRow(row),
 	}
@@ -854,6 +905,22 @@ func (s service) UploadChannelAttachment(ctx context.Context, in *models.UploadC
 		return models.MessageAttachment{}, err
 	}
 
+	at := s.now()
+	if s.messages != nil {
+		if insErr := s.messages.InsertAttachment(ctx, models.MessageAttachmentRow{
+			ID:          attachmentID,
+			ChannelID:   in.ResolvedChannelID,
+			UploaderID:  in.CallerUserID,
+			ObjectKey:   messagerepo.ChannelAttachmentObjectKey(in.ResolvedChannelID, attachmentID, safeFilename),
+			Filename:    safeFilename,
+			ContentType: contentType,
+			SizeBytes:   size,
+			CreatedAt:   at,
+		}); insErr != nil && s.log != nil {
+			s.log.Error("insert message_attachment row failed", "attachment_id", attachmentID, "err", insErr)
+		}
+	}
+
 	att := models.MessageAttachment{
 		ID:          attachmentID,
 		URL:         publicURL,
@@ -863,7 +930,6 @@ func (s service) UploadChannelAttachment(ctx context.Context, in *models.UploadC
 	}
 
 	if s.outbox != nil {
-		at := s.now()
 		outboxRow, err := pkgChatEvents.EncodeAttachmentCreated(
 			in.GroupPublicID,
 			in.ChannelPublicID,
@@ -880,6 +946,40 @@ func (s service) UploadChannelAttachment(ctx context.Context, in *models.UploadC
 	}
 
 	return att, nil
+}
+
+func (s service) CleanupOrphanAttachments(ctx context.Context, maxAge time.Duration, limit int) (int, error) {
+	if s.messages == nil || s.attachments == nil {
+		return 0, nil
+	}
+	if maxAge <= 0 {
+		maxAge = 24 * time.Hour
+	}
+	if limit <= 0 {
+		limit = 100
+	}
+	cutoff := s.now().Add(-maxAge)
+	orphans, err := s.messages.ListOrphanAttachments(ctx, cutoff, limit)
+	if err != nil {
+		return 0, err
+	}
+	deleted := 0
+	for _, orphan := range orphans {
+		if err := s.attachments.DeleteChannelAttachment(ctx, orphan.ObjectKey); err != nil {
+			if s.log != nil {
+				s.log.Error("delete orphan attachment object", "attachment_id", orphan.ID, "err", err)
+			}
+			continue
+		}
+		if err := s.messages.DeleteAttachmentByID(ctx, orphan.ID); err != nil {
+			if s.log != nil {
+				s.log.Error("delete orphan attachment row", "attachment_id", orphan.ID, "err", err)
+			}
+			continue
+		}
+		deleted++
+	}
+	return deleted, nil
 }
 
 func normalizeMIME(raw string) string {

@@ -12,9 +12,10 @@ type MessageReplyPreview struct {
 
 // MessageReactionSummary aggregates reactions for one emoji on a message.
 type MessageReactionSummary struct {
-	Emoji   string
-	Count   int32
-	UserIDs []string
+	Emoji       string
+	Count       int32
+	UserIDs     []string
+	ReactedByMe bool
 }
 
 // Message is a stored channel message.
@@ -29,6 +30,9 @@ type Message struct {
 	Body        string
 	CreatedAt   time.Time
 	EditedAt    *time.Time
+	UpdatedAt   time.Time
+	DeletedAt   *time.Time
+	DeletedBy   *string
 	IsPinned    bool
 	PinnedAt    *time.Time
 	PinnedBy    *string
@@ -55,6 +59,8 @@ type PublicMessage struct {
 	Body              string
 	CreatedAt         time.Time
 	EditedAt          *time.Time
+	UpdatedAt         time.Time
+	DeletedAt         *time.Time
 	IsPinned          bool
 	ReplyTo           *MessageReplyPreview
 	Reactions         []MessageReactionSummary
@@ -77,11 +83,14 @@ type ListChannelMessagesInput struct {
 	GroupPublicID     string
 	ChannelPublicID   string
 	CallerUserID      string
+	CallerDisplayName string
+	CallerAvatarURL   string
 	ResolvedChannelID string
 	CallerPermissions []string
 	Limit             int
 	BeforeChannelSeq  int64
 	AfterChannelSeq   int64
+	UpdatedAfter      *time.Time
 }
 
 // CreateChannelMessageInput creates a message after access resolution.
@@ -90,9 +99,12 @@ type CreateChannelMessageInput struct {
 	GroupPublicID     string
 	ChannelPublicID   string
 	CallerUserID      string
+	CallerDisplayName string
+	CallerAvatarURL   string
 	ResolvedChannelID string
 	CallerPermissions []string
 	ChannelType       string
+	IsPrivate         bool
 	SlowmodeSeconds   int32
 	Body              string
 	ReplyToPublicID   string
@@ -106,6 +118,8 @@ type UpdateChannelMessageInput struct {
 	GroupPublicID     string
 	ChannelPublicID   string
 	CallerUserID      string
+	CallerDisplayName string
+	CallerAvatarURL   string
 	ResolvedChannelID string
 	MessagePublicID   string
 	Body              string
@@ -117,6 +131,8 @@ type DeleteChannelMessageInput struct {
 	GroupPublicID     string
 	ChannelPublicID   string
 	CallerUserID      string
+	CallerDisplayName string
+	CallerAvatarURL   string
 	ResolvedChannelID string
 	CallerPermissions []string
 	MessagePublicID   string
@@ -128,6 +144,8 @@ type ToggleMessageReactionInput struct {
 	GroupPublicID     string
 	ChannelPublicID   string
 	CallerUserID      string
+	CallerDisplayName string
+	CallerAvatarURL   string
 	ResolvedChannelID string
 	CallerPermissions []string
 	MessagePublicID   string
@@ -140,6 +158,8 @@ type SetChannelMessagePinnedInput struct {
 	GroupPublicID     string
 	ChannelPublicID   string
 	CallerUserID      string
+	CallerDisplayName string
+	CallerAvatarURL   string
 	ResolvedChannelID string
 	CallerPermissions []string
 	MessagePublicID   string
@@ -152,6 +172,8 @@ type ListPinnedChannelMessagesInput struct {
 	GroupPublicID     string
 	ChannelPublicID   string
 	CallerUserID      string
+	CallerDisplayName string
+	CallerAvatarURL   string
 	ResolvedChannelID string
 	CallerPermissions []string
 }
@@ -172,6 +194,8 @@ type ResolveMessageChannelSeqInput struct {
 	ChannelPublicID   string
 	MessagePublicID   string
 	CallerUserID      string
+	CallerDisplayName string
+	CallerAvatarURL   string
 	ResolvedChannelID string
 	CallerPermissions []string
 }
@@ -190,6 +214,8 @@ type UploadChannelAttachmentInput struct {
 	GroupPublicID     string
 	ChannelPublicID   string
 	CallerUserID      string
+	CallerDisplayName string
+	CallerAvatarURL   string
 	ResolvedChannelID string
 	CallerPermissions []string
 	ChannelType       string

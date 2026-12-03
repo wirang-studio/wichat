@@ -744,3 +744,77 @@ func (m pgRepositoryMock) SyncChannelPermissionsWithCategory(
 
 	return ch, nil
 }
+
+func (m pgRepositoryMock) UserProfileByID(_ context.Context, userID string) (string, string, error) {
+	m.st.Lock()
+	defer m.st.Unlock()
+
+	for _, u := range m.st.Users {
+		if u.ID == userID {
+			name := strings.TrimSpace(u.DisplayName)
+			if name == "" {
+				name = strings.TrimSpace(u.Username)
+			}
+			return name, strings.TrimSpace(u.AvatarURL), nil
+		}
+	}
+
+	return "", "", constants.ErrNotFound
+}
+
+func (m pgRepositoryMock) ReadStatesForUser(_ context.Context, groupID, userID string) (map[string]int64, error) {
+	m.st.Lock()
+	defer m.st.Unlock()
+
+	userReads := m.st.ChannelReadStates[userID]
+	out := make(map[string]int64, len(userReads))
+	if len(userReads) == 0 {
+		return out, nil
+	}
+	inGroup := make(map[string]struct{})
+	for _, ch := range m.st.Channels {
+		if ch.GroupID == groupID {
+			inGroup[ch.ID] = struct{}{}
+		}
+	}
+	for chID, seq := range userReads {
+		if _, ok := inGroup[chID]; ok {
+			out[chID] = seq
+		}
+	}
+
+	return out, nil
+}
+
+func (m pgRepositoryMock) MarkChannelReadForUser(
+	_ context.Context,
+	channelID, userID string,
+	lastReadSeq int64,
+	_ time.Time,
+) (int64, error) {
+	m.st.Lock()
+	defer m.st.Unlock()
+
+	if lastReadSeq <= 0 {
+		for _, ch := range m.st.Channels {
+			if ch.ID == channelID {
+				lastReadSeq = ch.MessageSeq
+				break
+			}
+		}
+	}
+	if m.st.ChannelReadStates == nil {
+		m.st.ChannelReadStates = make(map[string]map[string]int64)
+	}
+	userReads := m.st.ChannelReadStates[userID]
+	if userReads == nil {
+		userReads = make(map[string]int64)
+		m.st.ChannelReadStates[userID] = userReads
+	}
+	if prev := userReads[channelID]; prev > lastReadSeq {
+		return prev, nil
+	}
+	userReads[channelID] = lastReadSeq
+
+	return lastReadSeq, nil
+}

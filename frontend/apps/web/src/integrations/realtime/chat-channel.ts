@@ -11,7 +11,9 @@ export type ChatChannelRealtimeOptions = {
 	onMessageUpdated?: (message: Message) => void;
 	onMessageDeleted?: (messageId: string) => void;
 	onMessageReactionsUpdated?: (messageId: string, reactions: MessageReactionSummary[]) => void;
+	onTypingStarted?: (userId: string) => void;
 	onReconnect?: () => void;
+	onSubscribeDenied?: (reason?: string) => void;
 };
 
 /** Registers channel chat handlers on the shared gateway WebSocket. */

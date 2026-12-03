@@ -21,14 +21,15 @@ type reactionRecord struct {
 
 // State is shared in-memory storage for message repository tests.
 type State struct {
-	mu         sync.Mutex
-	seq        int
-	Messages   []models.Message
-	Authors    map[string]string
-	Avatars    map[string]string
-	Reactions  []reactionRecord
-	ChannelSeq map[string]int64
-	Outbox     []models.EventOutboxInsert
+	mu          sync.Mutex
+	seq         int
+	Messages    []models.Message
+	Authors     map[string]string
+	Avatars     map[string]string
+	Reactions   []reactionRecord
+	ChannelSeq  map[string]int64
+	Outbox      []models.EventOutboxInsert
+	Attachments []models.MessageAttachmentRow
 	// FailOutbox makes WithOutbox repository methods fail at outbox insert (message unchanged).
 	FailOutbox bool
 }
@@ -115,7 +116,7 @@ func (m pgRepositoryMock) ListByChannel(
 
 	var rows []models.Message
 	for _, msg := range m.st.Messages {
-		if msg.ChannelID != channelID {
+		if msg.ChannelID != channelID || msg.DeletedAt != nil {
 			continue
 		}
 		if afterChannelSeq > 0 {
@@ -158,6 +159,42 @@ func (m pgRepositoryMock) ListByChannel(
 		for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
 			out[i], out[j] = out[j], out[i]
 		}
+	}
+
+	return out, hasMore, nil
+}
+
+func (m pgRepositoryMock) ListUpdatedAfter(
+	_ context.Context,
+	channelID string,
+	limit int,
+	updatedAfter time.Time,
+) ([]models.MessageWithAuthor, bool, error) {
+	m.st.mu.Lock()
+	defer m.st.mu.Unlock()
+
+	var rows []models.Message
+	for _, msg := range m.st.Messages {
+		if msg.ChannelID != channelID || !msg.UpdatedAt.After(updatedAfter) {
+			continue
+		}
+		rows = append(rows, msg)
+	}
+	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].UpdatedAt.Equal(rows[j].UpdatedAt) {
+			return rows[i].ID < rows[j].ID
+		}
+
+		return rows[i].UpdatedAt.Before(rows[j].UpdatedAt)
+	})
+	hasMore := len(rows) > limit
+	if hasMore {
+		rows = rows[:limit]
+	}
+
+	out := make([]models.MessageWithAuthor, len(rows))
+	for i, msg := range rows {
+		out[i] = m.buildMessageWithAuthorLocked(msg)
 	}
 
 	return out, hasMore, nil
@@ -345,11 +382,20 @@ func (m pgRepositoryMock) DeleteByPublicIDWithOutbox(_ context.Context, in *mode
 	defer m.st.mu.Unlock()
 
 	for i, msg := range m.st.Messages {
-		if msg.ChannelID == in.ChannelID && msg.PublicID == in.PublicID {
+		if msg.ChannelID == in.ChannelID && msg.PublicID == in.PublicID && msg.DeletedAt == nil {
 			if m.st.FailOutbox {
 				return fmt.Errorf("outbox insert failed")
 			}
-			m.st.Messages = append(m.st.Messages[:i], m.st.Messages[i+1:]...)
+			deletedAt := in.DeletedAt
+			if deletedAt.IsZero() {
+				deletedAt = time.Now().UTC()
+			}
+			m.st.Messages[i].DeletedAt = &deletedAt
+			m.st.Messages[i].UpdatedAt = deletedAt
+			if in.DeletedBy != "" {
+				deletedBy := in.DeletedBy
+				m.st.Messages[i].DeletedBy = &deletedBy
+			}
 			m.st.Outbox = append(m.st.Outbox, in.Outbox)
 
 			return nil
@@ -492,4 +538,39 @@ func (m pgRepositoryMock) ListLatestByChannelPublicIDs(_ context.Context, channe
 	}
 
 	return out, nil
+}
+
+func (m pgRepositoryMock) InsertAttachment(_ context.Context, att models.MessageAttachmentRow) error {
+	m.st.mu.Lock()
+	defer m.st.mu.Unlock()
+	m.st.Attachments = append(m.st.Attachments, att)
+	return nil
+}
+
+func (m pgRepositoryMock) ListOrphanAttachments(_ context.Context, olderThan time.Time, limit int) ([]models.MessageAttachmentRow, error) {
+	m.st.mu.Lock()
+	defer m.st.mu.Unlock()
+	var out []models.MessageAttachmentRow
+	for _, a := range m.st.Attachments {
+		if a.MessageID == nil && a.CreatedAt.Before(olderThan) {
+			out = append(out, a)
+			if limit > 0 && len(out) >= limit {
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
+func (m pgRepositoryMock) DeleteAttachmentByID(_ context.Context, id string) error {
+	m.st.mu.Lock()
+	defer m.st.mu.Unlock()
+	kept := m.st.Attachments[:0]
+	for _, a := range m.st.Attachments {
+		if a.ID != id {
+			kept = append(kept, a)
+		}
+	}
+	m.st.Attachments = kept
+	return nil
 }

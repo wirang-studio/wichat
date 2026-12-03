@@ -56,8 +56,26 @@ type Client interface {
 	IndexMessage(ctx context.Context, doc MessageDoc) error
 	IndexAttachment(ctx context.Context, doc AttachmentDoc) error
 	DeleteMessage(ctx context.Context, messageID string) error
-	SearchMessages(ctx context.Context, groupID, query string, limit int) ([]MessageDoc, error)
-	SearchAttachments(ctx context.Context, groupID, query string, limit int, imagesOnly bool) ([]AttachmentDoc, error)
+	Bulk(ctx context.Context, ops []BulkOp) error
+	SearchMessages(ctx context.Context, groupID, query string, channelIDs []string, limit int) ([]MessageDoc, error)
+	SearchAttachments(ctx context.Context, groupID, query string, channelIDs []string, limit int, imagesOnly bool) ([]AttachmentDoc, error)
+}
+
+// BulkOpKind selects the operation in a Bulk request.
+type BulkOpKind string
+
+const (
+	BulkOpIndexMessage    BulkOpKind = "index_message"
+	BulkOpIndexAttachment BulkOpKind = "index_attachment"
+	BulkOpDeleteMessage   BulkOpKind = "delete_message"
+)
+
+// BulkOp is one item in a batched Elasticsearch _bulk request.
+type BulkOp struct {
+	Kind       BulkOpKind
+	Message    *MessageDoc
+	Attachment *AttachmentDoc
+	MessageID  string
 }
 
 type esClient struct {
@@ -124,7 +142,7 @@ func (c esClient) EnsureIndex(ctx context.Context) error {
 				"filename":            map[string]string{"type": "text"},
 				"content_type":        map[string]string{"type": "keyword"},
 				"author_id":           map[string]string{"type": "keyword"},
-				"author_display_name": map[string]string{"type": "keyword"},
+				"author_display_name": map[string]string{"type": "text"},
 				"body":                map[string]string{"type": "text"},
 				"created_at":          map[string]string{"type": "date"},
 			},
@@ -208,6 +226,117 @@ func (c esClient) IndexAttachment(ctx context.Context, doc AttachmentDoc) error 
 	return nil
 }
 
+func (c esClient) Bulk(ctx context.Context, ops []BulkOp) error {
+	if len(ops) == 0 {
+		return nil
+	}
+
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	hasOps := false
+
+	for _, op := range ops {
+		switch op.Kind {
+		case BulkOpIndexMessage:
+			if op.Message == nil {
+				continue
+			}
+			doc := *op.Message
+			id := strings.TrimSpace(doc.MessageID)
+			if id == "" {
+				return fmt.Errorf("elasticsearch: empty message id in bulk")
+			}
+			if strings.TrimSpace(doc.DocKind) == "" {
+				doc.DocKind = DocKindMessage
+			}
+			if err := enc.Encode(map[string]any{
+				"index": map[string]string{"_index": c.index, "_id": id},
+			}); err != nil {
+				return err
+			}
+			if err := enc.Encode(doc); err != nil {
+				return err
+			}
+			hasOps = true
+		case BulkOpIndexAttachment:
+			if op.Attachment == nil {
+				continue
+			}
+			doc := *op.Attachment
+			id := strings.TrimSpace(doc.AttachmentID)
+			if id == "" {
+				return fmt.Errorf("elasticsearch: empty attachment id in bulk")
+			}
+			doc.DocKind = DocKindAttachment
+			if err := enc.Encode(map[string]any{
+				"index": map[string]string{"_index": c.index, "_id": "att:" + id},
+			}); err != nil {
+				return err
+			}
+			if err := enc.Encode(doc); err != nil {
+				return err
+			}
+			hasOps = true
+		case BulkOpDeleteMessage:
+			id := strings.TrimSpace(op.MessageID)
+			if id == "" {
+				return fmt.Errorf("elasticsearch: empty message id in bulk delete")
+			}
+			if err := enc.Encode(map[string]any{
+				"delete": map[string]string{"_index": c.index, "_id": id},
+			}); err != nil {
+				return err
+			}
+			hasOps = true
+		}
+	}
+
+	if !hasOps {
+		return nil
+	}
+
+	res, err := c.es.Bulk(
+		bytes.NewReader(buf.Bytes()),
+		c.es.Bulk.WithContext(ctx),
+		c.es.Bulk.WithRefresh("false"),
+	)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = res.Body.Close() }()
+
+	if res.IsError() {
+		return readAPIError("bulk", res)
+	}
+
+	var bulkRes struct {
+		Errors bool `json:"errors"`
+		Items  []map[string]struct {
+			Status int `json:"status"`
+			Error  any `json:"error"`
+		} `json:"items"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&bulkRes); err != nil {
+		return fmt.Errorf("elasticsearch bulk decode: %w", err)
+	}
+	if !bulkRes.Errors {
+		return nil
+	}
+
+	for _, item := range bulkRes.Items {
+		for action, detail := range item {
+			if action == "delete" && detail.Status == 404 {
+				continue
+			}
+			if detail.Error != nil || detail.Status >= 400 {
+				return fmt.Errorf("elasticsearch bulk %s failed (status %d): %v", action, detail.Status, detail.Error)
+			}
+		}
+	}
+
+	return nil
+}
+
 func (c esClient) DeleteMessage(ctx context.Context, messageID string) error {
 	messageID = strings.TrimSpace(messageID)
 	if messageID == "" {
@@ -225,20 +354,45 @@ func (c esClient) DeleteMessage(ctx context.Context, messageID string) error {
 	}
 	defer func() { _ = res.Body.Close() }()
 
-	if res.StatusCode == 404 {
-		return nil
-	}
-	if res.IsError() {
+	if res.StatusCode != 404 && res.IsError() {
 		return readAPIError("delete message", res)
+	}
+
+	// Remove attachment documents tied to the deleted message as well.
+	delQuery, err := json.Marshal(map[string]any{
+		"query": map[string]any{
+			"bool": map[string]any{
+				"filter": []any{
+					map[string]any{"term": map[string]any{"doc_kind": DocKindAttachment}},
+					map[string]any{"term": map[string]any{"message_id": messageID}},
+				},
+			},
+		},
+	})
+	if err != nil {
+		return err
+	}
+	dbqRes, err := c.es.DeleteByQuery(
+		[]string{c.index},
+		bytes.NewReader(delQuery),
+		c.es.DeleteByQuery.WithContext(ctx),
+		c.es.DeleteByQuery.WithConflicts("proceed"),
+	)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = dbqRes.Body.Close() }()
+	if dbqRes.StatusCode != 404 && dbqRes.IsError() {
+		return readAPIError("delete message attachments", dbqRes)
 	}
 
 	return nil
 }
 
-func (c esClient) SearchMessages(ctx context.Context, groupID, query string, limit int) ([]MessageDoc, error) {
+func (c esClient) SearchMessages(ctx context.Context, groupID, query string, channelIDs []string, limit int) ([]MessageDoc, error) {
 	groupID = strings.TrimSpace(groupID)
 	query = strings.TrimSpace(query)
-	if groupID == "" || query == "" {
+	if groupID == "" || query == "" || len(channelIDs) == 0 {
 		return nil, nil
 	}
 	if limit <= 0 {
@@ -255,6 +409,7 @@ func (c esClient) SearchMessages(ctx context.Context, groupID, query string, lim
 			"bool": map[string]any{
 				"filter": []any{
 					map[string]any{"term": map[string]any{"group_id": groupID}},
+					map[string]any{"terms": map[string]any{"channel_id": channelIDs}},
 					map[string]any{
 						"bool": map[string]any{
 							"should": []any{
@@ -317,10 +472,10 @@ func (c esClient) SearchMessages(ctx context.Context, groupID, query string, lim
 	return out, nil
 }
 
-func (c esClient) SearchAttachments(ctx context.Context, groupID, query string, limit int, imagesOnly bool) ([]AttachmentDoc, error) {
+func (c esClient) SearchAttachments(ctx context.Context, groupID, query string, channelIDs []string, limit int, imagesOnly bool) ([]AttachmentDoc, error) {
 	groupID = strings.TrimSpace(groupID)
 	query = strings.TrimSpace(query)
-	if groupID == "" || query == "" {
+	if groupID == "" || query == "" || len(channelIDs) == 0 {
 		return nil, nil
 	}
 	if limit <= 0 {
@@ -332,6 +487,7 @@ func (c esClient) SearchAttachments(ctx context.Context, groupID, query string, 
 
 	filters := []any{
 		map[string]any{"term": map[string]any{"group_id": groupID}},
+		map[string]any{"terms": map[string]any{"channel_id": channelIDs}},
 		map[string]any{"term": map[string]any{"doc_kind": DocKindAttachment}},
 	}
 	if imagesOnly {

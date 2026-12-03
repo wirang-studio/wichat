@@ -59,6 +59,8 @@ type UpdateMessageBodyWithOutboxInput struct {
 type DeleteMessageWithOutboxInput struct {
 	ChannelID string
 	PublicID  string
+	DeletedAt time.Time
+	DeletedBy string
 	Outbox    EventOutboxInsert
 }
 

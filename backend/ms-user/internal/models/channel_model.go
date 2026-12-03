@@ -25,6 +25,7 @@ type Channel struct {
 	VideoQuality          string
 	UserLimit             int32
 	RTCRegion             string
+	MessageSeq            int64
 	CreatedBy             string
 	CreatedAt             time.Time
 	UpdatedAt             time.Time
@@ -54,6 +55,9 @@ type ChannelAccess struct {
 	ChannelType       string
 	SlowmodeSeconds   int32
 	ContentVisibility string
+	IsPrivate         bool
+	UserDisplayName   string
+	UserAvatarURL     string
 }
 
 // PublicChannel is returned to clients (JSON id is public_id).
@@ -78,6 +82,8 @@ type PublicChannel struct {
 	RTCRegion             string
 	CallerPermissions     []string
 	DmPeerUserID          string
+	LastReadSeq           int64
+	UnreadCount           int64
 }
 
 // Public returns client-safe channel fields.

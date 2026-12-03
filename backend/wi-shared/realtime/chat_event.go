@@ -43,13 +43,16 @@ type MessagePayload struct {
 	IsPinned          bool                 `json:"is_pinned,omitempty"`
 	ReplyTo           *ReplyPreviewPayload `json:"reply_to,omitempty"`
 	Reactions         []ReactionPayload    `json:"reactions,omitempty"`
+	MentionedUserIDs  []string             `json:"mentioned_user_ids,omitempty"`
 	Mine              bool                 `json:"mine"`
 }
 
 // Envelope is a WebSocket fanout frame for message.created / message.updated.
 type Envelope struct {
-	Type    string         `json:"type"`
-	Message MessagePayload `json:"message"`
+	Type      string         `json:"type"`
+	GroupID   string         `json:"group_id,omitempty"`
+	ChannelID string         `json:"channel_id,omitempty"`
+	Message   MessagePayload `json:"message"`
 }
 
 // ChannelKey is the subscription key for a group channel.

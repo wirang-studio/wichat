@@ -18,10 +18,16 @@ import (
 // prod-ready PRs; the names they will use are:
 // KAFKA_USERNAME, KAFKA_PASSWORD, KAFKA_SASL_MECHANISM,
 // KAFKA_TLS_ENABLED, KAFKA_TLS_SKIP_VERIFY.
+const (
+	FirstOffset = kafka.FirstOffset
+	LastOffset  = kafka.LastOffset
+)
+
 type Config struct {
-	Brokers []string
-	Topic   string
-	GroupID string
+	Brokers     []string
+	Topic       string
+	GroupID     string
+	StartOffset int64
 
 	// Username and Password enable SASL authentication. They must be set
 	// together; see Validate.

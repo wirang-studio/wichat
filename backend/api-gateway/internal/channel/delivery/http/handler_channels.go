@@ -214,3 +214,40 @@ func (h handler) DeleteGroupChannel(w http.ResponseWriter, r *http.Request) {
 
 	responsehttp.WriteJSON(w, http.StatusOK, response.NewDataEnvelope(authHttp.OKBody{OK: true}))
 }
+
+func (h handler) MarkChannelRead(w http.ResponseWriter, r *http.Request) {
+	token, groupID, ok := h.requireBearerAndGroupID(w, r)
+	if !ok {
+		return
+	}
+	channelID := strings.TrimSpace(r.PathValue("channelId"))
+	if channelID == "" {
+		authHttp.WriteOutbound(w, r, h.log, exception.InvalidInput(exception.MsgInvalidInput, map[string]any{"field": "channelId"}))
+		return
+	}
+
+	var body struct {
+		LastReadSeq int64 `json:"last_read_seq"`
+	}
+	if r.ContentLength > 0 {
+		if err := authHttp.DecodeJSON(w, r, &body); err != nil {
+			authHttp.WriteOutbound(w, r, h.log, err)
+			return
+		}
+	}
+
+	out, err := h.ms.User.GRPC.Channel.MarkChannelRead(r.Context(), &userv1.MarkChannelReadRequest{
+		AccessToken: token,
+		GroupId:     groupID,
+		ChannelId:   channelID,
+		LastReadSeq: body.LastReadSeq,
+	})
+	if err != nil {
+		authHttp.WriteOutbound(w, r, h.log, err)
+		return
+	}
+
+	responsehttp.WriteJSON(w, http.StatusOK, response.NewDataEnvelope(struct {
+		LastReadSeq int64 `json:"last_read_seq"`
+	}{LastReadSeq: out.GetLastReadSeq()}))
+}

@@ -22,6 +22,9 @@ type MessageRow struct {
 	Body          string     `bun:"body"`
 	CreatedAt     time.Time  `bun:"created_at"`
 	EditedAt      *time.Time `bun:"edited_at"`
+	UpdatedAt     time.Time  `bun:"updated_at"`
+	DeletedAt     *time.Time `bun:"deleted_at"`
+	DeletedBy     *string    `bun:"deleted_by,type:uuid"`
 	IsPinned      bool       `bun:"is_pinned"`
 	PinnedAt      *time.Time `bun:"pinned_at"`
 	PinnedBy      *string    `bun:"pinned_by,type:uuid"`
@@ -68,6 +71,8 @@ type MessageListRow struct {
 	Body              string     `bun:"body"`
 	CreatedAt         time.Time  `bun:"created_at"`
 	EditedAt          *time.Time `bun:"edited_at"`
+	UpdatedAt         time.Time  `bun:"updated_at"`
+	DeletedAt         *time.Time `bun:"deleted_at"`
 	IsPinned          bool       `bun:"is_pinned"`
 	PinnedAt          *time.Time `bun:"pinned_at"`
 	PinnedBy          *string    `bun:"pinned_by,type:uuid"`
@@ -114,7 +119,8 @@ func (r MessageListRow) ToMessageWithAuthor() MessageWithAuthor {
 		Message: Message{
 			ID: r.ID, PublicID: r.PublicID, ChannelID: r.ChannelID, AuthorID: r.AuthorID,
 			ClientMsgID: r.ClientMsgID, ReplyToID: r.ReplyToID, ChannelSeq: r.ChannelSeq, Body: r.Body, CreatedAt: r.CreatedAt,
-			EditedAt: r.EditedAt, IsPinned: r.IsPinned, PinnedAt: r.PinnedAt, PinnedBy: r.PinnedBy,
+			EditedAt: r.EditedAt, UpdatedAt: r.UpdatedAt, DeletedAt: r.DeletedAt,
+			IsPinned: r.IsPinned, PinnedAt: r.PinnedAt, PinnedBy: r.PinnedBy,
 		},
 		AuthorDisplayName: r.AuthorDisplayName,
 		AuthorAvatarURL:   r.AuthorAvatarURL,
@@ -125,8 +131,24 @@ func (r MessageListRow) ToMessageWithAuthor() MessageWithAuthor {
 // ChannelLastMessageRow scans the latest message per channel public ID.
 type ChannelLastMessageRow struct {
 	PublicID        string    `bun:"public_id"`
+	ChannelID       string    `bun:"channel_id"`
 	ChannelPublicID string    `bun:"channel_public_id"`
 	SenderPublicID  string    `bun:"sender_public_id"`
 	Body            string    `bun:"body"`
 	CreatedAt       time.Time `bun:"created_at"`
+}
+
+// MessageAttachmentRow maps message_attachments for Bun.
+type MessageAttachmentRow struct {
+	bun.BaseModel `bun:"table:message_attachments"`
+
+	ID          string    `bun:"id,pk,type:uuid"`
+	ChannelID   string    `bun:"channel_id,type:uuid"`
+	MessageID   *string   `bun:"message_id,type:uuid,nullzero"`
+	UploaderID  string    `bun:"uploader_id,type:uuid"`
+	ObjectKey   string    `bun:"object_key"`
+	Filename    string    `bun:"filename"`
+	ContentType string    `bun:"content_type"`
+	SizeBytes   int64     `bun:"size_bytes"`
+	CreatedAt   time.Time `bun:"created_at"`
 }

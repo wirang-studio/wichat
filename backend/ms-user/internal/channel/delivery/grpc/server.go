@@ -189,6 +189,9 @@ func (s *Server) AssertGroupChannelAccess(ctx context.Context, req *userv1.Asser
 		ChannelType:       access.ChannelType,
 		SlowmodeSeconds:   access.SlowmodeSeconds,
 		ContentVisibility: access.ContentVisibility,
+		IsPrivate:         access.IsPrivate,
+		UserDisplayName:   access.UserDisplayName,
+		UserAvatarUrl:     access.UserAvatarURL,
 	}, nil
 }
 
@@ -204,4 +207,15 @@ func (s *Server) EnsureGroupDmChannel(ctx context.Context, req *userv1.EnsureGro
 		Channel: authPb.ChannelSummary(ch),
 		Created: created,
 	}, nil
+}
+
+func (s *Server) MarkChannelRead(ctx context.Context, req *userv1.MarkChannelReadRequest) (*userv1.MarkChannelReadResponse, error) {
+	// Service
+	lastReadSeq, err := s.svc.MarkChannelRead(ctx, req.GetAccessToken(), req.GetGroupId(), req.GetChannelId(), req.GetLastReadSeq())
+	if err != nil {
+		return nil, responsegrpc.ToStatus(err)
+	}
+
+	// Response
+	return &userv1.MarkChannelReadResponse{LastReadSeq: lastReadSeq}, nil
 }

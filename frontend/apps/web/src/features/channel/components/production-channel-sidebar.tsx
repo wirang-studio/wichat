@@ -760,6 +760,7 @@ export function ProductionChannelSidebar({
 												icon={icon}
 												label={label}
 												selected={selected}
+												unread={(ch.unread_count ?? 0) > 0 && !selected}
 												onSelect={() => navigateToChannel(groupId, ch.id)}
 												onPrefetch={() => prefetchChannel(ch.id)}
 												onPrefetchIntent={() => prefetchChannelIntent(ch.id)}
@@ -955,6 +956,10 @@ export function ProductionChannelSidebar({
 															icon={<DmSidebarChannelIcon channel={ch} peer={peer} />}
 															label={dmPeerDisplayLabel(ch.name, peer)}
 															selected={!activeQuickView && ch.id === activeChannelId}
+															unread={
+																(ch.unread_count ?? 0) > 0 &&
+																!(!activeQuickView && ch.id === activeChannelId)
+															}
 															onSelect={() => navigateToChannel(groupId, ch.id)}
 															onPrefetch={() => prefetchChannel(ch.id)}
 															onPrefetchIntent={() => prefetchChannelIntent(ch.id)}

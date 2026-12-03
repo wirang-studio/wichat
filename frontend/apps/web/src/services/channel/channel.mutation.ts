@@ -14,6 +14,7 @@ import {
 	createGroupChannel,
 	deleteChannelPermission,
 	deleteGroupChannel,
+	markChannelRead,
 	reorderGroupChannels,
 	syncChannelPermissions,
 	updateGroupChannel,
@@ -142,6 +143,51 @@ export function useSyncChannelPermissionsMutation(groupId: string, channelId: st
 			void queryClient.invalidateQueries({ queryKey: [Q_GROUP_CHANNELS, groupId] });
 			void queryClient.invalidateQueries({
 				queryKey: [Q_CHANNEL_PERMISSIONS, groupId, channelId],
+			});
+		},
+	});
+}
+
+export function useMarkChannelReadMutation(groupId: string) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: ({ channelId, lastReadSeq }: { channelId: string; lastReadSeq?: number }) =>
+			markChannelRead(groupId, channelId, lastReadSeq),
+		onMutate: ({ channelId, lastReadSeq }) => {
+			queryClient.setQueryData<ChannelsList>([Q_GROUP_CHANNELS, groupId], (old) => {
+				if (!old) return old;
+				return {
+					...old,
+					channels: old.channels.map((ch) =>
+						ch.id === channelId
+							? {
+									...ch,
+									unread_count: 0,
+									last_read_seq:
+										lastReadSeq !== undefined
+											? Math.max(ch.last_read_seq ?? 0, lastReadSeq)
+											: ch.last_read_seq,
+								}
+							: ch,
+					),
+				};
+			});
+		},
+		onSuccess: (res, { channelId }) => {
+			queryClient.setQueryData<ChannelsList>([Q_GROUP_CHANNELS, groupId], (old) => {
+				if (!old) return old;
+				return {
+					...old,
+					channels: old.channels.map((ch) =>
+						ch.id === channelId
+							? {
+									...ch,
+									unread_count: 0,
+									last_read_seq: res.last_read_seq,
+								}
+							: ch,
+					),
+				};
 			});
 		},
 	});

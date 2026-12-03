@@ -35,6 +35,7 @@ type State struct {
 	Invites                     []models.GroupInviteRow
 	Channels                    []models.Channel
 	DmParticipants              map[string][]string
+	ChannelReadStates           map[string]map[string]int64
 	ChannelCategories           []models.ChannelCategory
 	CategoryPermissionOverrides []models.ChannelCategoryPermissionOverride
 	ChannelPermissionOverrides  []models.ChannelPermissionOverride

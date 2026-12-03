@@ -28,6 +28,17 @@ type realtimeFanout struct {
 
 var errInvalidFanoutPayload = errors.New("invalid fanout payload")
 
+// TypeGatewayBroadcast carries HTTP-triggered group/DM WS broadcasts across api-gateway replicas.
+const TypeGatewayBroadcast = "gateway.broadcast"
+
+// GatewayBroadcastEvent is a serialized group or filtered-group WS payload relayed via Kafka.
+type GatewayBroadcastEvent struct {
+	Type           string          `json:"type"`
+	GroupID        string          `json:"group_id"`
+	AllowedUserIDs []string        `json:"allowed_user_ids,omitempty"`
+	Payload        json.RawMessage `json:"payload"`
+}
+
 // NewRealtimeFanout wires the gateway Kafka → WebSocket fanout.
 func NewRealtimeFanout(consumer wikafka.Consumer, h *hub.Hub, log logger.Logger) RealtimeFanout {
 	return realtimeFanout{consumer: consumer, hub: h, log: log}
@@ -45,16 +56,11 @@ func (r realtimeFanout) Run(ctx context.Context) error {
 			return err
 		}
 
-		if err := r.handleWithRetry(ctx, in); err != nil {
+		if err := r.handleUntilCommitted(ctx, in); err != nil {
 			if errors.Is(err, context.Canceled) || ctx.Err() != nil {
 				return nil
 			}
-			if errors.Is(err, errInvalidFanoutPayload) {
-				r.log.Error("realtime fanout poison payload", "err", err)
-			} else {
-				r.log.Error("realtime fanout handle failed after retries; skipping commit", "err", err)
-				continue
-			}
+			r.log.Error("realtime fanout poison payload", "err", err)
 		}
 
 		if err := r.consumer.Commit(ctx, in); err != nil {
@@ -67,18 +73,22 @@ func fanoutRetryDelays() []time.Duration {
 	return []time.Duration{50 * time.Millisecond, 200 * time.Millisecond, 500 * time.Millisecond}
 }
 
-func (r realtimeFanout) handleWithRetry(ctx context.Context, in wikafka.Incoming) error {
+func (r realtimeFanout) handleUntilCommitted(ctx context.Context, in wikafka.Incoming) error {
 	backoffs := fanoutRetryDelays()
-	var err error
-	for attempt := 0; attempt <= len(backoffs); attempt++ {
-		err = r.handle(in)
+	const maxWait = 15 * time.Second
+	for attempt := 0; ; attempt++ {
+		err := r.handle(in)
 		if err == nil || errors.Is(err, errInvalidFanoutPayload) {
 			return err
 		}
-		if attempt == len(backoffs) {
-			break
+		wait := maxWait
+		if attempt < len(backoffs) {
+			wait = backoffs[attempt]
+		} else if shift := attempt - len(backoffs); shift < 5 {
+			wait = min(maxWait, time.Second<<shift)
 		}
-		timer := time.NewTimer(backoffs[attempt])
+		r.log.Error("realtime fanout handle failed; retrying in place", "attempt", attempt+1, "wait", wait, "err", err)
+		timer := time.NewTimer(wait)
 		select {
 		case <-ctx.Done():
 			timer.Stop()
@@ -86,8 +96,6 @@ func (r realtimeFanout) handleWithRetry(ctx context.Context, in wikafka.Incoming
 		case <-timer.C:
 		}
 	}
-
-	return err
 }
 
 func (r realtimeFanout) handle(in wikafka.Incoming) error {
@@ -115,7 +123,11 @@ func (r realtimeFanout) handle(in wikafka.Incoming) error {
 			return err
 		}
 		if activityPayload, mErr := realtime.MarshalChannelActivityEvent(ev); mErr == nil {
-			_ = r.hub.DeliverGroup(ev.GroupID, activityPayload)
+			if ev.IsPrivate || ev.ChannelType == "dm" {
+				_ = r.hub.DeliverGroupChannelSubscribers(ev.GroupID, ev.ChannelID, activityPayload)
+			} else {
+				_ = r.hub.DeliverGroup(ev.GroupID, activityPayload)
+			}
 		}
 		return nil
 	case chatEvents.TypeMessageUpdated:
@@ -142,6 +154,24 @@ func (r realtimeFanout) handle(in wikafka.Incoming) error {
 		return r.deliver(ev.GroupID, ev.ChannelID, func() ([]byte, error) {
 			return realtime.MarshalMessageReactionsUpdatedEvent(ev)
 		})
+	case TypeGatewayBroadcast:
+		var ev GatewayBroadcastEvent
+		if err := json.Unmarshal(value, &ev); err != nil {
+			return fmt.Errorf("%w: %w", errInvalidFanoutPayload, err)
+		}
+		if ev.GroupID == "" || len(ev.Payload) == 0 {
+			return fmt.Errorf("%w: missing group or payload", errInvalidFanoutPayload)
+		}
+		if len(ev.AllowedUserIDs) > 0 {
+			allowed := make(map[string]struct{}, len(ev.AllowedUserIDs))
+			for _, uid := range ev.AllowedUserIDs {
+				if uid != "" {
+					allowed[uid] = struct{}{}
+				}
+			}
+			return r.hub.DeliverGroupFiltered(ev.GroupID, allowed, ev.Payload)
+		}
+		return r.hub.DeliverGroup(ev.GroupID, ev.Payload)
 	default:
 		return nil
 	}

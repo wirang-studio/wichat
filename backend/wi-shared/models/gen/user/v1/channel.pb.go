@@ -60,7 +60,11 @@ type ChannelSummary struct {
 	// Effective permissions for the authenticated caller on this channel.
 	CallerPermissions []string `protobuf:"bytes,20,rep,name=caller_permissions,json=callerPermissions,proto3" json:"caller_permissions,omitempty"`
 	// Other participant when type is dm (internal user id); empty otherwise.
-	DmPeerUserId  string `protobuf:"bytes,21,opt,name=dm_peer_user_id,json=dmPeerUserId,proto3" json:"dm_peer_user_id,omitempty"`
+	DmPeerUserId string `protobuf:"bytes,21,opt,name=dm_peer_user_id,json=dmPeerUserId,proto3" json:"dm_peer_user_id,omitempty"`
+	// Last message sequence read by the authenticated caller.
+	LastReadSeq int64 `protobuf:"varint,24,opt,name=last_read_seq,json=lastReadSeq,proto3" json:"last_read_seq,omitempty"`
+	// Number of unread messages for the authenticated caller.
+	UnreadCount   int64 `protobuf:"varint,25,opt,name=unread_count,json=unreadCount,proto3" json:"unread_count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -233,6 +237,20 @@ func (x *ChannelSummary) GetDmPeerUserId() string {
 		return x.DmPeerUserId
 	}
 	return ""
+}
+
+func (x *ChannelSummary) GetLastReadSeq() int64 {
+	if x != nil {
+		return x.LastReadSeq
+	}
+	return 0
+}
+
+func (x *ChannelSummary) GetUnreadCount() int64 {
+	if x != nil {
+		return x.UnreadCount
+	}
+	return 0
 }
 
 type ListGroupChannelsRequest struct {
@@ -1423,6 +1441,9 @@ type AssertGroupChannelAccessResponse struct {
 	ChannelType       string                 `protobuf:"bytes,4,opt,name=channel_type,json=channelType,proto3" json:"channel_type,omitempty"`
 	SlowmodeSeconds   int32                  `protobuf:"varint,5,opt,name=slowmode_seconds,json=slowmodeSeconds,proto3" json:"slowmode_seconds,omitempty"`
 	ContentVisibility string                 `protobuf:"bytes,6,opt,name=content_visibility,json=contentVisibility,proto3" json:"content_visibility,omitempty"`
+	IsPrivate         bool                   `protobuf:"varint,7,opt,name=is_private,json=isPrivate,proto3" json:"is_private,omitempty"`
+	UserDisplayName   string                 `protobuf:"bytes,8,opt,name=user_display_name,json=userDisplayName,proto3" json:"user_display_name,omitempty"`
+	UserAvatarUrl     string                 `protobuf:"bytes,9,opt,name=user_avatar_url,json=userAvatarUrl,proto3" json:"user_avatar_url,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -1495,6 +1516,27 @@ func (x *AssertGroupChannelAccessResponse) GetSlowmodeSeconds() int32 {
 func (x *AssertGroupChannelAccessResponse) GetContentVisibility() string {
 	if x != nil {
 		return x.ContentVisibility
+	}
+	return ""
+}
+
+func (x *AssertGroupChannelAccessResponse) GetIsPrivate() bool {
+	if x != nil {
+		return x.IsPrivate
+	}
+	return false
+}
+
+func (x *AssertGroupChannelAccessResponse) GetUserDisplayName() string {
+	if x != nil {
+		return x.UserDisplayName
+	}
+	return ""
+}
+
+func (x *AssertGroupChannelAccessResponse) GetUserAvatarUrl() string {
+	if x != nil {
+		return x.UserAvatarUrl
 	}
 	return ""
 }
@@ -1611,11 +1653,123 @@ func (x *EnsureGroupDmChannelResponse) GetCreated() bool {
 	return false
 }
 
+type MarkChannelReadRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccessToken   string                 `protobuf:"bytes,1,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
+	GroupId       string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	ChannelId     string                 `protobuf:"bytes,3,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	LastReadSeq   int64                  `protobuf:"varint,4,opt,name=last_read_seq,json=lastReadSeq,proto3" json:"last_read_seq,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkChannelReadRequest) Reset() {
+	*x = MarkChannelReadRequest{}
+	mi := &file_user_v1_channel_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkChannelReadRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkChannelReadRequest) ProtoMessage() {}
+
+func (x *MarkChannelReadRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_channel_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkChannelReadRequest.ProtoReflect.Descriptor instead.
+func (*MarkChannelReadRequest) Descriptor() ([]byte, []int) {
+	return file_user_v1_channel_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *MarkChannelReadRequest) GetAccessToken() string {
+	if x != nil {
+		return x.AccessToken
+	}
+	return ""
+}
+
+func (x *MarkChannelReadRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *MarkChannelReadRequest) GetChannelId() string {
+	if x != nil {
+		return x.ChannelId
+	}
+	return ""
+}
+
+func (x *MarkChannelReadRequest) GetLastReadSeq() int64 {
+	if x != nil {
+		return x.LastReadSeq
+	}
+	return 0
+}
+
+type MarkChannelReadResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	LastReadSeq   int64                  `protobuf:"varint,1,opt,name=last_read_seq,json=lastReadSeq,proto3" json:"last_read_seq,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkChannelReadResponse) Reset() {
+	*x = MarkChannelReadResponse{}
+	mi := &file_user_v1_channel_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkChannelReadResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkChannelReadResponse) ProtoMessage() {}
+
+func (x *MarkChannelReadResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_channel_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkChannelReadResponse.ProtoReflect.Descriptor instead.
+func (*MarkChannelReadResponse) Descriptor() ([]byte, []int) {
+	return file_user_v1_channel_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *MarkChannelReadResponse) GetLastReadSeq() int64 {
+	if x != nil {
+		return x.LastReadSeq
+	}
+	return 0
+}
+
 var File_user_v1_channel_proto protoreflect.FileDescriptor
 
 const file_user_v1_channel_proto_rawDesc = "" +
 	"\n" +
-	"\x15user/v1/channel.proto\x12\auser.v1\x1a\x1euser/v1/channel_category.proto\"\xe2\x05\n" +
+	"\x15user/v1/channel.proto\x12\auser.v1\x1a\x1euser/v1/channel_category.proto\"\xa9\x06\n" +
 	"\x0eChannelSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
@@ -1641,7 +1795,9 @@ const file_user_v1_channel_proto_rawDesc = "" +
 	"\n" +
 	"rtc_region\x18\x13 \x01(\tR\trtcRegion\x12-\n" +
 	"\x12caller_permissions\x18\x14 \x03(\tR\x11callerPermissions\x12%\n" +
-	"\x0fdm_peer_user_id\x18\x15 \x01(\tR\fdmPeerUserId\"X\n" +
+	"\x0fdm_peer_user_id\x18\x15 \x01(\tR\fdmPeerUserId\x12\"\n" +
+	"\rlast_read_seq\x18\x18 \x01(\x03R\vlastReadSeq\x12!\n" +
+	"\funread_count\x18\x19 \x01(\x03R\vunreadCount\"X\n" +
 	"\x18ListGroupChannelsRequest\x12!\n" +
 	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\"\x8a\x01\n" +
@@ -1754,14 +1910,18 @@ const file_user_v1_channel_proto_rawDesc = "" +
 	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x1d\n" +
 	"\n" +
-	"channel_id\x18\x03 \x01(\tR\tchannelId\"\x81\x02\n" +
+	"channel_id\x18\x03 \x01(\tR\tchannelId\"\xf4\x02\n" +
 	" AssertGroupChannelAccessResponse\x12!\n" +
 	"\fchannel_uuid\x18\x01 \x01(\tR\vchannelUuid\x12\x1b\n" +
 	"\tuser_uuid\x18\x02 \x01(\tR\buserUuid\x12 \n" +
 	"\vpermissions\x18\x03 \x03(\tR\vpermissions\x12!\n" +
 	"\fchannel_type\x18\x04 \x01(\tR\vchannelType\x12)\n" +
 	"\x10slowmode_seconds\x18\x05 \x01(\x05R\x0fslowmodeSeconds\x12-\n" +
-	"\x12content_visibility\x18\x06 \x01(\tR\x11contentVisibility\"}\n" +
+	"\x12content_visibility\x18\x06 \x01(\tR\x11contentVisibility\x12\x1d\n" +
+	"\n" +
+	"is_private\x18\a \x01(\bR\tisPrivate\x12*\n" +
+	"\x11user_display_name\x18\b \x01(\tR\x0fuserDisplayName\x12&\n" +
+	"\x0fuser_avatar_url\x18\t \x01(\tR\ruserAvatarUrl\"}\n" +
 	"\x1bEnsureGroupDmChannelRequest\x12!\n" +
 	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12 \n" +
@@ -1769,7 +1929,15 @@ const file_user_v1_channel_proto_rawDesc = "" +
 	"peerUserId\"k\n" +
 	"\x1cEnsureGroupDmChannelResponse\x121\n" +
 	"\achannel\x18\x01 \x01(\v2\x17.user.v1.ChannelSummaryR\achannel\x12\x18\n" +
-	"\acreated\x18\x02 \x01(\bR\acreated2\xf6\b\n" +
+	"\acreated\x18\x02 \x01(\bR\acreated\"\x99\x01\n" +
+	"\x16MarkChannelReadRequest\x12!\n" +
+	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12\x19\n" +
+	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x1d\n" +
+	"\n" +
+	"channel_id\x18\x03 \x01(\tR\tchannelId\x12\"\n" +
+	"\rlast_read_seq\x18\x04 \x01(\x03R\vlastReadSeq\"=\n" +
+	"\x17MarkChannelReadResponse\x12\"\n" +
+	"\rlast_read_seq\x18\x01 \x01(\x03R\vlastReadSeq2\xcc\t\n" +
 	"\x0eChannelService\x12Z\n" +
 	"\x11ListGroupChannels\x12!.user.v1.ListGroupChannelsRequest\x1a\".user.v1.ListGroupChannelsResponse\x12]\n" +
 	"\x12CreateGroupChannel\x12\".user.v1.CreateGroupChannelRequest\x1a#.user.v1.CreateGroupChannelResponse\x12]\n" +
@@ -1781,7 +1949,8 @@ const file_user_v1_channel_proto_rawDesc = "" +
 	"\x16SyncChannelPermissions\x12&.user.v1.SyncChannelPermissionsRequest\x1a'.user.v1.SyncChannelPermissionsResponse\x12c\n" +
 	"\x14ReorderGroupChannels\x12$.user.v1.ReorderGroupChannelsRequest\x1a%.user.v1.ReorderGroupChannelsResponse\x12o\n" +
 	"\x18AssertGroupChannelAccess\x12(.user.v1.AssertGroupChannelAccessRequest\x1a).user.v1.AssertGroupChannelAccessResponse\x12c\n" +
-	"\x14EnsureGroupDmChannel\x12$.user.v1.EnsureGroupDmChannelRequest\x1a%.user.v1.EnsureGroupDmChannelResponseB\x9e\x01\n" +
+	"\x14EnsureGroupDmChannel\x12$.user.v1.EnsureGroupDmChannelRequest\x1a%.user.v1.EnsureGroupDmChannelResponse\x12T\n" +
+	"\x0fMarkChannelRead\x12\x1f.user.v1.MarkChannelReadRequest\x1a .user.v1.MarkChannelReadResponseB\x9e\x01\n" +
 	"\vcom.user.v1B\fChannelProtoP\x01ZDgithub.com/wichat/wichat/backend/wi-shared/models/gen/user/v1;userv1\xa2\x02\x03UXX\xaa\x02\aUser.V1\xca\x02\aUser\\V1\xe2\x02\x13User\\V1\\GPBMetadata\xea\x02\bUser::V1b\x06proto3"
 
 var (
@@ -1796,7 +1965,7 @@ func file_user_v1_channel_proto_rawDescGZIP() []byte {
 	return file_user_v1_channel_proto_rawDescData
 }
 
-var file_user_v1_channel_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_user_v1_channel_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_user_v1_channel_proto_goTypes = []any{
 	(*ChannelSummary)(nil),                    // 0: user.v1.ChannelSummary
 	(*ListGroupChannelsRequest)(nil),          // 1: user.v1.ListGroupChannelsRequest
@@ -1821,16 +1990,18 @@ var file_user_v1_channel_proto_goTypes = []any{
 	(*AssertGroupChannelAccessResponse)(nil),  // 20: user.v1.AssertGroupChannelAccessResponse
 	(*EnsureGroupDmChannelRequest)(nil),       // 21: user.v1.EnsureGroupDmChannelRequest
 	(*EnsureGroupDmChannelResponse)(nil),      // 22: user.v1.EnsureGroupDmChannelResponse
-	(*ChannelCategory)(nil),                   // 23: user.v1.ChannelCategory
-	(*ChannelCategoryPermissionOverride)(nil), // 24: user.v1.ChannelCategoryPermissionOverride
+	(*MarkChannelReadRequest)(nil),            // 23: user.v1.MarkChannelReadRequest
+	(*MarkChannelReadResponse)(nil),           // 24: user.v1.MarkChannelReadResponse
+	(*ChannelCategory)(nil),                   // 25: user.v1.ChannelCategory
+	(*ChannelCategoryPermissionOverride)(nil), // 26: user.v1.ChannelCategoryPermissionOverride
 }
 var file_user_v1_channel_proto_depIdxs = []int32{
 	0,  // 0: user.v1.ListGroupChannelsResponse.channels:type_name -> user.v1.ChannelSummary
-	23, // 1: user.v1.ListGroupChannelsResponse.categories:type_name -> user.v1.ChannelCategory
+	25, // 1: user.v1.ListGroupChannelsResponse.categories:type_name -> user.v1.ChannelCategory
 	0,  // 2: user.v1.CreateGroupChannelResponse.channel:type_name -> user.v1.ChannelSummary
 	0,  // 3: user.v1.UpdateGroupChannelResponse.channel:type_name -> user.v1.ChannelSummary
-	24, // 4: user.v1.ListChannelPermissionsResponse.overrides:type_name -> user.v1.ChannelCategoryPermissionOverride
-	24, // 5: user.v1.UpsertChannelPermissionResponse.override:type_name -> user.v1.ChannelCategoryPermissionOverride
+	26, // 4: user.v1.ListChannelPermissionsResponse.overrides:type_name -> user.v1.ChannelCategoryPermissionOverride
+	26, // 5: user.v1.UpsertChannelPermissionResponse.override:type_name -> user.v1.ChannelCategoryPermissionOverride
 	0,  // 6: user.v1.SyncChannelPermissionsResponse.channel:type_name -> user.v1.ChannelSummary
 	0,  // 7: user.v1.EnsureGroupDmChannelResponse.channel:type_name -> user.v1.ChannelSummary
 	1,  // 8: user.v1.ChannelService.ListGroupChannels:input_type -> user.v1.ListGroupChannelsRequest
@@ -1844,19 +2015,21 @@ var file_user_v1_channel_proto_depIdxs = []int32{
 	17, // 16: user.v1.ChannelService.ReorderGroupChannels:input_type -> user.v1.ReorderGroupChannelsRequest
 	19, // 17: user.v1.ChannelService.AssertGroupChannelAccess:input_type -> user.v1.AssertGroupChannelAccessRequest
 	21, // 18: user.v1.ChannelService.EnsureGroupDmChannel:input_type -> user.v1.EnsureGroupDmChannelRequest
-	2,  // 19: user.v1.ChannelService.ListGroupChannels:output_type -> user.v1.ListGroupChannelsResponse
-	4,  // 20: user.v1.ChannelService.CreateGroupChannel:output_type -> user.v1.CreateGroupChannelResponse
-	6,  // 21: user.v1.ChannelService.UpdateGroupChannel:output_type -> user.v1.UpdateGroupChannelResponse
-	8,  // 22: user.v1.ChannelService.DeleteGroupChannel:output_type -> user.v1.DeleteGroupChannelResponse
-	10, // 23: user.v1.ChannelService.ListChannelPermissions:output_type -> user.v1.ListChannelPermissionsResponse
-	12, // 24: user.v1.ChannelService.UpsertChannelPermission:output_type -> user.v1.UpsertChannelPermissionResponse
-	14, // 25: user.v1.ChannelService.DeleteChannelPermission:output_type -> user.v1.DeleteChannelPermissionResponse
-	16, // 26: user.v1.ChannelService.SyncChannelPermissions:output_type -> user.v1.SyncChannelPermissionsResponse
-	18, // 27: user.v1.ChannelService.ReorderGroupChannels:output_type -> user.v1.ReorderGroupChannelsResponse
-	20, // 28: user.v1.ChannelService.AssertGroupChannelAccess:output_type -> user.v1.AssertGroupChannelAccessResponse
-	22, // 29: user.v1.ChannelService.EnsureGroupDmChannel:output_type -> user.v1.EnsureGroupDmChannelResponse
-	19, // [19:30] is the sub-list for method output_type
-	8,  // [8:19] is the sub-list for method input_type
+	23, // 19: user.v1.ChannelService.MarkChannelRead:input_type -> user.v1.MarkChannelReadRequest
+	2,  // 20: user.v1.ChannelService.ListGroupChannels:output_type -> user.v1.ListGroupChannelsResponse
+	4,  // 21: user.v1.ChannelService.CreateGroupChannel:output_type -> user.v1.CreateGroupChannelResponse
+	6,  // 22: user.v1.ChannelService.UpdateGroupChannel:output_type -> user.v1.UpdateGroupChannelResponse
+	8,  // 23: user.v1.ChannelService.DeleteGroupChannel:output_type -> user.v1.DeleteGroupChannelResponse
+	10, // 24: user.v1.ChannelService.ListChannelPermissions:output_type -> user.v1.ListChannelPermissionsResponse
+	12, // 25: user.v1.ChannelService.UpsertChannelPermission:output_type -> user.v1.UpsertChannelPermissionResponse
+	14, // 26: user.v1.ChannelService.DeleteChannelPermission:output_type -> user.v1.DeleteChannelPermissionResponse
+	16, // 27: user.v1.ChannelService.SyncChannelPermissions:output_type -> user.v1.SyncChannelPermissionsResponse
+	18, // 28: user.v1.ChannelService.ReorderGroupChannels:output_type -> user.v1.ReorderGroupChannelsResponse
+	20, // 29: user.v1.ChannelService.AssertGroupChannelAccess:output_type -> user.v1.AssertGroupChannelAccessResponse
+	22, // 30: user.v1.ChannelService.EnsureGroupDmChannel:output_type -> user.v1.EnsureGroupDmChannelResponse
+	24, // 31: user.v1.ChannelService.MarkChannelRead:output_type -> user.v1.MarkChannelReadResponse
+	20, // [20:32] is the sub-list for method output_type
+	8,  // [8:20] is the sub-list for method input_type
 	8,  // [8:8] is the sub-list for extension type_name
 	8,  // [8:8] is the sub-list for extension extendee
 	0,  // [0:8] is the sub-list for field type_name
@@ -1875,7 +2048,7 @@ func file_user_v1_channel_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_user_v1_channel_proto_rawDesc), len(file_user_v1_channel_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   23,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

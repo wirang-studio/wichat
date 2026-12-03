@@ -25,6 +25,7 @@ import (
 	searchkafka "github.com/wichat/wichat/backend/ms-chat/internal/search/delivery/kafka"
 	searchrepo "github.com/wichat/wichat/backend/ms-chat/internal/search/repository"
 	searchservice "github.com/wichat/wichat/backend/ms-chat/internal/search/service"
+	wicrypto "github.com/wichat/wichat/backend/wi-shared/crypto"
 	"github.com/wichat/wichat/backend/wi-shared/infra/elasticsearch"
 	wikafka "github.com/wichat/wichat/backend/wi-shared/infra/kafka"
 	"github.com/wichat/wichat/backend/wi-shared/infra/minio"
@@ -52,6 +53,10 @@ func (s *server) Run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("postgres: %w", err)
 	}
+	sqldb.SetMaxOpenConns(25)
+	sqldb.SetMaxIdleConns(10)
+	sqldb.SetConnMaxLifetime(30 * time.Minute)
+	sqldb.SetConnMaxIdleTime(5 * time.Minute)
 	defer func() { _ = sqldb.Close() }()
 
 	if err := sqldb.PingContext(ctx); err != nil {
@@ -123,7 +128,9 @@ func (s *server) Run(ctx context.Context) error {
 		return errors.New("KAFKA_CONSUMER_GROUP is required")
 	}
 
-	kafkaConsumer, err := wikafka.NewConsumer(s.cfg.KafkaConfig(), s.log)
+	consumerCfg := s.cfg.KafkaConfig()
+	consumerCfg.StartOffset = wikafka.FirstOffset
+	kafkaConsumer, err := wikafka.NewConsumer(consumerCfg, s.log)
 	if err != nil {
 		return fmt.Errorf("kafka consumer: %w", err)
 	}
@@ -136,17 +143,43 @@ func (s *server) Run(ctx context.Context) error {
 	}
 
 	// Services
+	var msgKeyring *wicrypto.Keyring
+	if krCfg, ok, krErr := wicrypto.LoadConfigFromEnv("WICHAT"); krErr != nil {
+		return fmt.Errorf("message crypto config: %w", krErr)
+	} else if ok {
+		msgKeyring, err = wicrypto.NewKeyring(krCfg)
+		if err != nil {
+			return fmt.Errorf("message keyring: %w", err)
+		}
+	}
 	outboxPg := outboxrepo.NewPgRepository(db, s.log)
-	messagePg := messagerepo.NewPgRepository(db, outboxPg, s.log)
-	messageMinio := messagerepo.NewMinioRepository(minioClient)
+	messagePg := messagerepo.NewPgRepositoryWithKeyring(db, outboxPg, s.log, msgKeyring)
+	messageMinio := messagerepo.NewMinioRepositoryWithKeyring(minioClient, msgKeyring)
 	outboxSvc := outboxservice.NewService(outboxPg, kafkaProducer, topic, s.log)
 	esRepo := searchrepo.NewEsRepository(esClient)
+	searchPgRepo := searchrepo.NewPgRepositoryWithKeyring(db, s.log, msgKeyring)
 	searchIndexSvc := searchindexservice.NewService(esRepo, s.log)
 	mentionPg := mentionrepo.NewPgRepository(db, s.log)
 	mentionSvc := mentionservice.NewService(mentionPg, userGRPC.Channel, userGRPC.Auth, s.log)
-	searchQuerySvc := searchservice.NewQueryService(esRepo, userGRPC.Channel, s.log)
+	searchQuerySvc := searchservice.NewQueryServiceWithFallback(esRepo, searchPgRepo, userGRPC.Channel, s.log)
 	searchIndexer := searchkafka.NewSearchIndexer(kafkaConsumer, searchIndexSvc, s.log)
 	messageSvc := messageservice.NewService(messagePg, mentionPg, messageMinio, userGRPC.Auth, userGRPC.Channel, userGRPC.GroupRole, outboxPg, s.log)
+	go func() {
+		ticker := time.NewTicker(time.Hour)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if deleted, gcErr := messageSvc.CleanupOrphanAttachments(ctx, 24*time.Hour, 100); gcErr != nil {
+					s.log.Error("orphan attachment gc failed", "err", gcErr)
+				} else if deleted > 0 {
+					s.log.Info("orphan attachment gc completed", "deleted", deleted)
+				}
+			}
+		}
+	}()
 
 	// Health probe: Postgres + ms-user reachability, re-checked every 10s.
 	// The standard grpc health service and General.Health both report it.
