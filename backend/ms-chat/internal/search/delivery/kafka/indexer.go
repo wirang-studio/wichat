@@ -108,8 +108,8 @@ func (s searchIndexer) handleBatchUntilCommitted(ctx context.Context, batch []wi
 		wait := maxWait
 		if attempt < len(backoffs) {
 			wait = backoffs[attempt]
-		} else if attempt < len(backoffs)+5 {
-			wait = min(maxWait, time.Second<<uint(attempt-len(backoffs)))
+		} else if shift := attempt - len(backoffs); shift < 5 {
+			wait = min(maxWait, time.Second<<shift)
 		}
 		s.log.Error("search indexer batch failed; retrying in place", "attempt", attempt+1, "batch_size", len(batch), "wait", wait, "err", err)
 		timer := time.NewTimer(wait)

@@ -116,7 +116,7 @@ func (fakeMentionsRepo) LookupUserInternalID(context.Context, string) (string, e
 }
 
 func (f fakeMentionsRepo) ListForMentionedUser(
-	_ context.Context, _ string, _ string, allowedChannelPublicIDs []string, _ int, _ time.Time, _ string, _ bool,
+	_ context.Context, _, _ string, allowedChannelPublicIDs []string, _ int, _ time.Time, _ string, _ bool,
 ) ([]models.GroupMentionHit, error) {
 	allowed := make(map[string]struct{}, len(allowedChannelPublicIDs))
 	for _, id := range allowedChannelPublicIDs {

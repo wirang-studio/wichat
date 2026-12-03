@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wichat/wichat/backend/ms-chat/internal/models"
 	searchindexservice "github.com/wichat/wichat/backend/ms-chat/internal/search-index/service"
 	searchrepo "github.com/wichat/wichat/backend/ms-chat/internal/search/repository"
 	searchmock "github.com/wichat/wichat/backend/ms-chat/internal/search/repository/mock"
-	"github.com/wichat/wichat/backend/ms-chat/internal/models"
 	chatEvents "github.com/wichat/wichat/backend/wi-shared/chat-events"
 )
 

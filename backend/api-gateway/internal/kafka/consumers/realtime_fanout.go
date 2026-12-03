@@ -84,8 +84,8 @@ func (r realtimeFanout) handleUntilCommitted(ctx context.Context, in wikafka.Inc
 		wait := maxWait
 		if attempt < len(backoffs) {
 			wait = backoffs[attempt]
-		} else if attempt < len(backoffs)+5 {
-			wait = min(maxWait, time.Second<<uint(attempt-len(backoffs)))
+		} else if shift := attempt - len(backoffs); shift < 5 {
+			wait = min(maxWait, time.Second<<shift)
 		}
 		r.log.Error("realtime fanout handle failed; retrying in place", "attempt", attempt+1, "wait", wait, "err", err)
 		timer := time.NewTimer(wait)

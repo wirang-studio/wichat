@@ -3,6 +3,7 @@ package consumers_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -194,11 +195,11 @@ func TestRealtimeFanout_MessageCreated_DeliversChannelAndGroupActivity(t *testin
 
 func TestRealtimeFanout_PrivateChannelDoesNotLeakGroupActivity(t *testing.T) {
 	const (
-		groupID      = "aaaaaaaaaaaaaaaaaaaaaaaa"
-		privateChan  = "bbbbbbbbbbbbbbbbbbbbbbbb"
-		otherChanID  = "cccccccccccccccccccccccc"
-		senderID     = "dddddddddddddddddddddddd"
-		messageID    = "eeeeeeeeeeeeeeeeeeeeeeee"
+		groupID     = "aaaaaaaaaaaaaaaaaaaaaaaa"
+		privateChan = "bbbbbbbbbbbbbbbbbbbbbbbb"
+		otherChanID = "cccccccccccccccccccccccc"
+		senderID    = "dddddddddddddddddddddddd"
+		messageID   = "eeeeeeeeeeeeeeeeeeeeeeee"
 	)
 	h := hub.New()
 
@@ -233,7 +234,7 @@ func TestRealtimeFanout_PrivateChannelDoesNotLeakGroupActivity(t *testing.T) {
 	close(consumer.msgs)
 
 	fanout := consumers.NewRealtimeFanout(consumer, h, logger.New(logger.Options{Service: "test", Env: "test", Level: "error"}))
-	if err := fanout.Run(context.Background()); err != nil && err != context.Canceled {
+	if err := fanout.Run(context.Background()); err != nil && !errors.Is(err, context.Canceled) {
 		t.Fatalf("fanout run: %v", err)
 	}
 

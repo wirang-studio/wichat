@@ -161,3 +161,79 @@ func TestBlindIndexAndEnvLoader(t *testing.T) {
 		t.Fatal("expected domain separation in blind index")
 	}
 }
+
+func TestCryptoErrorPathsAndSingleKeyEnv(t *testing.T) {
+	k1 := randomKeyB64(t)
+	t.Setenv("SINGLE_CRYPTO_KEY", k1)
+	cfg, ok, err := wicrypto.LoadConfigFromEnv("SINGLE")
+	if err != nil || !ok || cfg.ActiveVersion != 1 {
+		t.Fatalf("LoadConfigFromEnv single: ok=%v cfg=%+v err=%v", ok, cfg, err)
+	}
+	if _, ok, err := wicrypto.LoadConfigFromEnv("UNSET_PREFIX_XYZ"); err != nil || ok {
+		t.Fatalf("expected (false, nil) for unset env, got ok=%v err=%v", ok, err)
+	}
+	t.Setenv("BADVER_CRYPTO_KEY", k1)
+	t.Setenv("BADVER_CRYPTO_ACTIVE_VERSION", "0")
+	if _, _, err := wicrypto.LoadConfigFromEnv("BADVER"); !errors.Is(err, wicrypto.ErrInvalidKey) {
+		t.Fatalf("expected ErrInvalidKey for bad version, got %v", err)
+	}
+
+	if _, err := wicrypto.ParseKeysEnv("badformat"); !errors.Is(err, wicrypto.ErrInvalidKey) {
+		t.Fatalf("expected ErrInvalidKey for ParseKeysEnv, got %v", err)
+	}
+	if _, err := wicrypto.ParseKeysEnv("0:abc"); !errors.Is(err, wicrypto.ErrInvalidKey) {
+		t.Fatalf("expected ErrInvalidKey for zero version, got %v", err)
+	}
+	if _, err := wicrypto.ParseKeysEnv("1:"); !errors.Is(err, wicrypto.ErrInvalidKey) {
+		t.Fatalf("expected ErrInvalidKey for empty key, got %v", err)
+	}
+	if _, err := wicrypto.ParseKeysEnv(" , "); !errors.Is(err, wicrypto.ErrInvalidKey) {
+		t.Fatalf("expected ErrInvalidKey for empty keys, got %v", err)
+	}
+
+	if _, err := wicrypto.NewKeyring(wicrypto.Config{}); !errors.Is(err, wicrypto.ErrInvalidKey) {
+		t.Fatalf("expected ErrInvalidKey for empty Config, got %v", err)
+	}
+	if _, err := wicrypto.NewKeyring(wicrypto.Config{ActiveVersion: 0, Keys: map[int]string{1: k1}}); !errors.Is(err, wicrypto.ErrInvalidKey) {
+		t.Fatalf("expected ErrInvalidKey for ActiveVersion 0, got %v", err)
+	}
+	if _, err := wicrypto.NewKeyring(wicrypto.Config{ActiveVersion: 1, Keys: map[int]string{1: "short"}}); !errors.Is(err, wicrypto.ErrInvalidKey) {
+		t.Fatalf("expected ErrInvalidKey for short key, got %v", err)
+	}
+	if _, err := wicrypto.NewKeyring(wicrypto.Config{ActiveVersion: 2, Keys: map[int]string{1: k1}}); !errors.Is(err, wicrypto.ErrUnknownKeyVersion) {
+		t.Fatalf("expected ErrUnknownKeyVersion, got %v", err)
+	}
+	if _, err := wicrypto.NewKeyring(wicrypto.Config{ActiveVersion: 1, Keys: map[int]string{1: k1}, HMACKey: "bad"}); !errors.Is(err, wicrypto.ErrInvalidKey) {
+		t.Fatalf("expected ErrInvalidKey for bad HMACKey, got %v", err)
+	}
+
+	var nilKr *wicrypto.Keyring
+	if nilKr.ActiveVersion() != 0 || nilKr.BlindIndex("d", "v") != "" {
+		t.Fatal("expected zero values for nil keyring")
+	}
+	if _, err := nilKr.EncryptString("hi", ""); !errors.Is(err, wicrypto.ErrInvalidKey) {
+		t.Fatalf("expected ErrInvalidKey on nil EncryptString, got %v", err)
+	}
+	if _, err := nilKr.DecryptString("enc:v1:abc", ""); !errors.Is(err, wicrypto.ErrInvalidKey) {
+		t.Fatalf("expected ErrInvalidKey on nil DecryptString, got %v", err)
+	}
+
+	kr, err := wicrypto.NewKeyring(wicrypto.Config{ActiveVersion: 1, Keys: map[int]string{1: k1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"plain", "enc:v1", "enc:v0:abc", "enc:v1:!!!"} {
+		if _, err := kr.DecryptString(bad, ""); !errors.Is(err, wicrypto.ErrInvalidCiphertext) {
+			t.Fatalf("expected ErrInvalidCiphertext for %q, got %v", bad, err)
+		}
+	}
+	if _, err := kr.WrapDEK([]byte("short"), nil); !errors.Is(err, wicrypto.ErrInvalidKey) {
+		t.Fatalf("expected ErrInvalidKey for short DEK, got %v", err)
+	}
+	if _, err := wicrypto.EncryptWithKey([]byte("short"), []byte("x"), nil); !errors.Is(err, wicrypto.ErrInvalidKey) {
+		t.Fatalf("expected ErrInvalidKey for short EncryptWithKey, got %v", err)
+	}
+	if _, err := wicrypto.DecryptWithKey(make([]byte, 32), []byte("short"), nil); !errors.Is(err, wicrypto.ErrInvalidCiphertext) {
+		t.Fatalf("expected ErrInvalidCiphertext for short sealed, got %v", err)
+	}
+}

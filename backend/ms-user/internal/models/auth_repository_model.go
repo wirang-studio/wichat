@@ -54,8 +54,8 @@ type UserConnectionRow struct {
 	Subject     string    `bun:"subject"`
 	SubjectHMAC *string   `bun:"subject_hmac,nullzero"`
 	Scopes      []string  `bun:"scopes,array"`
-	CreatedAt time.Time `bun:"created_at"`
-	UpdatedAt time.Time `bun:"updated_at"`
+	CreatedAt   time.Time `bun:"created_at"`
+	UpdatedAt   time.Time `bun:"updated_at"`
 }
 
 func UserRowFrom(u User) UserRow {

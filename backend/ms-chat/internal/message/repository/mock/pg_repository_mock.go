@@ -21,12 +21,12 @@ type reactionRecord struct {
 
 // State is shared in-memory storage for message repository tests.
 type State struct {
-	mu         sync.Mutex
-	seq        int
-	Messages   []models.Message
-	Authors    map[string]string
-	Avatars    map[string]string
-	Reactions  []reactionRecord
+	mu          sync.Mutex
+	seq         int
+	Messages    []models.Message
+	Authors     map[string]string
+	Avatars     map[string]string
+	Reactions   []reactionRecord
 	ChannelSeq  map[string]int64
 	Outbox      []models.EventOutboxInsert
 	Attachments []models.MessageAttachmentRow
