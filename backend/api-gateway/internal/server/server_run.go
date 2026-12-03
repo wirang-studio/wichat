@@ -52,6 +52,14 @@ func (s *server) Run(ctx context.Context) error {
 	}
 	defer func() { _ = kafkaConsumer.Close() }()
 
+	kafkaProducer, err := wikafka.NewProducer(kafkaCfg, s.log)
+	if err != nil {
+		return fmt.Errorf("kafka producer: %w", err)
+	}
+	if kafkaProducer != nil {
+		defer func() { _ = kafkaProducer.Close() }()
+	}
+
 	// MinIO (files proxy). Empty MINIO_ENDPOINT yields a disabled client
 	// and the proxy answers 503; no bucket bootstrap here — the bucket
 	// policy is owned by ms-user (EnsurePublicReadBucket).
@@ -62,11 +70,12 @@ func (s *server) Run(ctx context.Context) error {
 
 	// Realtime hub
 	rtHub := hub.New()
+	broadcaster := newKafkaBroadcaster(kafkaProducer, kafkaCfg.Topic, rtHub)
 	fanout := kafkaconsumers.NewRealtimeFanout(kafkaConsumer, rtHub, s.log)
 	monitor := ms.StartHealthMonitor(ctx, s.log)
 
 	// Handler
-	handler, err := s.buildHandler(ms, rtHub, monitor, minioClient)
+	handler, err := s.buildHandler(ms, rtHub, broadcaster, monitor, minioClient)
 	if err != nil {
 		return err
 	}

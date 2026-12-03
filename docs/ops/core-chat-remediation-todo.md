@@ -12,12 +12,12 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 
 - [ ] **Pengecekan Awal & Keputusan Produksi** (5 item)
 - [x] **Fase 0 — Matikan Kebocoran** (`P0-B1`, `P0-B2`, `P0-B8`) — *Hari 1–2*
-- [ ] **Fase 1 — Pesan Dijamin Sampai** (`P0-B4`, `P0-B5`, `P1-B2`, `P1-B3`) — *Minggu 1*
-- [ ] **Fase 2 — Realtime & Gateway Tidak Macet** (`P0-B6`, `P0-B3`, `P1-B4`, `P1-B6`, `P1-B8`, `P2-B5`) — *Minggu 1–2*
-- [ ] **Fase 3 — Performa & Skala** (`P0-B7`, `P2-B3`, `P2-B4`) — *Minggu 2*
+- [x] **Fase 1 — Pesan Dijamin Sampai** (`P0-B4`, `P0-B5`, `P1-B2`, `P1-B3`) — *Minggu 1*
+- [x] **Fase 2 — Realtime & Gateway Tidak Macet** (`P0-B6`, `P0-B3`, `P1-B4`, `P1-B6`, `P1-B8`, `P2-B5`) — *Minggu 1–2*
+- [x] **Fase 3 — Performa & Skala** (`P0-B7`, `P2-B3`, `P2-B4`) — *Minggu 2*
 - [x] **Fase 4 — Frontend: Muat, Cache & Reconnect** (`P0-F1`, `P0-F2`, `P0-F3`, `P1-F1`, `P1-F2`, `P2-F1`) — *Minggu 2*
-- [ ] **Fase 5 — Data & Fitur Fondasi** (`P1-B1`, `P1-B5`, `P1-B7`, `P1-F3`, `P2-B1`, `P2-B2`) — *Minggu 2–3*
-- [ ] **Fase 6 — Perlindungan PII & Enkripsi Pesan (At-Rest)** (`SEC-PII`, `SEC-MSG-REST`) — *Minggu 3–4*
+- [x] **Fase 5 — Data & Fitur Fondasi** (`P1-B1`, `P1-B5`, `P1-B7`, `P1-F3`, `P2-B1`, `P2-B2`) — *Minggu 2–3*
+- [x] **Fase 6 — Perlindungan PII & Enkripsi Pesan (At-Rest)** (`SEC-PII`, `SEC-MSG-REST`) — *Minggu 3–4*
   - *(Catatan: True E2EE ala WhatsApp / Signal-MLS dicatat sebagai opsi terpisah pasca-v1 karena menonaktifkan server-side search ES, preview link/notif, dan plugin server).*
 
 ---
@@ -100,7 +100,7 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 - [x] Pertahankan limiter per-IP hanya sebagai guard anti-DDoS dengan batas jauh lebih tinggi (mis. 5.000 req/menit/IP).
 
 ### C2. Gateway Multi-Replika & Zero-Downtime Deploy (`[P1-B4]`)
-- [ ] Pindahkan broadcast WS yang dipicu HTTP (`handler_presence.go:81`, `handler_dm.go:46`, `server_handler.go:71-76`) ke Kafka atau Redis Pub/Sub agar semua replika `api-gateway` menerima fanout.
+- [x] Pindahkan broadcast WS yang dipicu HTTP (`handler_presence.go:81`, `handler_dm.go:46`, `server_handler.go:71-76`) ke Kafka atau Redis Pub/Sub agar semua replika `api-gateway` menerima fanout.
 - [x] Konfigurasi `deploy/compose/api-gateway.yml` agar siap di belakang reverse proxy dengan `rolling-swap` (tidak terkunci stop-then-start di `127.0.0.1:3000`).
 
 ### C3. Envelope WS, Error Auth Subscribe & Cleanup (`[P1-B6]`, `[P1-B8]`, `[P2-B5]`, + kontrak backend `[P0-F1]`)

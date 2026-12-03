@@ -28,6 +28,17 @@ type realtimeFanout struct {
 
 var errInvalidFanoutPayload = errors.New("invalid fanout payload")
 
+// TypeGatewayBroadcast carries HTTP-triggered group/DM WS broadcasts across api-gateway replicas.
+const TypeGatewayBroadcast = "gateway.broadcast"
+
+// GatewayBroadcastEvent is a serialized group or filtered-group WS payload relayed via Kafka.
+type GatewayBroadcastEvent struct {
+	Type           string          `json:"type"`
+	GroupID        string          `json:"group_id"`
+	AllowedUserIDs []string        `json:"allowed_user_ids,omitempty"`
+	Payload        json.RawMessage `json:"payload"`
+}
+
 // NewRealtimeFanout wires the gateway Kafka → WebSocket fanout.
 func NewRealtimeFanout(consumer wikafka.Consumer, h *hub.Hub, log logger.Logger) RealtimeFanout {
 	return realtimeFanout{consumer: consumer, hub: h, log: log}
@@ -143,6 +154,24 @@ func (r realtimeFanout) handle(in wikafka.Incoming) error {
 		return r.deliver(ev.GroupID, ev.ChannelID, func() ([]byte, error) {
 			return realtime.MarshalMessageReactionsUpdatedEvent(ev)
 		})
+	case TypeGatewayBroadcast:
+		var ev GatewayBroadcastEvent
+		if err := json.Unmarshal(value, &ev); err != nil {
+			return fmt.Errorf("%w: %w", errInvalidFanoutPayload, err)
+		}
+		if ev.GroupID == "" || len(ev.Payload) == 0 {
+			return fmt.Errorf("%w: missing group or payload", errInvalidFanoutPayload)
+		}
+		if len(ev.AllowedUserIDs) > 0 {
+			allowed := make(map[string]struct{}, len(ev.AllowedUserIDs))
+			for _, uid := range ev.AllowedUserIDs {
+				if uid != "" {
+					allowed[uid] = struct{}{}
+				}
+			}
+			return r.hub.DeliverGroupFiltered(ev.GroupID, allowed, ev.Payload)
+		}
+		return r.hub.DeliverGroup(ev.GroupID, ev.Payload)
 	default:
 		return nil
 	}
