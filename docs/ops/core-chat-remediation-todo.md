@@ -121,7 +121,7 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 
 ### D3. Beban Wire & Tuning Kafka/ES (`[P2-B3]`, `[P2-B4]`)
 - [x] `[P2-B3]` Ganti nama consumer group `api-gateway-realtime-<hostname>` (`api-gateway/internal/config/config.go:212-222`) ke ID stabil per instance/replika agar tidak menumpuk group mati di Kafka.
-- [ ] `[P2-B3]` Ubah `SearchIndexer` (`indexer.go`) agar melakukan batch ES `_bulk` alih-alih request per dokumen.
+- [x] `[P2-B3]` Ubah `SearchIndexer` (`indexer.go`) agar melakukan batch ES `_bulk` alih-alih request per dokumen.
 - [ ] `[P2-B4]` Ringkas payload `MessageReactions` di `ListByChannel` (`ms-chat/internal/message/repository/pg_repository.go:88`) menjadi `count` + `reacted_by_me` (lazy-load daftar user saat hover/klik).
 
 ---

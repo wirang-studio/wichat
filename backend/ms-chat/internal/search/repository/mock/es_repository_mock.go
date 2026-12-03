@@ -13,6 +13,7 @@ import (
 type State struct {
 	mu             sync.Mutex
 	Ensured        int
+	BulkCalls      int
 	Docs           []elasticsearch.MessageDoc
 	AttachmentDocs []elasticsearch.AttachmentDoc
 	DeletedIDs     []string
@@ -136,4 +137,27 @@ func (m esRepositoryMock) SearchFiles(_ context.Context, groupID, query string, 
 		}
 	}
 	return out, nil
+}
+
+func (m esRepositoryMock) Bulk(_ context.Context, ops []elasticsearch.BulkOp) error {
+	m.st.mu.Lock()
+	defer m.st.mu.Unlock()
+	m.st.BulkCalls++
+	for _, op := range ops {
+		switch op.Kind {
+		case elasticsearch.BulkOpIndexMessage:
+			if op.Message != nil {
+				m.st.Docs = append(m.st.Docs, *op.Message)
+			}
+		case elasticsearch.BulkOpIndexAttachment:
+			if op.Attachment != nil {
+				m.st.AttachmentDocs = append(m.st.AttachmentDocs, *op.Attachment)
+			}
+		case elasticsearch.BulkOpDeleteMessage:
+			if op.MessageID != "" {
+				m.st.DeletedIDs = append(m.st.DeletedIDs, op.MessageID)
+			}
+		}
+	}
+	return nil
 }

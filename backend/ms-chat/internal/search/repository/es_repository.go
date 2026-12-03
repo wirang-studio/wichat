@@ -11,6 +11,7 @@ type EsRepository interface {
 	EnsureIndex(ctx context.Context) error
 	IndexMessageCreated(ctx context.Context, doc elasticsearch.MessageDoc) error
 	DeleteMessage(ctx context.Context, messageID string) error
+	Bulk(ctx context.Context, ops []elasticsearch.BulkOp) error
 	SearchMessages(ctx context.Context, groupID, query string, channelIDs []string, limit int) ([]elasticsearch.MessageDoc, error)
 	IndexAttachmentCreated(ctx context.Context, doc elasticsearch.AttachmentDoc) error
 	SearchFiles(ctx context.Context, groupID, query string, channelIDs []string, limit int, imagesOnly bool) ([]elasticsearch.AttachmentDoc, error)
@@ -38,6 +39,10 @@ func (r esRepository) IndexMessageCreated(ctx context.Context, doc elasticsearch
 
 func (r esRepository) DeleteMessage(ctx context.Context, messageID string) error {
 	return r.es.DeleteMessage(ctx, messageID)
+}
+
+func (r esRepository) Bulk(ctx context.Context, ops []elasticsearch.BulkOp) error {
+	return r.es.Bulk(ctx, ops)
 }
 
 func (r esRepository) SearchMessages(ctx context.Context, groupID, query string, channelIDs []string, limit int) ([]elasticsearch.MessageDoc, error) {

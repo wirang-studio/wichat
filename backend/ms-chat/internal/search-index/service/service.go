@@ -18,6 +18,7 @@ import (
 type Service interface {
 	EnsureIndex(ctx context.Context) error
 	IndexKafkaValue(ctx context.Context, value []byte) error
+	IndexKafkaBatch(ctx context.Context, values [][]byte) (poison []int, err error)
 }
 
 type service struct {
@@ -45,71 +46,118 @@ func (s service) IndexKafkaValue(ctx context.Context, value []byte) error {
 		return nil
 	}
 
+	op, err := parseKafkaOp(value)
+	if err != nil {
+		return err
+	}
+	if op == nil {
+		return nil
+	}
+
+	switch op.Kind {
+	case elasticsearch.BulkOpIndexMessage:
+		return s.repo.IndexMessageCreated(ctx, *op.Message)
+	case elasticsearch.BulkOpIndexAttachment:
+		return s.repo.IndexAttachmentCreated(ctx, *op.Attachment)
+	case elasticsearch.BulkOpDeleteMessage:
+		return s.repo.DeleteMessage(ctx, op.MessageID)
+	default:
+		return nil
+	}
+}
+
+func (s service) IndexKafkaBatch(ctx context.Context, values [][]byte) (poison []int, err error) {
+	if s.repo == nil || len(values) == 0 {
+		return nil, nil
+	}
+
+	ops := make([]elasticsearch.BulkOp, 0, len(values))
+	for i, val := range values {
+		op, parseErr := parseKafkaOp(val)
+		if parseErr != nil {
+			poison = append(poison, i)
+			continue
+		}
+		if op != nil {
+			ops = append(ops, *op)
+		}
+	}
+	if len(ops) == 0 {
+		return poison, nil
+	}
+
+	return poison, s.repo.Bulk(ctx, ops)
+}
+
+func parseKafkaOp(value []byte) (*elasticsearch.BulkOp, error) {
 	normalized, err := chatEvents.NormalizePayload(value)
 	if err != nil {
-		return fmt.Errorf("%w: %w", errInvalidEventPayload, err)
+		return nil, fmt.Errorf("%w: %w", errInvalidEventPayload, err)
 	}
 
 	var head struct {
 		Type string `json:"type"`
 	}
 	if err := json.Unmarshal(normalized, &head); err != nil {
-		return fmt.Errorf("%w: %w", errInvalidEventPayload, err)
+		return nil, fmt.Errorf("%w: %w", errInvalidEventPayload, err)
 	}
 
 	switch strings.TrimSpace(head.Type) {
 	case chatEvents.TypeMessageCreated:
 		var ev chatEvents.MessageCreated
 		if err := json.Unmarshal(normalized, &ev); err != nil {
-			return fmt.Errorf("%w: %w", errInvalidEventPayload, err)
+			return nil, fmt.Errorf("%w: %w", errInvalidEventPayload, err)
 		}
-
-		return s.indexMessageDoc(ctx, ev.GroupID, ev.ChannelID, ev.Message)
+		return buildMessageOp(ev.GroupID, ev.ChannelID, ev.Message)
 	case chatEvents.TypeMessageUpdated:
 		var ev chatEvents.MessageUpdated
 		if err := json.Unmarshal(normalized, &ev); err != nil {
-			return fmt.Errorf("%w: %w", errInvalidEventPayload, err)
+			return nil, fmt.Errorf("%w: %w", errInvalidEventPayload, err)
 		}
-
-		return s.indexMessageDoc(ctx, ev.GroupID, ev.ChannelID, ev.Message)
+		return buildMessageOp(ev.GroupID, ev.ChannelID, ev.Message)
 	case chatEvents.TypeAttachmentCreated:
 		var ev chatEvents.AttachmentCreated
 		if err := json.Unmarshal(normalized, &ev); err != nil {
-			return fmt.Errorf("%w: %w", errInvalidEventPayload, err)
+			return nil, fmt.Errorf("%w: %w", errInvalidEventPayload, err)
 		}
-		return s.indexAttachmentDoc(ctx, ev)
+		if ev.AttachmentID == "" {
+			return nil, fmt.Errorf("%w: missing attachment id in event", errInvalidEventPayload)
+		}
+		doc := elasticsearch.AttachmentDoc{
+			DocKind:      elasticsearch.DocKindAttachment,
+			AttachmentID: ev.AttachmentID,
+			MessageID:    ev.MessageID,
+			GroupID:      ev.GroupID,
+			ChannelID:    ev.ChannelID,
+			Filename:     ev.Filename,
+			ContentType:  ev.ContentType,
+			CreatedAt:    ev.CreatedAt,
+		}
+		return &elasticsearch.BulkOp{
+			Kind:       elasticsearch.BulkOpIndexAttachment,
+			Attachment: &doc,
+		}, nil
 	case chatEvents.TypeMessageDeleted:
 		var ev chatEvents.MessageDeleted
 		if err := json.Unmarshal(normalized, &ev); err != nil {
-			return fmt.Errorf("%w: %w", errInvalidEventPayload, err)
+			return nil, fmt.Errorf("%w: %w", errInvalidEventPayload, err)
 		}
 		if ev.MessageID == "" {
-			return fmt.Errorf("missing message id in event")
+			return nil, fmt.Errorf("%w: missing message id in event", errInvalidEventPayload)
 		}
-
-		return s.repo.DeleteMessage(ctx, ev.MessageID)
+		return &elasticsearch.BulkOp{
+			Kind:      elasticsearch.BulkOpDeleteMessage,
+			MessageID: ev.MessageID,
+		}, nil
 	default:
-		return nil
+		return nil, nil
 	}
 }
 
-func (s service) indexAttachmentDoc(ctx context.Context, ev chatEvents.AttachmentCreated) error {
-	doc := elasticsearch.AttachmentDoc{
-		AttachmentID: ev.AttachmentID,
-		MessageID:    ev.MessageID,
-		GroupID:      ev.GroupID,
-		ChannelID:    ev.ChannelID,
-		Filename:     ev.Filename,
-		ContentType:  ev.ContentType,
-		CreatedAt:    ev.CreatedAt,
+func buildMessageOp(groupID, channelID string, msg chatEvents.Message) (*elasticsearch.BulkOp, error) {
+	if msg.ID == "" {
+		return nil, fmt.Errorf("%w: missing message id in event", errInvalidEventPayload)
 	}
-	if doc.AttachmentID == "" {
-		return fmt.Errorf("missing attachment id in event")
-	}
-	return s.repo.IndexAttachmentCreated(ctx, doc)
-}
-
-func (s service) indexMessageDoc(ctx context.Context, groupID, channelID string, msg chatEvents.Message) error {
 	doc := elasticsearch.MessageDoc{
 		DocKind:           elasticsearch.DocKindMessage,
 		MessageID:         msg.ID,
@@ -120,11 +168,10 @@ func (s service) indexMessageDoc(ctx context.Context, groupID, channelID string,
 		Body:              msg.Body,
 		CreatedAt:         msg.CreatedAt,
 	}
-	if doc.MessageID == "" {
-		return fmt.Errorf("missing message id in event")
-	}
-
-	return s.repo.IndexMessageCreated(ctx, doc)
+	return &elasticsearch.BulkOp{
+		Kind:    elasticsearch.BulkOpIndexMessage,
+		Message: &doc,
+	}, nil
 }
 
 // InvalidEventPayload reports poison Kafka JSON for delivery to skip commit.

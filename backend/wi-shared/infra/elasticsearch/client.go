@@ -56,8 +56,26 @@ type Client interface {
 	IndexMessage(ctx context.Context, doc MessageDoc) error
 	IndexAttachment(ctx context.Context, doc AttachmentDoc) error
 	DeleteMessage(ctx context.Context, messageID string) error
+	Bulk(ctx context.Context, ops []BulkOp) error
 	SearchMessages(ctx context.Context, groupID, query string, channelIDs []string, limit int) ([]MessageDoc, error)
 	SearchAttachments(ctx context.Context, groupID, query string, channelIDs []string, limit int, imagesOnly bool) ([]AttachmentDoc, error)
+}
+
+// BulkOpKind selects the operation in a Bulk request.
+type BulkOpKind string
+
+const (
+	BulkOpIndexMessage    BulkOpKind = "index_message"
+	BulkOpIndexAttachment BulkOpKind = "index_attachment"
+	BulkOpDeleteMessage   BulkOpKind = "delete_message"
+)
+
+// BulkOp is one item in a batched Elasticsearch _bulk request.
+type BulkOp struct {
+	Kind       BulkOpKind
+	Message    *MessageDoc
+	Attachment *AttachmentDoc
+	MessageID  string
 }
 
 type esClient struct {
@@ -205,6 +223,117 @@ func (c esClient) IndexAttachment(ctx context.Context, doc AttachmentDoc) error 
 	if res.IsError() {
 		return readAPIError("index attachment", res)
 	}
+	return nil
+}
+
+func (c esClient) Bulk(ctx context.Context, ops []BulkOp) error {
+	if len(ops) == 0 {
+		return nil
+	}
+
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	hasOps := false
+
+	for _, op := range ops {
+		switch op.Kind {
+		case BulkOpIndexMessage:
+			if op.Message == nil {
+				continue
+			}
+			doc := *op.Message
+			id := strings.TrimSpace(doc.MessageID)
+			if id == "" {
+				return fmt.Errorf("elasticsearch: empty message id in bulk")
+			}
+			if strings.TrimSpace(doc.DocKind) == "" {
+				doc.DocKind = DocKindMessage
+			}
+			if err := enc.Encode(map[string]any{
+				"index": map[string]string{"_index": c.index, "_id": id},
+			}); err != nil {
+				return err
+			}
+			if err := enc.Encode(doc); err != nil {
+				return err
+			}
+			hasOps = true
+		case BulkOpIndexAttachment:
+			if op.Attachment == nil {
+				continue
+			}
+			doc := *op.Attachment
+			id := strings.TrimSpace(doc.AttachmentID)
+			if id == "" {
+				return fmt.Errorf("elasticsearch: empty attachment id in bulk")
+			}
+			doc.DocKind = DocKindAttachment
+			if err := enc.Encode(map[string]any{
+				"index": map[string]string{"_index": c.index, "_id": "att:" + id},
+			}); err != nil {
+				return err
+			}
+			if err := enc.Encode(doc); err != nil {
+				return err
+			}
+			hasOps = true
+		case BulkOpDeleteMessage:
+			id := strings.TrimSpace(op.MessageID)
+			if id == "" {
+				return fmt.Errorf("elasticsearch: empty message id in bulk delete")
+			}
+			if err := enc.Encode(map[string]any{
+				"delete": map[string]string{"_index": c.index, "_id": id},
+			}); err != nil {
+				return err
+			}
+			hasOps = true
+		}
+	}
+
+	if !hasOps {
+		return nil
+	}
+
+	res, err := c.es.Bulk(
+		bytes.NewReader(buf.Bytes()),
+		c.es.Bulk.WithContext(ctx),
+		c.es.Bulk.WithRefresh("false"),
+	)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = res.Body.Close() }()
+
+	if res.IsError() {
+		return readAPIError("bulk", res)
+	}
+
+	var bulkRes struct {
+		Errors bool `json:"errors"`
+		Items  []map[string]struct {
+			Status int `json:"status"`
+			Error  any `json:"error"`
+		} `json:"items"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&bulkRes); err != nil {
+		return fmt.Errorf("elasticsearch bulk decode: %w", err)
+	}
+	if !bulkRes.Errors {
+		return nil
+	}
+
+	for _, item := range bulkRes.Items {
+		for action, detail := range item {
+			if action == "delete" && detail.Status == 404 {
+				continue
+			}
+			if detail.Error != nil || detail.Status >= 400 {
+				return fmt.Errorf("elasticsearch bulk %s failed (status %d): %v", action, detail.Status, detail.Error)
+			}
+		}
+	}
+
 	return nil
 }
 
