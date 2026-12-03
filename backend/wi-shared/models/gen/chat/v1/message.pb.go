@@ -29,6 +29,7 @@ type ListChannelMessagesRequest struct {
 	Limit            int32                  `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
 	BeforeChannelSeq int64                  `protobuf:"varint,7,opt,name=before_channel_seq,json=beforeChannelSeq,proto3" json:"before_channel_seq,omitempty"`
 	AfterChannelSeq  int64                  `protobuf:"varint,8,opt,name=after_channel_seq,json=afterChannelSeq,proto3" json:"after_channel_seq,omitempty"`
+	UpdatedAfter     string                 `protobuf:"bytes,9,opt,name=updated_after,json=updatedAfter,proto3" json:"updated_after,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -103,6 +104,13 @@ func (x *ListChannelMessagesRequest) GetAfterChannelSeq() int64 {
 		return x.AfterChannelSeq
 	}
 	return 0
+}
+
+func (x *ListChannelMessagesRequest) GetUpdatedAfter() string {
+	if x != nil {
+		return x.UpdatedAfter
+	}
+	return ""
 }
 
 type ListChannelMessagesResponse struct {
@@ -1013,6 +1021,8 @@ type MessageSummary struct {
 	ChannelSeq        int64                     `protobuf:"varint,12,opt,name=channel_seq,json=channelSeq,proto3" json:"channel_seq,omitempty"`
 	ClientMsgId       string                    `protobuf:"bytes,13,opt,name=client_msg_id,json=clientMsgId,proto3" json:"client_msg_id,omitempty"`
 	MentionedUserIds  []string                  `protobuf:"bytes,14,rep,name=mentioned_user_ids,json=mentionedUserIds,proto3" json:"mentioned_user_ids,omitempty"`
+	UpdatedAt         string                    `protobuf:"bytes,15,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	DeletedAt         string                    `protobuf:"bytes,16,opt,name=deleted_at,json=deletedAt,proto3" json:"deleted_at,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -1143,6 +1153,20 @@ func (x *MessageSummary) GetMentionedUserIds() []string {
 		return x.MentionedUserIds
 	}
 	return nil
+}
+
+func (x *MessageSummary) GetUpdatedAt() string {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return ""
+}
+
+func (x *MessageSummary) GetDeletedAt() string {
+	if x != nil {
+		return x.DeletedAt
+	}
+	return ""
 }
 
 type UploadChannelAttachmentRequest struct {
@@ -1677,7 +1701,7 @@ var File_chat_v1_message_proto protoreflect.FileDescriptor
 
 const file_chat_v1_message_proto_rawDesc = "" +
 	"\n" +
-	"\x15chat/v1/message.proto\x12\achat.v1\"\x93\x02\n" +
+	"\x15chat/v1/message.proto\x12\achat.v1\"\xb8\x02\n" +
 	"\x1aListChannelMessagesRequest\x12!\n" +
 	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x1d\n" +
@@ -1685,7 +1709,8 @@ const file_chat_v1_message_proto_rawDesc = "" +
 	"channel_id\x18\x03 \x01(\tR\tchannelId\x12\x14\n" +
 	"\x05limit\x18\x04 \x01(\x05R\x05limit\x12,\n" +
 	"\x12before_channel_seq\x18\a \x01(\x03R\x10beforeChannelSeq\x12*\n" +
-	"\x11after_channel_seq\x18\b \x01(\x03R\x0fafterChannelSeqJ\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\x11before_created_atR\tbefore_id\"m\n" +
+	"\x11after_channel_seq\x18\b \x01(\x03R\x0fafterChannelSeq\x12#\n" +
+	"\rupdated_after\x18\t \x01(\tR\fupdatedAfterJ\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\x11before_created_atR\tbefore_id\"m\n" +
 	"\x1bListChannelMessagesResponse\x123\n" +
 	"\bmessages\x18\x01 \x03(\v2\x17.chat.v1.MessageSummaryR\bmessages\x12\x19\n" +
 	"\bhas_more\x18\x02 \x01(\bR\ahasMore\"\x80\x02\n" +
@@ -1754,7 +1779,7 @@ const file_chat_v1_message_proto_rawDesc = "" +
 	"\x16MessageReactionSummary\x12\x14\n" +
 	"\x05emoji\x18\x01 \x01(\tR\x05emoji\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x05R\x05count\x12\x19\n" +
-	"\buser_ids\x18\x03 \x03(\tR\auserIds\"\x85\x04\n" +
+	"\buser_ids\x18\x03 \x03(\tR\auserIds\"\xc3\x04\n" +
 	"\x0eMessageSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tauthor_id\x18\x02 \x01(\tR\bauthorId\x12.\n" +
@@ -1772,7 +1797,11 @@ const file_chat_v1_message_proto_rawDesc = "" +
 	"\vchannel_seq\x18\f \x01(\x03R\n" +
 	"channelSeq\x12\"\n" +
 	"\rclient_msg_id\x18\r \x01(\tR\vclientMsgId\x12,\n" +
-	"\x12mentioned_user_ids\x18\x0e \x03(\tR\x10mentionedUserIds\"\xd0\x01\n" +
+	"\x12mentioned_user_ids\x18\x0e \x03(\tR\x10mentionedUserIds\x12\x1d\n" +
+	"\n" +
+	"updated_at\x18\x0f \x01(\tR\tupdatedAt\x12\x1d\n" +
+	"\n" +
+	"deleted_at\x18\x10 \x01(\tR\tdeletedAt\"\xd0\x01\n" +
 	"\x1eUploadChannelAttachmentRequest\x12!\n" +
 	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x1d\n" +

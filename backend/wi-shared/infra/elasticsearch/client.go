@@ -56,8 +56,8 @@ type Client interface {
 	IndexMessage(ctx context.Context, doc MessageDoc) error
 	IndexAttachment(ctx context.Context, doc AttachmentDoc) error
 	DeleteMessage(ctx context.Context, messageID string) error
-	SearchMessages(ctx context.Context, groupID, query string, limit int) ([]MessageDoc, error)
-	SearchAttachments(ctx context.Context, groupID, query string, limit int, imagesOnly bool) ([]AttachmentDoc, error)
+	SearchMessages(ctx context.Context, groupID, query string, channelIDs []string, limit int) ([]MessageDoc, error)
+	SearchAttachments(ctx context.Context, groupID, query string, channelIDs []string, limit int, imagesOnly bool) ([]AttachmentDoc, error)
 }
 
 type esClient struct {
@@ -124,7 +124,7 @@ func (c esClient) EnsureIndex(ctx context.Context) error {
 				"filename":            map[string]string{"type": "text"},
 				"content_type":        map[string]string{"type": "keyword"},
 				"author_id":           map[string]string{"type": "keyword"},
-				"author_display_name": map[string]string{"type": "keyword"},
+				"author_display_name": map[string]string{"type": "text"},
 				"body":                map[string]string{"type": "text"},
 				"created_at":          map[string]string{"type": "date"},
 			},
@@ -225,20 +225,45 @@ func (c esClient) DeleteMessage(ctx context.Context, messageID string) error {
 	}
 	defer func() { _ = res.Body.Close() }()
 
-	if res.StatusCode == 404 {
-		return nil
-	}
-	if res.IsError() {
+	if res.StatusCode != 404 && res.IsError() {
 		return readAPIError("delete message", res)
+	}
+
+	// Remove attachment documents tied to the deleted message as well.
+	delQuery, err := json.Marshal(map[string]any{
+		"query": map[string]any{
+			"bool": map[string]any{
+				"filter": []any{
+					map[string]any{"term": map[string]any{"doc_kind": DocKindAttachment}},
+					map[string]any{"term": map[string]any{"message_id": messageID}},
+				},
+			},
+		},
+	})
+	if err != nil {
+		return err
+	}
+	dbqRes, err := c.es.DeleteByQuery(
+		[]string{c.index},
+		bytes.NewReader(delQuery),
+		c.es.DeleteByQuery.WithContext(ctx),
+		c.es.DeleteByQuery.WithConflicts("proceed"),
+	)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = dbqRes.Body.Close() }()
+	if dbqRes.StatusCode != 404 && dbqRes.IsError() {
+		return readAPIError("delete message attachments", dbqRes)
 	}
 
 	return nil
 }
 
-func (c esClient) SearchMessages(ctx context.Context, groupID, query string, limit int) ([]MessageDoc, error) {
+func (c esClient) SearchMessages(ctx context.Context, groupID, query string, channelIDs []string, limit int) ([]MessageDoc, error) {
 	groupID = strings.TrimSpace(groupID)
 	query = strings.TrimSpace(query)
-	if groupID == "" || query == "" {
+	if groupID == "" || query == "" || len(channelIDs) == 0 {
 		return nil, nil
 	}
 	if limit <= 0 {
@@ -255,6 +280,7 @@ func (c esClient) SearchMessages(ctx context.Context, groupID, query string, lim
 			"bool": map[string]any{
 				"filter": []any{
 					map[string]any{"term": map[string]any{"group_id": groupID}},
+					map[string]any{"terms": map[string]any{"channel_id": channelIDs}},
 					map[string]any{
 						"bool": map[string]any{
 							"should": []any{
@@ -317,10 +343,10 @@ func (c esClient) SearchMessages(ctx context.Context, groupID, query string, lim
 	return out, nil
 }
 
-func (c esClient) SearchAttachments(ctx context.Context, groupID, query string, limit int, imagesOnly bool) ([]AttachmentDoc, error) {
+func (c esClient) SearchAttachments(ctx context.Context, groupID, query string, channelIDs []string, limit int, imagesOnly bool) ([]AttachmentDoc, error) {
 	groupID = strings.TrimSpace(groupID)
 	query = strings.TrimSpace(query)
-	if groupID == "" || query == "" {
+	if groupID == "" || query == "" || len(channelIDs) == 0 {
 		return nil, nil
 	}
 	if limit <= 0 {
@@ -332,6 +358,7 @@ func (c esClient) SearchAttachments(ctx context.Context, groupID, query string, 
 
 	filters := []any{
 		map[string]any{"term": map[string]any{"group_id": groupID}},
+		map[string]any{"terms": map[string]any{"channel_id": channelIDs}},
 		map[string]any{"term": map[string]any{"doc_kind": DocKindAttachment}},
 	}
 	if imagesOnly {

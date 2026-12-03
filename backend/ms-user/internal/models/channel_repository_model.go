@@ -32,7 +32,8 @@ type ChannelRow struct {
 	UserLimit             int32     `bun:"user_limit"`
 	RTCRegion             string    `bun:"rtc_region"`
 	MessageSeq            int64     `bun:"message_seq"`
-	CreatedBy             string    `bun:"created_by,type:uuid"`
+	DMPairKey             *string   `bun:"dm_pair_key"`
+	CreatedBy             *string   `bun:"created_by,type:uuid"`
 	CreatedAt             time.Time `bun:"created_at"`
 	UpdatedAt             time.Time `bun:"updated_at"`
 }
@@ -72,6 +73,11 @@ func ChannelRowFrom(c Channel) ChannelRow {
 		rtcRegion = "automatic"
 	}
 
+	var createdBy *string
+	if c.CreatedBy != "" {
+		createdBy = &c.CreatedBy
+	}
+
 	return ChannelRow{
 		ID: c.ID, PublicID: c.PublicID, GroupID: c.GroupID, CategoryID: categoryID,
 		Type: c.Type, IsPrivate: c.IsPrivate,
@@ -81,7 +87,7 @@ func ChannelRowFrom(c Channel) ChannelRow {
 		ForumSortOrder: forumSort, ForumTagMatching: forumTagMatch,
 		BitrateKbps:  bitrate,
 		VideoQuality: videoQuality, UserLimit: c.UserLimit, RTCRegion: rtcRegion,
-		CreatedBy: c.CreatedBy, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+		CreatedBy: createdBy, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
 	}
 }
 
@@ -90,6 +96,10 @@ func (r ChannelRow) ToModel() Channel {
 	var categoryID string
 	if r.CategoryID != nil {
 		categoryID = *r.CategoryID
+	}
+	var createdBy string
+	if r.CreatedBy != nil {
+		createdBy = *r.CreatedBy
 	}
 
 	return Channel{
@@ -102,7 +112,7 @@ func (r ChannelRow) ToModel() Channel {
 		ForumSortOrder: r.ForumSortOrder, ForumTagMatching: r.ForumTagMatching,
 		BitrateKbps:  r.BitrateKbps,
 		VideoQuality: r.VideoQuality, UserLimit: r.UserLimit, RTCRegion: r.RTCRegion,
-		CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		CreatedBy: createdBy, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}
 }
 

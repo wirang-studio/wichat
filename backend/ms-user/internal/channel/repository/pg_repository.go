@@ -637,6 +637,11 @@ func (r pgRepository) CreateGroupDmChannel(
 				UpdatedAt:      now,
 			}
 			row := models.ChannelRowFrom(ch)
+			pairKey := userID + ":" + peerUserID
+			if peerUserID < userID {
+				pairKey = peerUserID + ":" + userID
+			}
+			row.DMPairKey = &pairKey
 			if _, err := tx.NewInsert().Model(&row).Exec(ctx); err != nil {
 				if errors.Is(pgErr.MapUnique(err), constants.ErrConflict) {
 					continue

@@ -29,6 +29,9 @@ type Message struct {
 	Body        string
 	CreatedAt   time.Time
 	EditedAt    *time.Time
+	UpdatedAt   time.Time
+	DeletedAt   *time.Time
+	DeletedBy   *string
 	IsPinned    bool
 	PinnedAt    *time.Time
 	PinnedBy    *string
@@ -55,6 +58,8 @@ type PublicMessage struct {
 	Body              string
 	CreatedAt         time.Time
 	EditedAt          *time.Time
+	UpdatedAt         time.Time
+	DeletedAt         *time.Time
 	IsPinned          bool
 	ReplyTo           *MessageReplyPreview
 	Reactions         []MessageReactionSummary
@@ -84,6 +89,7 @@ type ListChannelMessagesInput struct {
 	Limit             int
 	BeforeChannelSeq  int64
 	AfterChannelSeq   int64
+	UpdatedAfter      *time.Time
 }
 
 // CreateChannelMessageInput creates a message after access resolution.

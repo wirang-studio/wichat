@@ -31,6 +31,8 @@ type MessageBody struct {
 	Body              string                `json:"body"`
 	CreatedAt         string                `json:"created_at"`
 	EditedAt          string                `json:"edited_at,omitempty"`
+	UpdatedAt         string                `json:"updated_at,omitempty"`
+	DeletedAt         string                `json:"deleted_at,omitempty"`
 	IsPinned          bool                  `json:"is_pinned,omitempty"`
 	ReplyTo           *ReplyPreviewBody     `json:"reply_to,omitempty"`
 	Reactions         []ReactionSummaryBody `json:"reactions,omitempty"`
@@ -147,6 +149,8 @@ func MessageFromPB(msg *chatv1.MessageSummary) MessageBody {
 		Body:              msg.GetBody(),
 		CreatedAt:         msg.GetCreatedAt(),
 		EditedAt:          msg.GetEditedAt(),
+		UpdatedAt:         msg.GetUpdatedAt(),
+		DeletedAt:         msg.GetDeletedAt(),
 		IsPinned:          msg.GetIsPinned(),
 		ReplyTo:           reply,
 		Reactions:         ReactionsFromPB(msg.GetReactions()),

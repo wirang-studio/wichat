@@ -147,10 +147,11 @@ func (s *server) Run(ctx context.Context) error {
 	messageMinio := messagerepo.NewMinioRepository(minioClient)
 	outboxSvc := outboxservice.NewService(outboxPg, kafkaProducer, topic, s.log)
 	esRepo := searchrepo.NewEsRepository(esClient)
+	searchPgRepo := searchrepo.NewPgRepository(db, s.log)
 	searchIndexSvc := searchindexservice.NewService(esRepo, s.log)
 	mentionPg := mentionrepo.NewPgRepository(db, s.log)
 	mentionSvc := mentionservice.NewService(mentionPg, userGRPC.Channel, userGRPC.Auth, s.log)
-	searchQuerySvc := searchservice.NewQueryService(esRepo, userGRPC.Channel, s.log)
+	searchQuerySvc := searchservice.NewQueryServiceWithFallback(esRepo, searchPgRepo, userGRPC.Channel, s.log)
 	searchIndexer := searchkafka.NewSearchIndexer(kafkaConsumer, searchIndexSvc, s.log)
 	messageSvc := messageservice.NewService(messagePg, mentionPg, messageMinio, userGRPC.Auth, userGRPC.Channel, userGRPC.GroupRole, outboxPg, s.log)
 

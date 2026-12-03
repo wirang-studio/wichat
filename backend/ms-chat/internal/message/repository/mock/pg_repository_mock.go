@@ -115,7 +115,7 @@ func (m pgRepositoryMock) ListByChannel(
 
 	var rows []models.Message
 	for _, msg := range m.st.Messages {
-		if msg.ChannelID != channelID {
+		if msg.ChannelID != channelID || msg.DeletedAt != nil {
 			continue
 		}
 		if afterChannelSeq > 0 {
@@ -158,6 +158,42 @@ func (m pgRepositoryMock) ListByChannel(
 		for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
 			out[i], out[j] = out[j], out[i]
 		}
+	}
+
+	return out, hasMore, nil
+}
+
+func (m pgRepositoryMock) ListUpdatedAfter(
+	_ context.Context,
+	channelID string,
+	limit int,
+	updatedAfter time.Time,
+) ([]models.MessageWithAuthor, bool, error) {
+	m.st.mu.Lock()
+	defer m.st.mu.Unlock()
+
+	var rows []models.Message
+	for _, msg := range m.st.Messages {
+		if msg.ChannelID != channelID || !msg.UpdatedAt.After(updatedAfter) {
+			continue
+		}
+		rows = append(rows, msg)
+	}
+	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].UpdatedAt.Equal(rows[j].UpdatedAt) {
+			return rows[i].ID < rows[j].ID
+		}
+
+		return rows[i].UpdatedAt.Before(rows[j].UpdatedAt)
+	})
+	hasMore := len(rows) > limit
+	if hasMore {
+		rows = rows[:limit]
+	}
+
+	out := make([]models.MessageWithAuthor, len(rows))
+	for i, msg := range rows {
+		out[i] = m.buildMessageWithAuthorLocked(msg)
 	}
 
 	return out, hasMore, nil
@@ -345,11 +381,20 @@ func (m pgRepositoryMock) DeleteByPublicIDWithOutbox(_ context.Context, in *mode
 	defer m.st.mu.Unlock()
 
 	for i, msg := range m.st.Messages {
-		if msg.ChannelID == in.ChannelID && msg.PublicID == in.PublicID {
+		if msg.ChannelID == in.ChannelID && msg.PublicID == in.PublicID && msg.DeletedAt == nil {
 			if m.st.FailOutbox {
 				return fmt.Errorf("outbox insert failed")
 			}
-			m.st.Messages = append(m.st.Messages[:i], m.st.Messages[i+1:]...)
+			deletedAt := in.DeletedAt
+			if deletedAt.IsZero() {
+				deletedAt = time.Now().UTC()
+			}
+			m.st.Messages[i].DeletedAt = &deletedAt
+			m.st.Messages[i].UpdatedAt = deletedAt
+			if in.DeletedBy != "" {
+				deletedBy := in.DeletedBy
+				m.st.Messages[i].DeletedBy = &deletedBy
+			}
 			m.st.Outbox = append(m.st.Outbox, in.Outbox)
 
 			return nil

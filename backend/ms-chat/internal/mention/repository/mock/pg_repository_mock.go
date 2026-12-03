@@ -58,6 +58,7 @@ func (pgRepositoryMock) LookupUserInternalID(context.Context, string) (string, e
 func (m pgRepositoryMock) ListForMentionedUser(
 	_ context.Context,
 	_, mentionedUserID string,
+	allowedChannelPublicIDs []string,
 	limit int,
 	_ time.Time,
 	_ string,
@@ -65,6 +66,13 @@ func (m pgRepositoryMock) ListForMentionedUser(
 ) ([]models.GroupMentionHit, error) {
 	m.st.mu.Lock()
 	defer m.st.mu.Unlock()
+	if len(allowedChannelPublicIDs) == 0 {
+		return nil, nil
+	}
+	allowed := make(map[string]struct{}, len(allowedChannelPublicIDs))
+	for _, id := range allowedChannelPublicIDs {
+		allowed[id] = struct{}{}
+	}
 	if limit <= 0 || limit > len(m.st.Hits) {
 		limit = len(m.st.Hits)
 	}
@@ -74,6 +82,9 @@ func (m pgRepositoryMock) ListForMentionedUser(
 	_ = mentionedUserID
 	out := make([]models.GroupMentionHit, 0, limit)
 	for _, h := range m.st.Hits {
+		if _, ok := allowed[h.ChannelID]; !ok {
+			continue
+		}
 		out = append(out, h)
 		if len(out) >= limit {
 			break
@@ -94,9 +105,12 @@ func (m pgRepositoryMock) MarkRead(_ context.Context, _, mentionedUserID string,
 	return nil
 }
 
-func (m pgRepositoryMock) CountUnread(_ context.Context, _, mentionedUserID string) (int, error) {
+func (m pgRepositoryMock) CountUnread(_ context.Context, _, mentionedUserID string, allowedChannelPublicIDs []string) (int, error) {
 	m.st.mu.Lock()
 	defer m.st.mu.Unlock()
+	if len(allowedChannelPublicIDs) == 0 {
+		return 0, nil
+	}
 	return m.st.UnreadByUser[mentionedUserID], nil
 }
 

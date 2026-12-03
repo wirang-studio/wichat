@@ -56,14 +56,18 @@ func (m esRepositoryMock) DeleteMessage(_ context.Context, messageID string) err
 	return nil
 }
 
-func (m esRepositoryMock) SearchMessages(_ context.Context, groupID, query string, limit int) ([]elasticsearch.MessageDoc, error) {
+func (m esRepositoryMock) SearchMessages(_ context.Context, groupID, query string, channelIDs []string, limit int) ([]elasticsearch.MessageDoc, error) {
 	groupID = strings.TrimSpace(groupID)
 	query = strings.TrimSpace(strings.ToLower(query))
-	if groupID == "" || query == "" {
+	if groupID == "" || query == "" || len(channelIDs) == 0 {
 		return nil, nil
 	}
 	if limit <= 0 {
 		limit = 8
+	}
+	allowed := make(map[string]struct{}, len(channelIDs))
+	for _, id := range channelIDs {
+		allowed[id] = struct{}{}
 	}
 
 	m.st.mu.Lock()
@@ -72,6 +76,9 @@ func (m esRepositoryMock) SearchMessages(_ context.Context, groupID, query strin
 	out := make([]elasticsearch.MessageDoc, 0, limit)
 	for _, doc := range m.st.Docs {
 		if doc.GroupID != groupID {
+			continue
+		}
+		if _, ok := allowed[doc.ChannelID]; !ok {
 			continue
 		}
 		if !strings.Contains(strings.ToLower(doc.Body), query) {
@@ -92,14 +99,18 @@ func (m esRepositoryMock) IndexAttachmentCreated(_ context.Context, doc elastics
 	return nil
 }
 
-func (m esRepositoryMock) SearchFiles(_ context.Context, groupID, query string, limit int, imagesOnly bool) ([]elasticsearch.AttachmentDoc, error) {
+func (m esRepositoryMock) SearchFiles(_ context.Context, groupID, query string, channelIDs []string, limit int, imagesOnly bool) ([]elasticsearch.AttachmentDoc, error) {
 	groupID = strings.TrimSpace(groupID)
 	query = strings.TrimSpace(strings.ToLower(query))
-	if groupID == "" || query == "" {
+	if groupID == "" || query == "" || len(channelIDs) == 0 {
 		return nil, nil
 	}
 	if limit <= 0 {
 		limit = 8
+	}
+	allowed := make(map[string]struct{}, len(channelIDs))
+	for _, id := range channelIDs {
+		allowed[id] = struct{}{}
 	}
 
 	m.st.mu.Lock()
@@ -108,6 +119,9 @@ func (m esRepositoryMock) SearchFiles(_ context.Context, groupID, query string, 
 	out := make([]elasticsearch.AttachmentDoc, 0, limit)
 	for _, doc := range m.st.AttachmentDocs {
 		if doc.GroupID != groupID {
+			continue
+		}
+		if _, ok := allowed[doc.ChannelID]; !ok {
 			continue
 		}
 		if imagesOnly && !strings.HasPrefix(strings.ToLower(doc.ContentType), "image/") {

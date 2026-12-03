@@ -20,6 +20,7 @@ type QueryService interface {
 
 type queryService struct {
 	repo    searchrepo.EsRepository
+	pg      searchrepo.PgRepository
 	channel channelacl.ChannelLister
 	log     logger.Logger
 }
@@ -31,6 +32,16 @@ func NewQueryService(
 	log logger.Logger,
 ) QueryService {
 	return queryService{repo: repo, channel: channel, log: log}
+}
+
+// NewQueryServiceWithFallback builds search query use cases with Postgres FTS fallback.
+func NewQueryServiceWithFallback(
+	repo searchrepo.EsRepository,
+	pg searchrepo.PgRepository,
+	channel channelacl.ChannelLister,
+	log logger.Logger,
+) QueryService {
+	return queryService{repo: repo, pg: pg, channel: channel, log: log}
 }
 
 func (s queryService) SearchMessages(
@@ -57,16 +68,7 @@ func (s queryService) SearchMessages(
 	if limit > 25 {
 		limit = 25
 	}
-	if s.repo == nil {
-		return []models.MessageSearchHit{}, nil
-	}
-
-	// Repository
-	docs, err := s.repo.SearchMessages(ctx, groupID, query, limit*3)
-	if err != nil {
-		return nil, err
-	}
-	if len(docs) == 0 {
+	if s.repo == nil && s.pg == nil {
 		return []models.MessageSearchHit{}, nil
 	}
 
@@ -74,25 +76,53 @@ func (s queryService) SearchMessages(
 	if err != nil {
 		return nil, err
 	}
+	if len(allowed) == 0 {
+		return []models.MessageSearchHit{}, nil
+	}
+	allowedIDs := make([]string, 0, len(allowed))
+	for id := range allowed {
+		allowedIDs = append(allowedIDs, id)
+	}
 
-	hits := make([]models.MessageSearchHit, 0, limit)
-	for _, doc := range docs {
-		if _, ok := allowed[doc.ChannelID]; !ok {
-			continue
+	// Repository
+	if s.repo != nil {
+		docs, err := s.repo.SearchMessages(ctx, groupID, query, allowedIDs, limit)
+		if err == nil {
+			hits := make([]models.MessageSearchHit, 0, len(docs))
+			for _, doc := range docs {
+				if _, ok := allowed[doc.ChannelID]; !ok {
+					continue
+				}
+				hits = append(hits, models.MessageSearchHit{
+					MessageID:         doc.MessageID,
+					GroupID:           doc.GroupID,
+					ChannelID:         doc.ChannelID,
+					BodyPreview:       previewBody(doc.Body, 140),
+					AuthorDisplayName: doc.AuthorDisplayName,
+					CreatedAt:         doc.CreatedAt,
+				})
+				if len(hits) >= limit {
+					break
+				}
+			}
+			return hits, nil
 		}
-		hits = append(hits, models.MessageSearchHit{
-			MessageID:         doc.MessageID,
-			GroupID:           doc.GroupID,
-			ChannelID:         doc.ChannelID,
-			BodyPreview:       previewBody(doc.Body, 140),
-			AuthorDisplayName: doc.AuthorDisplayName,
-			CreatedAt:         doc.CreatedAt,
-		})
-		if len(hits) >= limit {
-			break
+		if s.pg == nil {
+			return nil, err
+		}
+		if s.log != nil {
+			s.log.Error("es SearchMessages failed, falling back to postgres FTS", "err", err)
 		}
 	}
-	return hits, nil
+
+	pgHits, err := s.pg.SearchMessagesFTS(ctx, groupID, query, allowedIDs, limit)
+	if err != nil {
+		return nil, err
+	}
+	for i := range pgHits {
+		pgHits[i].BodyPreview = previewBody(pgHits[i].BodyPreview, 140)
+	}
+	return pgHits, nil
 }
 
 func (s queryService) SearchFiles(
@@ -124,7 +154,19 @@ func (s queryService) SearchFiles(
 		return []models.FileSearchHit{}, nil
 	}
 
-	docs, err := s.repo.SearchFiles(ctx, groupID, query, limit*3, imagesOnly)
+	allowed, err := channelacl.AllowedIDs(ctx, s.channel, accessToken, groupID)
+	if err != nil {
+		return nil, err
+	}
+	if len(allowed) == 0 {
+		return []models.FileSearchHit{}, nil
+	}
+	allowedIDs := make([]string, 0, len(allowed))
+	for id := range allowed {
+		allowedIDs = append(allowedIDs, id)
+	}
+
+	docs, err := s.repo.SearchFiles(ctx, groupID, query, allowedIDs, limit, imagesOnly)
 	if err != nil {
 		return nil, err
 	}
@@ -132,12 +174,7 @@ func (s queryService) SearchFiles(
 		return []models.FileSearchHit{}, nil
 	}
 
-	allowed, err := channelacl.AllowedIDs(ctx, s.channel, accessToken, groupID)
-	if err != nil {
-		return nil, err
-	}
-
-	hits := make([]models.FileSearchHit, 0, limit)
+	hits := make([]models.FileSearchHit, 0, len(docs))
 	for _, doc := range docs {
 		if _, ok := allowed[doc.ChannelID]; !ok {
 			continue

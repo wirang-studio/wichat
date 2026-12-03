@@ -27,6 +27,7 @@ message ListChannelMessagesRequest {
   reserved "before_created_at", "before_id";
   int64 before_channel_seq = 7;
   int64 after_channel_seq = 8;
+  string updated_after = 9;
 }
 
 message ListChannelMessagesResponse {
@@ -133,6 +134,8 @@ message MessageSummary {
   int64 channel_seq = 12;
   string client_msg_id = 13;
   repeated string mentioned_user_ids = 14;
+  string updated_at = 15;
+  string deleted_at = 16;
 }
 
 message UploadChannelAttachmentRequest {

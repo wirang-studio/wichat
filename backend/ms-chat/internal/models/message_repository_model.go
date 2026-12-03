@@ -22,6 +22,9 @@ type MessageRow struct {
 	Body          string     `bun:"body"`
 	CreatedAt     time.Time  `bun:"created_at"`
 	EditedAt      *time.Time `bun:"edited_at"`
+	UpdatedAt     time.Time  `bun:"updated_at"`
+	DeletedAt     *time.Time `bun:"deleted_at"`
+	DeletedBy     *string    `bun:"deleted_by,type:uuid"`
 	IsPinned      bool       `bun:"is_pinned"`
 	PinnedAt      *time.Time `bun:"pinned_at"`
 	PinnedBy      *string    `bun:"pinned_by,type:uuid"`
@@ -68,6 +71,8 @@ type MessageListRow struct {
 	Body              string     `bun:"body"`
 	CreatedAt         time.Time  `bun:"created_at"`
 	EditedAt          *time.Time `bun:"edited_at"`
+	UpdatedAt         time.Time  `bun:"updated_at"`
+	DeletedAt         *time.Time `bun:"deleted_at"`
 	IsPinned          bool       `bun:"is_pinned"`
 	PinnedAt          *time.Time `bun:"pinned_at"`
 	PinnedBy          *string    `bun:"pinned_by,type:uuid"`
@@ -114,7 +119,8 @@ func (r MessageListRow) ToMessageWithAuthor() MessageWithAuthor {
 		Message: Message{
 			ID: r.ID, PublicID: r.PublicID, ChannelID: r.ChannelID, AuthorID: r.AuthorID,
 			ClientMsgID: r.ClientMsgID, ReplyToID: r.ReplyToID, ChannelSeq: r.ChannelSeq, Body: r.Body, CreatedAt: r.CreatedAt,
-			EditedAt: r.EditedAt, IsPinned: r.IsPinned, PinnedAt: r.PinnedAt, PinnedBy: r.PinnedBy,
+			EditedAt: r.EditedAt, UpdatedAt: r.UpdatedAt, DeletedAt: r.DeletedAt,
+			IsPinned: r.IsPinned, PinnedAt: r.PinnedAt, PinnedBy: r.PinnedBy,
 		},
 		AuthorDisplayName: r.AuthorDisplayName,
 		AuthorAvatarURL:   r.AuthorAvatarURL,

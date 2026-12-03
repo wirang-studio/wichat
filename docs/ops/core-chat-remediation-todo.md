@@ -156,16 +156,16 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 ## Fase 5 — Data & Fitur Fondasi (Minggu 2–3)
 
 ### F1. Soft Delete, `updated_at` & Delta Sync (`[P1-B1]`)
-- [ ] Migrasi tambah `updated_at timestamptz NOT NULL DEFAULT now()`, `deleted_at timestamptz`, `deleted_by uuid` pada `messages` + index `(channel_id, updated_at)`.
-- [ ] Perbaiki FK `messages.author_id` (`00021_messages.sql:8`) dan `channels.created_by` (`00012_channels.sql:8`) agar mendukung penghapusan/anonimisasi user (`ON DELETE SET NULL` / sentinel user).
-- [ ] Ubah `DeleteByPublicIDWithOutbox` (`backend/ms-chat/internal/message/repository/pg_repository.go:377-406`) menjadi soft delete.
-- [ ] Dukung query `?updated_after=` di `ListChannelMessages` untuk sinkronisasi edit/hapus saat reconnect.
+- [x] Migrasi tambah `updated_at timestamptz NOT NULL DEFAULT now()`, `deleted_at timestamptz`, `deleted_by uuid` pada `messages` + index `(channel_id, updated_at)`.
+- [x] Perbaiki FK `messages.author_id` (`00021_messages.sql:8`) dan `channels.created_by` (`00012_channels.sql:8`) agar mendukung penghapusan/anonimisasi user (`ON DELETE SET NULL` / sentinel user).
+- [x] Ubah `DeleteByPublicIDWithOutbox` (`backend/ms-chat/internal/message/repository/pg_repository.go:377-406`) menjadi soft delete.
+- [x] Dukung query `?updated_after=` di `ListChannelMessages` untuk sinkronisasi edit/hapus saat reconnect.
 
 ### F2. Filter ACL Search & Mentions di Dalam Query + PG FTS Fallback (`[P1-B5]`)
-- [ ] Kirim `allowedChannelIDs` sebagai filter `terms` `channel_id` langsung ke Elasticsearch di `SearchMessages` & `SearchFiles` (hapus post-filter `limit*3` di `search/service/service.go:65-95`).
-- [ ] Ubah mapping `author_display_name` di ES menjadi `text` (dan sinkronkan saat user ganti nama) serta hapus/tandai attachment di ES saat pesan dihapus.
-- [ ] Tambahkan fallback pencarian Postgres GIN `to_tsvector` di `ms-chat` saat Elasticsearch down.
-- [ ] Terapkan filter `allowedChannelIDs` langsung di query SQL `ListForMentionedUser` dan `CountUnread` (`mention/service/service.go:120-147, 188`).
+- [x] Kirim `allowedChannelIDs` sebagai filter `terms` `channel_id` langsung ke Elasticsearch di `SearchMessages` & `SearchFiles` (hapus post-filter `limit*3` di `search/service/service.go:65-95`).
+- [x] Ubah mapping `author_display_name` di ES menjadi `text` (dan sinkronkan saat user ganti nama) serta hapus/tandai attachment di ES saat pesan dihapus.
+- [x] Tambahkan fallback pencarian Postgres GIN `to_tsvector` di `ms-chat` saat Elasticsearch down.
+- [x] Terapkan filter `allowedChannelIDs` langsung di query SQL `ListForMentionedUser` dan `CountUnread` (`mention/service/service.go:120-147, 188`).
 
 ### F3. Read State, Unread Count & Typing Indicators (`[P1-B7]`, `[P1-F3]`)
 - [ ] `[P1-B7]` Buat migrasi tabel `channel_read_states (user_id, channel_id, last_read_seq, updated_at)` + endpoint mark-as-read dan hitung unread di `ListGroupChannels` dari `channels.message_seq - last_read_seq`.
@@ -173,7 +173,7 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 - [ ] `[P1-F3]` Hubungkan data unread ke badge/dot `ProductionChannelSidebar` & `SidebarChannelRow`, divider *"New messages"* di timeline, serta UI indikator typing di atas `ChatComposer`.
 
 ### F4. Skema DB & Streaming Attachment (`[P2-B1]`, `[P2-B2]`)
-- [ ] `[P2-B1]` Hapus index redundan `messages_channel_created_at` (`00021_messages.sql:14`), tambah guard keunikan pasangan DM di `dm_participants` (`00055_dm_participants.sql`).
+- [x] `[P2-B1]` Hapus index redundan `messages_channel_created_at` (`00021_messages.sql:14`), tambah guard keunikan pasangan DM di `dm_participants` (`00055_dm_participants.sql`).
 - [ ] `[P2-B2]` Hubungkan `UploadChannelAttachment` (`ms-chat/internal/message/service/service.go:806-883`) dengan tabel `message_attachments`, ganti buffer 25 MiB di RAM `api-gateway` (`handler_message.go:256`) dengan presigned URL / streaming, dan tambah GC untuk upload yatim di MinIO.
 
 ---

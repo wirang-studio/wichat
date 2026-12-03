@@ -131,11 +131,20 @@ func (s service) ListChannelMessages(ctx context.Context, in *models.ListChannel
 	}
 
 	// Repository
-	beforeSeq := in.BeforeChannelSeq
-	if in.AfterChannelSeq > 0 {
-		beforeSeq = 0
+	var (
+		rows    []models.MessageWithAuthor
+		hasMore bool
+		err     error
+	)
+	if in.UpdatedAfter != nil {
+		rows, hasMore, err = s.messages.ListUpdatedAfter(ctx, in.ResolvedChannelID, limit, *in.UpdatedAfter)
+	} else {
+		beforeSeq := in.BeforeChannelSeq
+		if in.AfterChannelSeq > 0 {
+			beforeSeq = 0
+		}
+		rows, hasMore, err = s.messages.ListByChannel(ctx, in.ResolvedChannelID, limit, beforeSeq, in.AfterChannelSeq)
 	}
-	rows, hasMore, err := s.messages.ListByChannel(ctx, in.ResolvedChannelID, limit, beforeSeq, in.AfterChannelSeq)
 	if err != nil {
 		return nil, false, err
 	}
@@ -439,6 +448,8 @@ func (s service) DeleteChannelMessage(ctx context.Context, in *models.DeleteChan
 	return s.messages.DeleteByPublicIDWithOutbox(ctx, &models.DeleteMessageWithOutboxInput{
 		ChannelID: in.ResolvedChannelID,
 		PublicID:  msgPubID,
+		DeletedAt: at,
+		DeletedBy: in.CallerUserID,
 		Outbox:    toEventOutboxInsert(outboxRow),
 	})
 }
@@ -736,6 +747,8 @@ func toPublicMessage(row models.MessageWithAuthor, callerUserID string) models.P
 		Body:              row.Body,
 		CreatedAt:         row.CreatedAt,
 		EditedAt:          row.EditedAt,
+		UpdatedAt:         row.UpdatedAt,
+		DeletedAt:         row.DeletedAt,
 		IsPinned:          row.IsPinned,
 		ReplyTo:           row.ReplyTo,
 		Reactions:         row.Reactions,
