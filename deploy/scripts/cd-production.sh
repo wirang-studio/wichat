@@ -235,9 +235,14 @@ done
 docker compose -f deploy/compose/ms-user.yml exec -T ms-user /bin/grpc-health-probe -addr=:3001 </dev/null
 
 echo "==> Start api-gateway (rolling swap: new container first, swap after healthcheck)"
-API_GATEWAY_IMAGE="\$IMAGE" docker compose -f deploy/compose/api-gateway.yml up -d --no-recreate api-gateway-proxy
-source deploy/scripts/rolling-swap.sh
-rolling_swap deploy/compose/api-gateway.yml api-gateway "API_GATEWAY_IMAGE=\$IMAGE" http
+if [ -z "\$(docker compose -f deploy/compose/api-gateway.yml ps -q --status running api-gateway-proxy)" ]; then
+  echo "==> One-time transition: recreating api-gateway without host :3000 before starting api-gateway-proxy"
+  API_GATEWAY_IMAGE="\$IMAGE" docker compose -f deploy/compose/api-gateway.yml up -d --no-deps --force-recreate api-gateway
+  API_GATEWAY_IMAGE="\$IMAGE" docker compose -f deploy/compose/api-gateway.yml up -d --wait
+else
+  source deploy/scripts/rolling-swap.sh
+  rolling_swap deploy/compose/api-gateway.yml api-gateway "API_GATEWAY_IMAGE=\$IMAGE" http
+fi
 curl -fsS http://127.0.0.1:3000/api/v1/healthz
 # readyz is best-effort here: it can stay degraded (503) until the other
 # backends are up. The HARD readyz check runs once at the end of this
