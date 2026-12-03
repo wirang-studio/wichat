@@ -181,7 +181,7 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 ## Fase 6 — Perlindungan PII & Enkripsi Pesan (Minggu 3–4)
 
 ### G1. Perlindungan Data Pribadi / PII (`[SEC-PII]`)
-- [ ] Tambah helper envelope/AEAD encryption (`AES-256-GCM`) + blind-index HMAC-SHA256 di `backend/wi-shared` dengan master key dari Vault/env (mendukung rotasi key via `key_version`).
+- [x] Tambah helper envelope/AEAD encryption (`AES-256-GCM`) + blind-index HMAC-SHA256 di `backend/wi-shared` dengan master key dari Vault/env (mendukung rotasi key via `key_version`).
 - [ ] Enkripsi kolom PII sensitif di `ms-user` (`users.email` + `email_hmac` untuk lookup login, `birth_date`, `oauth_accounts` identifiers, `mfa_totp` secret) beserta migrasi backfill aman.
 - [ ] Audit & redaksi PII di logger (`logger.go`), error payloads, dan DTO publik agar `email`, `ip_address`, dan token tidak pernah bocor ke log plaintext atau response non-pemilik.
 - [ ] Tambah test unit & migrasi round-trip encrypt/decrypt + lookup HMAC.
