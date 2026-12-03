@@ -89,26 +89,26 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 ## Fase 2 — Realtime & Gateway Tidak Macet (Minggu 1–2)
 
 ### C1. Fanout WS Blocking per Koneksi (`[P0-B6]`)
-- [ ] Bungkus setiap `*websocket.Conn` di `backend/api-gateway/internal/realtime/hub/hub.go` dengan struct `clientConn` berisi buffered channel (mis. `send chan []byte`, ukuran 256) + goroutine write-pump khusus.
-- [ ] Terapkan `context.WithTimeout(..., 15*time.Second)` pada setiap `WriteText` di write-pump (hapus `context.Background()` di goroutine fanout).
-- [ ] Ubah `deliverToBucket` / `DeliverGroupFiltered` menjadi non-blocking `select { case c.send <- payload: default: evictSlowConn(c) }`.
-- [ ] Tambah unit test slow-consumer eviction di `hub/test`.
+- [x] Bungkus setiap `*websocket.Conn` di `backend/api-gateway/internal/realtime/hub/hub.go` dengan struct `clientConn` berisi buffered channel (mis. `send chan []byte`, ukuran 256) + goroutine write-pump khusus.
+- [x] Terapkan `context.WithTimeout(..., 15*time.Second)` pada setiap `WriteText` di write-pump (hapus `context.Background()` di goroutine fanout).
+- [x] Ubah `deliverToBucket` / `DeliverGroupFiltered` menjadi non-blocking `select { case c.send <- payload: default: evictSlowConn(c) }`.
+- [x] Tambah unit test slow-consumer eviction di `hub/test`.
 
 ### D1. Rate Limit 120 Pesan/Jam Per-IP (`[P0-B3]`)
-- [ ] Ganti key rate limit tulis chat (`backend/api-gateway/internal/chat/delivery/http/routes.go:12, 24`, `ratelimit.go:93`) menjadi per **`user_id`** (mis. 40 pesan/menit/user, burst 10) dengan backend Redis (`INCR`/`EXPIRE` atau Lua token bucket).
-- [ ] Tambahkan rate limit pada route `PATCH`, `DELETE`, `POST .../reactions`, dan `PUT/DELETE .../pins` (`routes.go:26-31`).
-- [ ] Pertahankan limiter per-IP hanya sebagai guard anti-DDoS dengan batas jauh lebih tinggi (mis. 5.000 req/menit/IP).
+- [x] Ganti key rate limit tulis chat (`backend/api-gateway/internal/chat/delivery/http/routes.go:12, 24`, `ratelimit.go:93`) menjadi per **`user_id`** (mis. 40 pesan/menit/user, burst 10) dengan backend Redis (`INCR`/`EXPIRE` atau Lua token bucket).
+- [x] Tambahkan rate limit pada route `PATCH`, `DELETE`, `POST .../reactions`, dan `PUT/DELETE .../pins` (`routes.go:26-31`).
+- [x] Pertahankan limiter per-IP hanya sebagai guard anti-DDoS dengan batas jauh lebih tinggi (mis. 5.000 req/menit/IP).
 
 ### C2. Gateway Multi-Replika & Zero-Downtime Deploy (`[P1-B4]`)
 - [ ] Pindahkan broadcast WS yang dipicu HTTP (`handler_presence.go:81`, `handler_dm.go:46`, `server_handler.go:71-76`) ke Kafka atau Redis Pub/Sub agar semua replika `api-gateway` menerima fanout.
 - [ ] Konfigurasi `deploy/compose/api-gateway.yml` agar siap di belakang reverse proxy dengan `rolling-swap` (tidak terkunci stop-then-start di `127.0.0.1:3000`).
 
 ### C3. Envelope WS, Error Auth Subscribe & Cleanup (`[P1-B6]`, `[P1-B8]`, `[P2-B5]`, + kontrak backend `[P0-F1]`)
-- [ ] `[P0-F1 backend]` Tambahkan `group_id` dan `channel_id` ke semua frame chat WS di `backend/wi-shared/realtime/chat_event.go:50-53` dan `envelope_from_chat_events.go`.
-- [ ] `[P1-B6]` Tambahkan `MentionedUserIDs []string \`json:"mentioned_user_ids,omitempty"\`` ke `realtime.MessagePayload` (`wi-shared/realtime/chat_event.go:33-47`) dan populate di `messagePayloadFromEvent`.
-- [ ] `[P1-B8]` Kirim frame `subscribe.denied` (`code: "unauthenticated"`) saat `AssertGroupChannelAccess` gagal dengan `codes.Unauthenticated` di `ws/handler.go:260-274`.
-- [ ] `[P2-B5]` Pastikan validasi `WEB_ORIGIN` konsisten dan cegah slice retensi memori berlebih di `ratelimit.go:54`.
-- [ ] Verifikasi `make check` di `wi-shared` dan `api-gateway`.
+- [x] `[P0-F1 backend]` Tambahkan `group_id` dan `channel_id` ke semua frame chat WS di `backend/wi-shared/realtime/chat_event.go:50-53` dan `envelope_from_chat_events.go`.
+- [x] `[P1-B6]` Tambahkan `MentionedUserIDs []string \`json:"mentioned_user_ids,omitempty"\`` ke `realtime.MessagePayload` (`wi-shared/realtime/chat_event.go:33-47`) dan populate di `messagePayloadFromEvent`.
+- [x] `[P1-B8]` Kirim frame `subscribe.denied` (`code: "unauthenticated"`) saat `AssertGroupChannelAccess` gagal dengan `codes.Unauthenticated` di `ws/handler.go:260-274`.
+- [x] `[P2-B5]` Pastikan validasi `WEB_ORIGIN` konsisten dan cegah slice retensi memori berlebih di `ratelimit.go:54`.
+- [x] Verifikasi `make check` di `wi-shared` dan `api-gateway`.
 
 ---
 

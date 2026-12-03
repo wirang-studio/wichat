@@ -266,9 +266,15 @@ func (h Handler) Realtime(w http.ResponseWriter, r *http.Request) {
 				if utils.IsClientCanceled(err) {
 					continue
 				}
-				if st, ok := status.FromError(err); ok && st.Code() == codes.PermissionDenied {
-					h.log.Info("realtime subscribe channel denied", "group_id", groupID, "channel_id", channelID)
-					h.writeSubscribeDenied(connCtx, conn, "channel", groupID, channelID, "forbidden")
+				if st, ok := status.FromError(err); ok {
+					switch st.Code() {
+					case codes.PermissionDenied:
+						h.log.Info("realtime subscribe channel denied", "group_id", groupID, "channel_id", channelID)
+						h.writeSubscribeDenied(connCtx, conn, "channel", groupID, channelID, "forbidden")
+					case codes.Unauthenticated:
+						h.log.Info("realtime subscribe channel unauthenticated", "group_id", groupID, "channel_id", channelID)
+						h.writeSubscribeDenied(connCtx, conn, "channel", groupID, channelID, "unauthenticated")
+					}
 				}
 				continue
 			}

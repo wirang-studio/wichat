@@ -41,6 +41,7 @@ func messagePayloadFromEvent(m chatEvents.Message) MessagePayload {
 		IsPinned:          m.IsPinned,
 		ReplyTo:           reply,
 		Reactions:         reactions,
+		MentionedUserIDs:  m.MentionedUserIDs,
 		Mine:              false,
 	}
 }
@@ -48,8 +49,10 @@ func messagePayloadFromEvent(m chatEvents.Message) MessagePayload {
 // EnvelopeFromMessageCreated maps a Kafka chat-events payload to a WebSocket frame.
 func EnvelopeFromMessageCreated(ev chatEvents.MessageCreated) Envelope {
 	return Envelope{
-		Type:    TypeMessageCreated,
-		Message: messagePayloadFromEvent(ev.Message),
+		Type:      TypeMessageCreated,
+		GroupID:   ev.GroupID,
+		ChannelID: ev.ChannelID,
+		Message:   messagePayloadFromEvent(ev.Message),
 	}
 }
 
@@ -61,8 +64,10 @@ func MarshalMessageCreatedEvent(ev chatEvents.MessageCreated) ([]byte, error) {
 // MarshalMessageUpdatedEvent JSON-encodes a message.updated event for WebSocket subscribers.
 func MarshalMessageUpdatedEvent(ev chatEvents.MessageUpdated) ([]byte, error) {
 	return MarshalEnvelope(Envelope{
-		Type:    TypeMessageUpdated,
-		Message: messagePayloadFromEvent(ev.Message),
+		Type:      TypeMessageUpdated,
+		GroupID:   ev.GroupID,
+		ChannelID: ev.ChannelID,
+		Message:   messagePayloadFromEvent(ev.Message),
 	})
 }
 
@@ -70,9 +75,13 @@ func MarshalMessageUpdatedEvent(ev chatEvents.MessageUpdated) ([]byte, error) {
 func MarshalMessageDeletedEvent(ev chatEvents.MessageDeleted) ([]byte, error) {
 	return json.Marshal(struct {
 		Type      string `json:"type"`
+		GroupID   string `json:"group_id,omitempty"`
+		ChannelID string `json:"channel_id,omitempty"`
 		MessageID string `json:"message_id"`
 	}{
 		Type:      TypeMessageDeleted,
+		GroupID:   ev.GroupID,
+		ChannelID: ev.ChannelID,
 		MessageID: ev.MessageID,
 	})
 }
@@ -90,10 +99,14 @@ func MarshalMessageReactionsUpdatedEvent(ev chatEvents.MessageReactionsUpdated) 
 
 	return json.Marshal(struct {
 		Type      string            `json:"type"`
+		GroupID   string            `json:"group_id,omitempty"`
+		ChannelID string            `json:"channel_id,omitempty"`
 		MessageID string            `json:"message_id"`
 		Reactions []ReactionPayload `json:"reactions"`
 	}{
 		Type:      TypeMessageReactionsUpdated,
+		GroupID:   ev.GroupID,
+		ChannelID: ev.ChannelID,
 		MessageID: ev.MessageID,
 		Reactions: reactions,
 	})

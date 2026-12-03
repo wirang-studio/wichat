@@ -229,3 +229,49 @@ func TestHubRevokeUserGroupAndChannel(t *testing.T) {
 		t.Fatalf("expected userB NOT to receive channel frame after RevokeUserChannel, got %s", string(msg))
 	}
 }
+
+func TestHubSlowConsumerEvictedWithoutBlocking(t *testing.T) {
+	t.Parallel()
+
+	const (
+		groupID   = "gggggggggggggggggggggggg"
+		channelID = "cccccccccccccccccccccccc"
+	)
+
+	h := hub.New()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+		h.BindConn(conn)
+		defer func() {
+			h.UnbindConn(conn)
+			_ = conn.Close(websocket.StatusNormalClosure, "")
+		}()
+		h.Subscribe(r.Context(), conn, groupID, channelID)
+	}))
+	defer srv.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	c, resp, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http"), nil)
+	if resp != nil && resp.Body != nil {
+		_ = resp.Body.Close()
+	}
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	defer func() { _ = c.Close(websocket.StatusNormalClosure, "") }()
+
+	time.Sleep(30 * time.Millisecond)
+
+	start := time.Now()
+	payload := []byte(`{"type":"message.created","body":"spam"}`)
+	for i := 0; i < 400; i++ {
+		_ = h.Deliver(groupID, channelID, payload)
+	}
+	if elapsed := time.Since(start); elapsed > 500*time.Millisecond {
+		t.Fatalf("Deliver blocked on slow consumer: took %s", elapsed)
+	}
+}
