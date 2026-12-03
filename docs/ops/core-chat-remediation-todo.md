@@ -117,7 +117,7 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 ### D2. Pool Postgres Tanpa Batas & Query Amplification (`[P0-B7]`)
 - [x] Konfigurasi `SetMaxOpenConns`, `SetMaxIdleConns`, `SetConnMaxLifetime`, `SetConnMaxIdleTime` di inisialisasi `*sql.DB` `ms-chat` (`server_run.go:51`) dan `ms-user`.
 - [x] Gabungkan `display_name` & `avatar_url` ke `AssertGroupChannelAccessResponse` (`channel.proto` + `ms-user`) untuk menghapus RPC ganda `userAuth.Me` di `CreateChannelMessage` (`ms-chat/internal/message/service/service.go:251`).
-- [ ] Tambahkan cache Redis/in-memory ber-TTL pendek untuk validasi session dan permission channel/role (dengan invalidasi saat session dicabut, role/override diubah, atau member berubah).
+- [x] Tambahkan cache Redis/in-memory ber-TTL pendek untuk validasi session dan permission channel/role (dengan invalidasi saat session dicabut, role/override diubah, atau member berubah).
 
 ### D3. Beban Wire & Tuning Kafka/ES (`[P2-B3]`, `[P2-B4]`)
 - [x] `[P2-B3]` Ganti nama consumer group `api-gateway-realtime-<hostname>` (`api-gateway/internal/config/config.go:212-222`) ke ID stabil per instance/replika agar tidak menumpuk group mati di Kafka.

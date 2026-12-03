@@ -7,6 +7,7 @@ import (
 	"github.com/uptrace/bun"
 	"github.com/wichat/wichat/backend/ms-user/internal/models"
 	pgErr "github.com/wichat/wichat/backend/ms-user/pkg/db"
+	"github.com/wichat/wichat/backend/ms-user/pkg/ttlcache"
 )
 
 // SessionRepository is the Postgres user session store (device rows only).
@@ -155,4 +156,81 @@ type PgRepository = SessionRepository
 // NewPgRepository is deprecated naming; prefer NewSessionRepository.
 func NewPgRepository(db *bun.DB) PgRepository {
 	return NewSessionRepository(db)
+}
+
+type cachedSessionRepository struct {
+	inner SessionRepository
+	cache *ttlcache.Cache[string, models.Session]
+	ttl   time.Duration
+}
+
+// NewCachedSessionRepository wraps inner with a short-TTL cache on FindSession
+// and invalidates cached entries on session touch, revocation, or expiry cleanup.
+func NewCachedSessionRepository(inner SessionRepository, ttl time.Duration) SessionRepository {
+	if inner == nil || ttl <= 0 {
+		return inner
+	}
+	return cachedSessionRepository{
+		inner: inner,
+		cache: ttlcache.New[string, models.Session](),
+		ttl:   ttl,
+	}
+}
+
+func (c cachedSessionRepository) InsertSession(ctx context.Context, session models.Session) error {
+	return c.inner.InsertSession(ctx, session)
+}
+
+func (c cachedSessionRepository) FindSession(ctx context.Context, id string) (models.Session, error) {
+	if sess, ok := c.cache.Get(id); ok {
+		return sess, nil
+	}
+	sess, err := c.inner.FindSession(ctx, id)
+	if err != nil {
+		return models.Session{}, err
+	}
+	if sess.RevokedAt == nil {
+		c.cache.Set(id, sess, c.ttl)
+	}
+	return sess, nil
+}
+
+func (c cachedSessionRepository) FindSessionByRefreshHash(ctx context.Context, hash []byte, now time.Time) (models.Session, error) {
+	return c.inner.FindSessionByRefreshHash(ctx, hash, now)
+}
+
+func (c cachedSessionRepository) TouchSession(ctx context.Context, sessionID, refreshID string, refreshTokenHash []byte, expiresAt, lastUsedAt time.Time) error {
+	c.cache.Delete(sessionID)
+	return c.inner.TouchSession(ctx, sessionID, refreshID, refreshTokenHash, expiresAt, lastUsedAt)
+}
+
+func (c cachedSessionRepository) ListSessionIDsForUser(ctx context.Context, userID string) ([]string, error) {
+	return c.inner.ListSessionIDsForUser(ctx, userID)
+}
+
+func (c cachedSessionRepository) ListActiveSessionsForUser(ctx context.Context, userID string, now time.Time) ([]models.Session, error) {
+	return c.inner.ListActiveSessionsForUser(ctx, userID, now)
+}
+
+func (c cachedSessionRepository) RevokeSession(ctx context.Context, sessionID string, now time.Time) error {
+	c.cache.Delete(sessionID)
+	return c.inner.RevokeSession(ctx, sessionID, now)
+}
+
+func (c cachedSessionRepository) RevokeOtherSessionsForUser(ctx context.Context, userID, exceptSessionID string, now time.Time) ([]string, error) {
+	ids, err := c.inner.RevokeOtherSessionsForUser(ctx, userID, exceptSessionID, now)
+	for _, id := range ids {
+		c.cache.Delete(id)
+	}
+	return ids, err
+}
+
+func (c cachedSessionRepository) RevokeAllSessionsForUser(ctx context.Context, userID string, now time.Time) error {
+	c.cache.Clear()
+	return c.inner.RevokeAllSessionsForUser(ctx, userID, now)
+}
+
+func (c cachedSessionRepository) DeleteExpired(ctx context.Context, now time.Time) error {
+	c.cache.Clear()
+	return c.inner.DeleteExpired(ctx, now)
 }

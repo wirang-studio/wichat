@@ -18,6 +18,7 @@ import (
 	"github.com/wichat/wichat/backend/ms-user/internal/models"
 	"github.com/wichat/wichat/backend/ms-user/pkg/access"
 	"github.com/wichat/wichat/backend/ms-user/pkg/constants"
+	"github.com/wichat/wichat/backend/ms-user/pkg/ttlcache"
 	"github.com/wichat/wichat/backend/ms-user/pkg/validator"
 	"github.com/wichat/wichat/backend/wi-shared/exception"
 	"github.com/wichat/wichat/backend/wi-shared/infra/logger"
@@ -40,7 +41,10 @@ type Service interface {
 	SeedDefaultChannels(ctx context.Context, groupID, ownerUserID string, createdAt time.Time) error
 	SeedDefaultChannelsWithTemplate(ctx context.Context, groupID, ownerUserID, template string, createdAt time.Time) error
 	WithGroupActivityLog(r groupactivitysvc.Recorder) Service
+	WithAccessCache(c *ttlcache.Cache[string, models.ChannelAccess]) Service
 }
+
+const channelAccessCacheTTL = 5 * time.Second
 
 type service struct {
 	channels      channelrepo.PgRepository
@@ -50,6 +54,7 @@ type service struct {
 	roles         grouprolerepo.PgRepository
 	sessions      authrepo.SessionRepository
 	groupActivity groupactivitysvc.Recorder
+	accessCache   *ttlcache.Cache[string, models.ChannelAccess]
 	secret        []byte
 	log           logger.Logger
 	now           func() time.Time
@@ -84,6 +89,11 @@ func NewService(
 
 func (s service) WithGroupActivityLog(r groupactivitysvc.Recorder) Service {
 	s.groupActivity = r
+	return s
+}
+
+func (s service) WithAccessCache(c *ttlcache.Cache[string, models.ChannelAccess]) Service {
+	s.accessCache = c
 	return s
 }
 
@@ -497,6 +507,7 @@ func (s service) UpdateGroupChannel(
 		return models.PublicChannel{}, err
 	}
 
+	s.accessCache.Clear()
 	s.recordGroupActivity(ctx, models.GroupActivityLogEntry{
 		GroupID:    group.ID,
 		ActorID:    userID,
@@ -531,6 +542,7 @@ func (s service) DeleteGroupChannel(
 		return err
 	}
 
+	s.accessCache.Clear()
 	s.recordGroupActivity(ctx, models.GroupActivityLogEntry{
 		GroupID:    group.ID,
 		ActorID:    userID,
@@ -638,6 +650,7 @@ func (s service) UpsertChannelPermission(
 		Metadata:   map[string]any{"target_type": tType, "target_id": tID},
 	})
 
+	s.accessCache.Clear()
 	return override, nil
 }
 
@@ -674,6 +687,7 @@ func (s service) DeleteChannelPermission(
 		Metadata:   map[string]any{"target_type": tType, "target_id": tID},
 	})
 
+	s.accessCache.Clear()
 	return nil
 }
 
@@ -699,6 +713,7 @@ func (s service) SyncChannelPermissions(
 		return models.PublicChannel{}, err
 	}
 
+	s.accessCache.Clear()
 	s.recordGroupActivity(ctx, models.GroupActivityLogEntry{
 		GroupID:    group.ID,
 		ActorID:    userID,
@@ -906,6 +921,20 @@ func (s service) AssertGroupChannelAccess(ctx context.Context, accessToken, grou
 		return models.ChannelAccess{}, err
 	}
 
+	cacheKey := userID + ":" + groupID + ":" + channelID
+	if cached, ok := s.accessCache.Get(cacheKey); ok {
+		return cached, nil
+	}
+
+	res, err := s.computeGroupChannelAccess(ctx, userID, groupID, channelID)
+	if err != nil {
+		return models.ChannelAccess{}, err
+	}
+	s.accessCache.Set(cacheKey, res, channelAccessCacheTTL)
+	return res, nil
+}
+
+func (s service) computeGroupChannelAccess(ctx context.Context, userID, groupID, channelID string) (models.ChannelAccess, error) {
 	group, err := s.groups.FindGroupByPublicID(ctx, groupID)
 	if err != nil {
 		if errors.Is(err, constants.ErrNotFound) {

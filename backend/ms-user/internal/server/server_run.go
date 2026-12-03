@@ -37,6 +37,7 @@ import (
 	invitegrpc "github.com/wichat/wichat/backend/ms-user/internal/invite/delivery/grpc"
 	inviterepo "github.com/wichat/wichat/backend/ms-user/internal/invite/repository"
 	inviteservice "github.com/wichat/wichat/backend/ms-user/internal/invite/service"
+	"github.com/wichat/wichat/backend/ms-user/internal/models"
 	presencegrpc "github.com/wichat/wichat/backend/ms-user/internal/presence/delivery/grpc"
 	presencerepo "github.com/wichat/wichat/backend/ms-user/internal/presence/repository"
 	presenceservice "github.com/wichat/wichat/backend/ms-user/internal/presence/service"
@@ -47,6 +48,7 @@ import (
 	userservice "github.com/wichat/wichat/backend/ms-user/internal/user/service"
 	"github.com/wichat/wichat/backend/ms-user/pkg/mfa"
 	googleoauth "github.com/wichat/wichat/backend/ms-user/pkg/oauth"
+	"github.com/wichat/wichat/backend/ms-user/pkg/ttlcache"
 	wicrypto "github.com/wichat/wichat/backend/wi-shared/crypto"
 	"github.com/wichat/wichat/backend/wi-shared/infra/minio"
 	"github.com/wichat/wichat/backend/wi-shared/microservices"
@@ -162,7 +164,7 @@ func (s *server) Run(ctx context.Context) error {
 	channelPg := channelrepo.NewPgRepository(db, s.log)
 	categoryPg := categoryrepo.NewPgRepository(db, s.log)
 	invitePg := inviterepo.NewPgRepository(db, s.log)
-	authSessions := authrepo.NewSessionRepository(db)
+	authSessions := authrepo.NewCachedSessionRepository(authrepo.NewSessionRepository(db), 10*time.Second)
 	authRefresh := authrepo.NewRedisRefreshStore(rdb)
 	emailAuthStore := authrepo.NewRedisEmailAuthStore(rdb)
 	emailChangeStore := userrepo.NewRedisEmailChangeStore(rdb)
@@ -188,7 +190,8 @@ func (s *server) Run(ctx context.Context) error {
 	groupActivityRepo := groupactivityrepo.NewPgRepository(db)
 	groupActivitySvc := groupactivityservice.NewService(groupActivityRepo, groupPg, groupMemberPg, groupRolePg, authSessions, secret, s.log)
 	userSvc := userservice.NewServiceWithMFA(userPg, groupPg, groupMemberPg, userMinio, authSessions, authRefresh, emailAuthStore, emailChangeStore, userMFAStore, wa, mfaKey, notifyClient, secret, s.log).WithActivityLog(activitySvc).WithMFAEnabled(s.cfg.MFAEnabled)
-	channelSvc := channelservice.NewService(channelPg, categoryPg, groupPg, groupMemberPg, groupRolePg, authSessions, secret, s.log).WithGroupActivityLog(groupActivitySvc)
+	channelAccessCache := ttlcache.New[string, models.ChannelAccess]()
+	channelSvc := channelservice.NewService(channelPg, categoryPg, groupPg, groupMemberPg, groupRolePg, authSessions, secret, s.log).WithGroupActivityLog(groupActivitySvc).WithAccessCache(channelAccessCache)
 	categorySvc := categoryservice.NewService(categoryPg, groupPg, groupMemberPg, groupRolePg, authSessions, secret, s.log).WithGroupActivityLog(groupActivitySvc)
 	groupSvc := groupservice.NewService(groupPg, groupMemberPg, groupRolePg, channelSvc, userPg, groupMinio, authSessions, secret, s.log).WithActivityLog(activitySvc).WithGroupActivityLog(groupActivitySvc)
 	groupMemberSvc := groupmemberservice.NewService(groupMemberPg, groupPg, groupRolePg, authSessions, secret, s.log).WithActivityLog(activitySvc).WithGroupActivityLog(groupActivitySvc).WithPresence(presenceSvc)
