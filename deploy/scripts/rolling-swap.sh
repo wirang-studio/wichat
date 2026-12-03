@@ -13,11 +13,10 @@
 # port. Internal-only services (ms-user, ms-chat, ms-notification) are
 # reached over the Docker network by service name, so no host port is
 # needed; health is checked with `docker exec` + grpc-health-probe.
-# The api-gateway (:3000) and frontend (:8080) keep their host ports and
-# the old stop-then-start deploy — they are the reverse-proxy entry
-# points and cannot be swapped this way. Their deploy gap is covered by
-# the gateway retry backoff (wi-shared) and the frontend transient-error
-# handling instead.
+# api-gateway is internal-only (no host port): host :3000 is on
+# api-gateway-proxy (Caddy). CD starts the proxy first (--no-deps), then
+# rolling_swaps api-gateway like the gRPC services. frontend (:8080) still
+# publishes a host port and uses a plain compose up — not swapped here.
 #
 # Flow (fail-safe: anything failing before the old container is stopped
 # aborts the deploy with the old container still serving):
