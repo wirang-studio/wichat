@@ -189,6 +189,7 @@ func (s *Server) AssertGroupChannelAccess(ctx context.Context, req *userv1.Asser
 		ChannelType:       access.ChannelType,
 		SlowmodeSeconds:   access.SlowmodeSeconds,
 		ContentVisibility: access.ContentVisibility,
+		IsPrivate:         access.IsPrivate,
 	}, nil
 }
 

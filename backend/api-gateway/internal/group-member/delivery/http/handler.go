@@ -17,14 +17,26 @@ type Handler interface {
 	ListGroupBans(w http.ResponseWriter, r *http.Request)
 	UnbanGroupMember(w http.ResponseWriter, r *http.Request)
 	TimeoutGroupMember(w http.ResponseWriter, r *http.Request)
+	WithRealtimeRevoker(r RealtimeRevoker) Handler
+}
+
+// RealtimeRevoker immediately strips active WebSocket subscriptions for revoked users.
+type RealtimeRevoker interface {
+	RevokeUserGroup(groupID, userID string)
 }
 
 type handler struct {
-	ms  *microservices.Clients
-	log logger.Logger
+	ms      *microservices.Clients
+	log     logger.Logger
+	revoker RealtimeRevoker
 }
 
 // NewHandler wires group-member HTTP to the ms-user client.
 func NewHandler(ms *microservices.Clients, log logger.Logger) Handler {
 	return handler{ms: ms, log: log}
+}
+
+func (h handler) WithRealtimeRevoker(r RealtimeRevoker) Handler {
+	h.revoker = r
+	return h
 }

@@ -157,6 +157,7 @@ func (s service) CreateChannelMessage(ctx context.Context, in *models.CreateChan
 		resolvedChannelID: &in.ResolvedChannelID,
 		callerPermissions: &in.CallerPermissions,
 		channelType:       &in.ChannelType,
+		isPrivate:         &in.IsPrivate,
 		slowmodeSeconds:   &in.SlowmodeSeconds,
 	}); err != nil {
 		return models.PublicMessage{}, err
@@ -305,9 +306,11 @@ func (s service) CreateChannelMessage(ctx context.Context, in *models.CreateChan
 			MentionedUserIDs: mentionInternalIDs,
 			BuildOutbox: func(channelSeq int64) (models.EventOutboxInsert, error) {
 				wire.ChannelSeq = channelSeq
-				outboxRow, err := pkgChatEvents.EncodeMessageCreated(
+				outboxRow, err := pkgChatEvents.EncodeMessageCreatedWithScope(
 					in.GroupPublicID,
 					in.ChannelPublicID,
+					in.ChannelType,
+					in.IsPrivate,
 					wire,
 					createdAt,
 				)
@@ -653,6 +656,7 @@ type channelAccessInput struct {
 	resolvedChannelID *string
 	callerPermissions *[]string
 	channelType       *string
+	isPrivate         *bool
 	slowmodeSeconds   *int32
 }
 
@@ -685,6 +689,9 @@ func (s service) applyChannelAccess(ctx context.Context, accessToken, groupID, c
 	}
 	if in.channelType != nil {
 		*in.channelType = out.GetChannelType()
+	}
+	if in.isPrivate != nil {
+		*in.isPrivate = out.GetIsPrivate()
 	}
 	if in.slowmodeSeconds != nil {
 		*in.slowmodeSeconds = out.GetSlowmodeSeconds()

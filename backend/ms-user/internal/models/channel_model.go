@@ -54,6 +54,7 @@ type ChannelAccess struct {
 	ChannelType       string
 	SlowmodeSeconds   int32
 	ContentVisibility string
+	IsPrivate         bool
 }
 
 // PublicChannel is returned to clients (JSON id is public_id).

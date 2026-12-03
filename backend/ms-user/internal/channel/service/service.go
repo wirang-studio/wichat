@@ -953,9 +953,11 @@ func (s service) AssertGroupChannelAccess(ctx context.Context, accessToken, grou
 			ChannelType:       pub.Type,
 			SlowmodeSeconds:   pub.SlowmodeSeconds,
 			ContentVisibility: pub.ContentVisibility,
+			IsPrivate:         true,
 		}, nil
 	}
 
+	isPrivate := ch.IsPrivate
 	var perms []string
 	if member.Role == constants.GroupRoleOwner {
 		perms = append([]string(nil), constants.AllKnownPermissions...)
@@ -984,6 +986,9 @@ func (s service) AssertGroupChannelAccess(ctx context.Context, accessToken, grou
 					}
 				}
 				if cat != nil {
+					if cat.IsPrivate {
+						isPrivate = true
+					}
 					allOverrides, err := s.categories.ListGroupCategoryPermissionOverrides(ctx, group.ID)
 					if err != nil {
 						return models.ChannelAccess{}, err
@@ -1038,6 +1043,7 @@ func (s service) AssertGroupChannelAccess(ctx context.Context, accessToken, grou
 		ChannelType:       pub.Type,
 		SlowmodeSeconds:   pub.SlowmodeSeconds,
 		ContentVisibility: pub.ContentVisibility,
+		IsPrivate:         isPrivate || pub.IsPrivate,
 	}, nil
 }
 

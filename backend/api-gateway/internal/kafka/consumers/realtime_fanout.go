@@ -115,7 +115,11 @@ func (r realtimeFanout) handle(in wikafka.Incoming) error {
 			return err
 		}
 		if activityPayload, mErr := realtime.MarshalChannelActivityEvent(ev); mErr == nil {
-			_ = r.hub.DeliverGroup(ev.GroupID, activityPayload)
+			if ev.IsPrivate || ev.ChannelType == "dm" {
+				_ = r.hub.DeliverGroupChannelSubscribers(ev.GroupID, ev.ChannelID, activityPayload)
+			} else {
+				_ = r.hub.DeliverGroup(ev.GroupID, activityPayload)
+			}
 		}
 		return nil
 	case chatEvents.TypeMessageUpdated:

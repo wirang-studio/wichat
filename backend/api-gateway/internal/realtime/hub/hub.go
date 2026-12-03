@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 
 	"github.com/coder/websocket"
@@ -170,4 +171,92 @@ func (h *Hub) DeliverGroupFiltered(groupID string, allowedUserIDs map[string]str
 	}
 
 	return nil
+}
+
+// DeliverGroupChannelSubscribers writes payload to group subscribers who are also subscribed to channelID.
+func (h *Hub) DeliverGroupChannelSubscribers(groupID, channelID string, payload []byte) error {
+	key := realtime.ChannelKey(groupID, channelID)
+	h.mu.RLock()
+	groupBucket := h.groupSubs[groupID]
+	chanBucket := h.subs[key]
+	targets := make([]*websocket.Conn, 0, len(chanBucket))
+	for conn := range chanBucket {
+		if _, ok := groupBucket[conn]; ok {
+			targets = append(targets, conn)
+		}
+	}
+	h.mu.RUnlock()
+
+	if len(targets) == 0 {
+		return nil
+	}
+
+	writeCtx := context.Background()
+	for _, conn := range targets {
+		_ = h.WriteText(writeCtx, conn, payload)
+	}
+
+	return nil
+}
+
+// RevokeUserGroup removes all group and channel subscriptions for userID within groupID.
+func (h *Hub) RevokeUserGroup(groupID, userID string) {
+	if groupID == "" || userID == "" {
+		return
+	}
+	prefix := "chat:g:" + groupID + ":c:"
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if bucket := h.groupSubs[groupID]; bucket != nil {
+		for conn := range bucket {
+			if h.connUser[conn] == userID {
+				delete(bucket, conn)
+			}
+		}
+		if len(bucket) == 0 {
+			delete(h.groupSubs, groupID)
+		}
+	}
+
+	for key, bucket := range h.subs {
+		if !strings.HasPrefix(key, prefix) {
+			continue
+		}
+		for conn := range bucket {
+			if h.connUser[conn] == userID {
+				delete(bucket, conn)
+			}
+		}
+		if len(bucket) == 0 {
+			delete(h.subs, key)
+		}
+	}
+}
+
+// RevokeUserChannel removes channel subscriptions for userID (or all subscribers when userID is empty).
+func (h *Hub) RevokeUserChannel(groupID, channelID, userID string) {
+	if groupID == "" || channelID == "" {
+		return
+	}
+	key := realtime.ChannelKey(groupID, channelID)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	bucket := h.subs[key]
+	if bucket == nil {
+		return
+	}
+	if userID == "" {
+		delete(h.subs, key)
+		return
+	}
+	for conn := range bucket {
+		if h.connUser[conn] == userID {
+			delete(bucket, conn)
+		}
+	}
+	if len(bucket) == 0 {
+		delete(h.subs, key)
+	}
 }

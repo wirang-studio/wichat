@@ -71,6 +71,13 @@ func (h handler) UpsertChannelPermission(w http.ResponseWriter, r *http.Request)
 		authHttp.WriteOutbound(w, r, h.log, err)
 		return
 	}
+	if h.broadcaster != nil {
+		targetUID := ""
+		if strings.EqualFold(strings.TrimSpace(body.TargetType), "member") {
+			targetUID = strings.TrimSpace(body.TargetID)
+		}
+		h.broadcaster.RevokeUserChannel(groupID, channelID, targetUID)
+	}
 
 	responsehttp.WriteJSON(w, http.StatusOK, response.NewDataEnvelope(authHttp.CategoryPermissionOverrideResponse{
 		Override: authHttp.CategoryPermissionOverrideFromPB(out.GetOverride()),
@@ -100,6 +107,13 @@ func (h handler) DeleteChannelPermission(w http.ResponseWriter, r *http.Request)
 	if err != nil {
 		authHttp.WriteOutbound(w, r, h.log, err)
 		return
+	}
+	if h.broadcaster != nil {
+		targetUID := ""
+		if strings.EqualFold(targetType, "member") {
+			targetUID = targetID
+		}
+		h.broadcaster.RevokeUserChannel(groupID, channelID, targetUID)
 	}
 
 	responsehttp.WriteJSON(w, http.StatusOK, response.NewDataEnvelope(authHttp.OKBody{OK: true}))

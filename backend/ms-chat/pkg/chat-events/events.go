@@ -8,11 +8,23 @@ import (
 
 // EncodeMessageCreated builds Kafka JSON for message.created outbox rows.
 func EncodeMessageCreated(groupPublicID, channelPublicID string, msg PublicMessageWire, createdAt time.Time) (OutboxInsert, error) {
+	return EncodeMessageCreatedWithScope(groupPublicID, channelPublicID, "", false, msg, createdAt)
+}
+
+// EncodeMessageCreatedWithScope builds Kafka JSON for message.created outbox rows with channel visibility metadata.
+func EncodeMessageCreatedWithScope(
+	groupPublicID, channelPublicID, channelType string,
+	isPrivate bool,
+	msg PublicMessageWire,
+	createdAt time.Time,
+) (OutboxInsert, error) {
 	ev := events.MessageCreated{
-		Type:      events.TypeMessageCreated,
-		GroupID:   groupPublicID,
-		ChannelID: channelPublicID,
-		Message:   wireMessage(msg),
+		Type:        events.TypeMessageCreated,
+		GroupID:     groupPublicID,
+		ChannelID:   channelPublicID,
+		ChannelType: channelType,
+		IsPrivate:   isPrivate,
+		Message:     wireMessage(msg),
 	}
 	payload, err := events.Marshal(ev)
 	if err != nil {

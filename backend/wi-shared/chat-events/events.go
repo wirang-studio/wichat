@@ -48,10 +48,12 @@ type Message struct {
 
 // MessageCreated is emitted to Kafka topic chat-events after Postgres commit.
 type MessageCreated struct {
-	Type      string  `json:"type"`
-	GroupID   string  `json:"group_id"`
-	ChannelID string  `json:"channel_id"`
-	Message   Message `json:"message"`
+	Type        string  `json:"type"`
+	GroupID     string  `json:"group_id"`
+	ChannelID   string  `json:"channel_id"`
+	ChannelType string  `json:"channel_type,omitempty"`
+	IsPrivate   bool    `json:"is_private,omitempty"`
+	Message     Message `json:"message"`
 }
 
 // MessageUpdated is emitted when a message body or pin state changes.

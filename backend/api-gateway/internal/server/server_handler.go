@@ -71,7 +71,7 @@ func (s *server) mapHandlers(mux *http.ServeMux, ms *microservices.Clients, rtHu
 	userdelivery.Register(mux, userdelivery.NewHandler(ms, s.log).
 		WithPresenceBroadcaster(rtHub))
 	groupdelivery.Register(mux, groupdelivery.NewHandler(ms, s.log))
-	groupmemberdelivery.Register(mux, groupmemberdelivery.NewHandler(ms, s.log))
+	groupmemberdelivery.Register(mux, groupmemberdelivery.NewHandler(ms, s.log).WithRealtimeRevoker(rtHub))
 	grouproledelivery.Register(mux, grouproledelivery.NewHandler(ms, s.log))
 	channeldelivery.Register(mux, channeldelivery.NewHandler(ms, s.log).WithGroupBroadcaster(rtHub))
 	channelcategorydelivery.Register(mux, channelcategorydelivery.NewHandler(ms, s.log))

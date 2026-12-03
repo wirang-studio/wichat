@@ -191,3 +191,73 @@ func TestRealtimeFanout_MessageCreated_DeliversChannelAndGroupActivity(t *testin
 		t.Fatalf("unexpected last_message: %+v", act.LastMessage)
 	}
 }
+
+func TestRealtimeFanout_PrivateChannelDoesNotLeakGroupActivity(t *testing.T) {
+	const (
+		groupID      = "aaaaaaaaaaaaaaaaaaaaaaaa"
+		privateChan  = "bbbbbbbbbbbbbbbbbbbbbbbb"
+		otherChanID  = "cccccccccccccccccccccccc"
+		senderID     = "dddddddddddddddddddddddd"
+		messageID    = "eeeeeeeeeeeeeeeeeeeeeeee"
+	)
+	h := hub.New()
+
+	clientA, closeA := dialHubClient(t, h, groupID, privateChan)
+	defer closeA()
+	clientB, closeB := dialHubClient(t, h, groupID, otherChanID)
+	defer closeB()
+
+	time.Sleep(30 * time.Millisecond)
+
+	ev := chatEvents.MessageCreated{
+		Type:        chatEvents.TypeMessageCreated,
+		GroupID:     groupID,
+		ChannelID:   privateChan,
+		ChannelType: "text_only",
+		IsPrivate:   true,
+		Message: chatEvents.Message{
+			ID:         messageID,
+			ChannelSeq: 1,
+			AuthorID:   senderID,
+			Body:       "top secret",
+			CreatedAt:  "2026-12-03T12:00:00Z",
+		},
+	}
+	payload, err := chatEvents.Marshal(ev)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	consumer := &stubConsumer{msgs: make(chan wikafka.Incoming, 1)}
+	consumer.msgs <- wikafka.Incoming{Value: payload}
+	close(consumer.msgs)
+
+	fanout := consumers.NewRealtimeFanout(consumer, h, logger.New(logger.Options{Service: "test", Env: "test", Level: "error"}))
+	if err := fanout.Run(context.Background()); err != nil && err != context.Canceled {
+		t.Fatalf("fanout run: %v", err)
+	}
+
+	readCtx, readCancel := context.WithTimeout(context.Background(), time.Second)
+	defer readCancel()
+
+	// Client A (subscribed to privateChan) receives message.created + redacted channel.activity.
+	for i := 0; i < 2; i++ {
+		_, msg, err := clientA.Read(readCtx)
+		if err != nil {
+			t.Fatalf("clientA read %d: %v", i, err)
+		}
+		var act realtime.ChannelActivityEvent
+		if err := json.Unmarshal(msg, &act); err == nil && act.Type == realtime.TypeChannelActivity {
+			if act.LastMessage.BodyPreview != "" {
+				t.Fatalf("expected empty preview on private channel activity, got %q", act.LastMessage.BodyPreview)
+			}
+		}
+	}
+
+	// Client B (not subscribed to privateChan) must NOT receive channel.activity.
+	shortCtx, shortCancel := context.WithTimeout(context.Background(), 120*time.Millisecond)
+	defer shortCancel()
+	if _, msgB, err := clientB.Read(shortCtx); err == nil {
+		t.Fatalf("expected clientB not to receive private channel activity, got %s", string(msgB))
+	}
+}

@@ -28,6 +28,8 @@ type Handler interface {
 // GroupRealtimeBroadcaster pushes group-scoped events to subscribed WebSocket clients.
 type GroupRealtimeBroadcaster interface {
 	DeliverGroup(groupID string, payload []byte) error
+	DeliverGroupFiltered(groupID string, allowedUserIDs map[string]struct{}, payload []byte) error
+	RevokeUserChannel(groupID, channelID, userID string)
 }
 
 type handler struct {

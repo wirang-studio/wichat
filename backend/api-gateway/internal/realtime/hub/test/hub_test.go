@@ -148,3 +148,84 @@ func TestDeliverGroupFiltered_respectsAllowedUsers(t *testing.T) {
 		}
 	}
 }
+
+func TestHubRevokeUserGroupAndChannel(t *testing.T) {
+	t.Parallel()
+
+	const (
+		groupID   = "gggggggggggggggggggggggg"
+		channelID = "cccccccccccccccccccccccc"
+	)
+
+	h := hub.New()
+
+	dial := func(userID string) (*websocket.Conn, func()) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			conn, err := websocket.Accept(w, r, nil)
+			if err != nil {
+				return
+			}
+			h.BindConn(conn)
+			if userID != "" {
+				h.SetConnUser(conn, userID)
+			}
+			defer func() {
+				h.UnbindConn(conn)
+				_ = conn.Close(websocket.StatusNormalClosure, "")
+			}()
+			go h.Subscribe(r.Context(), conn, groupID, channelID)
+			h.SubscribeGroup(r.Context(), conn, groupID)
+		}))
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		wsURL := "ws" + strings.TrimPrefix(srv.URL, "http")
+		c, resp, err := websocket.Dial(ctx, wsURL, nil)
+		if resp != nil && resp.Body != nil {
+			_ = resp.Body.Close()
+		}
+		if err != nil {
+			cancel()
+			srv.Close()
+			t.Fatalf("dial: %v", err)
+		}
+		return c, func() {
+			_ = c.Close(websocket.StatusNormalClosure, "")
+			cancel()
+			srv.Close()
+		}
+	}
+
+	userAConn, closeA := dial("user-a")
+	defer closeA()
+	userBConn, closeB := dial("user-b")
+	defer closeB()
+
+	time.Sleep(30 * time.Millisecond)
+
+	// Revoke user-a from the group: user-a stops receiving both channel and group frames.
+	h.RevokeUserGroup(groupID, "user-a")
+
+	_ = h.Deliver(groupID, channelID, []byte(`{"type":"message.created"}`))
+	_ = h.DeliverGroup(groupID, []byte(`{"type":"presence.updated"}`))
+
+	readCtx, readCancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer readCancel()
+	for i := 0; i < 2; i++ {
+		if _, _, err := userBConn.Read(readCtx); err != nil {
+			t.Fatalf("userB read %d: %v", i, err)
+		}
+	}
+	shortCtx, shortCancel := context.WithTimeout(context.Background(), 80*time.Millisecond)
+	defer shortCancel()
+	if _, msg, err := userAConn.Read(shortCtx); err == nil {
+		t.Fatalf("expected userA NOT to receive after RevokeUserGroup, got %s", string(msg))
+	}
+
+	// Revoke user-b from channelID only: user-b stops receiving channel frames, keeps group frames.
+	h.RevokeUserChannel(groupID, channelID, "user-b")
+	_ = h.Deliver(groupID, channelID, []byte(`{"type":"message.created"}`))
+	shortCtx2, shortCancel2 := context.WithTimeout(context.Background(), 80*time.Millisecond)
+	defer shortCancel2()
+	if _, msg, err := userBConn.Read(shortCtx2); err == nil {
+		t.Fatalf("expected userB NOT to receive channel frame after RevokeUserChannel, got %s", string(msg))
+	}
+}

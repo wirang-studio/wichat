@@ -43,7 +43,20 @@ func (h handler) EnsureGroupDmChannel(w http.ResponseWriter, r *http.Request) {
 				realtime.ChannelsUpdateReasonDmCreated,
 				ch.GetId(),
 			); mErr == nil {
-				_ = h.broadcaster.DeliverGroup(groupID, payload)
+				allowed := make(map[string]struct{}, 2)
+				if peerID := strings.TrimSpace(ch.GetDmPeerUserId()); peerID != "" {
+					allowed[peerID] = struct{}{}
+				} else if bodyPeer := strings.TrimSpace(body.UserID); bodyPeer != "" {
+					allowed[bodyPeer] = struct{}{}
+				}
+				if h.ms.User.GRPC.Auth != nil {
+					if me, meErr := h.ms.User.GRPC.Auth.Me(r.Context(), &userv1.MeRequest{AccessToken: token}); meErr == nil {
+						if uid := strings.TrimSpace(me.GetUser().GetId()); uid != "" {
+							allowed[uid] = struct{}{}
+						}
+					}
+				}
+				_ = h.broadcaster.DeliverGroupFiltered(groupID, allowed, payload)
 			}
 		}
 	}

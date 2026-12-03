@@ -11,6 +11,7 @@ import { AlertCircle, Loader2, RotateCw, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { FileAttachmentCard } from "@/features/chat/components/file-attachment-card";
 import { getComposerFile, unregisterComposerFile } from "@/features/chat/lib/attachment-preview";
+import { useAuthorizedObjectUrl } from "@/hooks/use-authorized-object-url";
 import { resolvePublicObjectUrl } from "@/lib/public-object-url";
 
 export function isImageContentType(contentType: string): boolean {
@@ -29,7 +30,10 @@ function AttachmentBlockView({ node, deleteNode }: ReactNodeViewProps) {
 	const errorMessage = String(node.attrs.errorMessage ?? "");
 
 	const isImage = isImageContentType(contentType);
-	const displayUrl = previewUrl || (url ? resolvePublicObjectUrl(url) : "");
+	const resolvedRemoteUrl = useAuthorizedObjectUrl(
+		!previewUrl && url ? resolvePublicObjectUrl(url) : "",
+	);
+	const displayUrl = previewUrl || resolvedRemoteUrl;
 	const dispatchRetry = () => {
 		window.dispatchEvent(new CustomEvent("wichat:retry-attachment", { detail: { localId } }));
 	};

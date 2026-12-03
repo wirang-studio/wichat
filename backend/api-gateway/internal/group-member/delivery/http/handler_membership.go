@@ -159,6 +159,9 @@ func (h handler) KickGroupMember(w http.ResponseWriter, r *http.Request) {
 		authHttp.WriteOutbound(w, r, h.log, err)
 		return
 	}
+	if h.revoker != nil {
+		h.revoker.RevokeUserGroup(groupID, targetUserID)
+	}
 
 	responsehttp.WriteJSON(w, http.StatusOK, response.NewDataEnvelope(authHttp.OKBody{OK: true}))
 }

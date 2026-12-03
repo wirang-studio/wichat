@@ -42,12 +42,10 @@ func NewHandler(verifier TokenVerifier, objects minio.Client, bucket string, log
 	return handler{verifier: verifier, objects: objects, bucket: strings.TrimSpace(bucket), log: log}
 }
 
-// publicKeyPrefixes are the object prefixes ms-user and ms-chat publish as
-// public assets (avatars, group icons/banners, channel attachments — all
-// returned to clients as MINIO_PUBLIC_BASE_URL links). They are served
-// without a token, matching the bucket's public-read policy. Any other key
-// in the bucket is private and requires a verified bearer token.
-var publicKeyPrefixes = []string{"users/", "groups/", "channels/"}
+// publicKeyPrefixes are the object prefixes ms-user publishes as public
+// assets (avatars, group icons/banners). Channel attachments ("channels/")
+// are private and require a verified bearer token.
+var publicKeyPrefixes = []string{"users/", "groups/"}
 
 func isPublicKey(key string) bool {
 	for _, prefix := range publicKeyPrefixes {

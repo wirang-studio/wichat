@@ -140,7 +140,7 @@ func (s *server) Run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("minio: %w", err)
 	}
-	if err := minio.EnsurePublicReadBucket(ctx, minioClient); err != nil {
+	if err := minio.EnsurePublicReadPrefixesBucket(ctx, minioClient, []string{"users/", "groups/"}); err != nil {
 		return fmt.Errorf("minio bootstrap: %w", err)
 	}
 	userMinio := userrepo.NewMinioRepository(minioClient)

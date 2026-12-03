@@ -40,6 +40,11 @@ func truncateActivityPreview(raw string) string {
 
 // ChannelActivityFromMessageCreated builds a lightweight channel.activity frame from a Kafka message.created event.
 func ChannelActivityFromMessageCreated(ev chatEvents.MessageCreated) ChannelActivityEvent {
+	preview := truncateActivityPreview(ev.Message.Body)
+	if ev.IsPrivate || ev.ChannelType == "dm" {
+		preview = ""
+	}
+
 	return ChannelActivityEvent{
 		Type:      TypeChannelActivity,
 		GroupID:   ev.GroupID,
@@ -47,7 +52,7 @@ func ChannelActivityFromMessageCreated(ev chatEvents.MessageCreated) ChannelActi
 		LastMessage: ChannelActivityLastMessage{
 			ID:          ev.Message.ID,
 			SenderID:    ev.Message.AuthorID,
-			BodyPreview: truncateActivityPreview(ev.Message.Body),
+			BodyPreview: preview,
 			CreatedAt:   ev.Message.CreatedAt,
 		},
 	}

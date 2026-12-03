@@ -1423,6 +1423,7 @@ type AssertGroupChannelAccessResponse struct {
 	ChannelType       string                 `protobuf:"bytes,4,opt,name=channel_type,json=channelType,proto3" json:"channel_type,omitempty"`
 	SlowmodeSeconds   int32                  `protobuf:"varint,5,opt,name=slowmode_seconds,json=slowmodeSeconds,proto3" json:"slowmode_seconds,omitempty"`
 	ContentVisibility string                 `protobuf:"bytes,6,opt,name=content_visibility,json=contentVisibility,proto3" json:"content_visibility,omitempty"`
+	IsPrivate         bool                   `protobuf:"varint,7,opt,name=is_private,json=isPrivate,proto3" json:"is_private,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -1497,6 +1498,13 @@ func (x *AssertGroupChannelAccessResponse) GetContentVisibility() string {
 		return x.ContentVisibility
 	}
 	return ""
+}
+
+func (x *AssertGroupChannelAccessResponse) GetIsPrivate() bool {
+	if x != nil {
+		return x.IsPrivate
+	}
+	return false
 }
 
 type EnsureGroupDmChannelRequest struct {
@@ -1754,14 +1762,16 @@ const file_user_v1_channel_proto_rawDesc = "" +
 	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x1d\n" +
 	"\n" +
-	"channel_id\x18\x03 \x01(\tR\tchannelId\"\x81\x02\n" +
+	"channel_id\x18\x03 \x01(\tR\tchannelId\"\xa0\x02\n" +
 	" AssertGroupChannelAccessResponse\x12!\n" +
 	"\fchannel_uuid\x18\x01 \x01(\tR\vchannelUuid\x12\x1b\n" +
 	"\tuser_uuid\x18\x02 \x01(\tR\buserUuid\x12 \n" +
 	"\vpermissions\x18\x03 \x03(\tR\vpermissions\x12!\n" +
 	"\fchannel_type\x18\x04 \x01(\tR\vchannelType\x12)\n" +
 	"\x10slowmode_seconds\x18\x05 \x01(\x05R\x0fslowmodeSeconds\x12-\n" +
-	"\x12content_visibility\x18\x06 \x01(\tR\x11contentVisibility\"}\n" +
+	"\x12content_visibility\x18\x06 \x01(\tR\x11contentVisibility\x12\x1d\n" +
+	"\n" +
+	"is_private\x18\a \x01(\bR\tisPrivate\"}\n" +
 	"\x1bEnsureGroupDmChannelRequest\x12!\n" +
 	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12 \n" +

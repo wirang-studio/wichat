@@ -48,6 +48,11 @@ func (h handler) BanGroupMembers(w http.ResponseWriter, r *http.Request) {
 		authHttp.WriteOutbound(w, r, h.log, err)
 		return
 	}
+	if h.revoker != nil {
+		for _, uid := range body.UserIDs {
+			h.revoker.RevokeUserGroup(groupID, strings.TrimSpace(uid))
+		}
+	}
 
 	responsehttp.WriteJSON(w, http.StatusOK, response.NewDataEnvelope(banGroupMembersResponseBody{
 		OK:          true,

@@ -93,6 +93,7 @@ type CreateChannelMessageInput struct {
 	ResolvedChannelID string
 	CallerPermissions []string
 	ChannelType       string
+	IsPrivate         bool
 	SlowmodeSeconds   int32
 	Body              string
 	ReplyToPublicID   string

@@ -199,6 +199,7 @@ message AssertGroupChannelAccessResponse {
   string channel_type = 4;
   int32 slowmode_seconds = 5;
   string content_visibility = 6;
+  bool is_private = 7;
 }
 
 message EnsureGroupDmChannelRequest {

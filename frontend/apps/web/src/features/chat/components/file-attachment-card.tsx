@@ -29,6 +29,7 @@ import {
 	type SpreadsheetPreviewData,
 	type TextPreviewData,
 } from "@/features/chat/lib/attachment-preview";
+import { useAuthorizedObjectUrl } from "@/hooks/use-authorized-object-url";
 import { resolvePublicObjectUrl } from "@/lib/public-object-url";
 import { cn } from "@/lib/utils";
 
@@ -99,7 +100,7 @@ export function FileAttachmentCard({
 		[contentType, filename],
 	);
 
-	const resolvedUrl = url ? resolvePublicObjectUrl(url) : "";
+	const resolvedUrl = useAuthorizedObjectUrl(url ? resolvePublicObjectUrl(url) : "");
 	const source: File | string | null = localFile ?? (resolvedUrl || null);
 	const cacheKey = `${id}:${localFile ? `${localFile.name}:${localFile.size}` : resolvedUrl}`;
 	const withinSizeLimit = sizeBytes <= MAX_CLIENT_PREVIEW_BYTES;
