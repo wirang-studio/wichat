@@ -48,13 +48,17 @@ func NewConsumer(cfg Config, log logger.Logger) (Consumer, error) {
 		return nil, fmt.Errorf("kafka: group id required for consumer")
 	}
 
+	startOffset := cfg.StartOffset
+	if startOffset == 0 {
+		startOffset = kafka.LastOffset
+	}
 	readerCfg := kafka.ReaderConfig{
 		Brokers:     cfg.Brokers,
 		Topic:       topic,
 		GroupID:     groupID,
 		MinBytes:    1,
 		MaxBytes:    1e6,
-		StartOffset: kafka.LastOffset,
+		StartOffset: startOffset,
 	}
 	if d := cfg.dialer(); d != nil {
 		readerCfg.Dialer = d

@@ -123,7 +123,9 @@ func (s *server) Run(ctx context.Context) error {
 		return errors.New("KAFKA_CONSUMER_GROUP is required")
 	}
 
-	kafkaConsumer, err := wikafka.NewConsumer(s.cfg.KafkaConfig(), s.log)
+	consumerCfg := s.cfg.KafkaConfig()
+	consumerCfg.StartOffset = wikafka.FirstOffset
+	kafkaConsumer, err := wikafka.NewConsumer(consumerCfg, s.log)
 	if err != nil {
 		return fmt.Errorf("kafka consumer: %w", err)
 	}

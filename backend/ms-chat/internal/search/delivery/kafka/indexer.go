@@ -43,16 +43,11 @@ func (s searchIndexer) Run(ctx context.Context) error {
 			return err
 		}
 
-		if err := s.handleWithRetry(ctx, in); err != nil {
+		if err := s.handleUntilCommitted(ctx, in); err != nil {
 			if errors.Is(err, context.Canceled) || ctx.Err() != nil {
 				return nil
 			}
-			if searchindexservice.InvalidEventPayload(err) {
-				s.log.Error("search indexer poison payload", "err", err)
-			} else {
-				s.log.Error("search indexer handle failed after retries; skipping commit", "err", err)
-				continue
-			}
+			s.log.Error("search indexer poison payload", "err", err)
 		}
 
 		if err := s.consumer.Commit(ctx, in); err != nil {
@@ -61,18 +56,22 @@ func (s searchIndexer) Run(ctx context.Context) error {
 	}
 }
 
-func (s searchIndexer) handleWithRetry(ctx context.Context, in wikafka.Incoming) error {
+func (s searchIndexer) handleUntilCommitted(ctx context.Context, in wikafka.Incoming) error {
 	backoffs := searchindexservice.RetryDelays()
-	var err error
-	for attempt := 0; attempt <= len(backoffs); attempt++ {
-		err = s.svc.IndexKafkaValue(ctx, in.Value)
+	const maxWait = 30 * time.Second
+	for attempt := 0; ; attempt++ {
+		err := s.svc.IndexKafkaValue(ctx, in.Value)
 		if err == nil || searchindexservice.InvalidEventPayload(err) {
 			return err
 		}
-		if attempt == len(backoffs) {
-			break
+		wait := maxWait
+		if attempt < len(backoffs) {
+			wait = backoffs[attempt]
+		} else if attempt < len(backoffs)+5 {
+			wait = min(maxWait, time.Second<<uint(attempt-len(backoffs)))
 		}
-		timer := time.NewTimer(backoffs[attempt])
+		s.log.Error("search indexer handle failed; retrying in place", "attempt", attempt+1, "wait", wait, "err", err)
+		timer := time.NewTimer(wait)
 		select {
 		case <-ctx.Done():
 			timer.Stop()
@@ -80,5 +79,4 @@ func (s searchIndexer) handleWithRetry(ctx context.Context, in wikafka.Incoming)
 		case <-timer.C:
 		}
 	}
-	return err
 }

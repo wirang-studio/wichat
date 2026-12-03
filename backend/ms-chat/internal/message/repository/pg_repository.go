@@ -48,7 +48,7 @@ func NewPgRepository(db *bun.DB, outbox outboxrepo.PgRepository, log logger.Logg
 
 func (r pgRepository) baseMessageSelect(rows *[]models.MessageListRow) *bun.SelectQuery {
 	return r.db.NewSelect().Model(rows).
-		ColumnExpr("m.id, m.public_id, m.channel_id, m.author_id, m.reply_to_id, m.channel_seq, m.body, m.created_at, m.edited_at, m.is_pinned, m.pinned_at, m.pinned_by").
+		ColumnExpr("m.id, m.public_id, m.channel_id, m.author_id, m.client_msg_id, m.reply_to_id, m.channel_seq, m.body, m.created_at, m.edited_at, m.is_pinned, m.pinned_at, m.pinned_by").
 		ColumnExpr("u.display_name AS author_display_name, COALESCE(u.avatar_url, '') AS author_avatar_url").
 		ColumnExpr("rm.public_id AS reply_public_id, rm.author_id AS reply_author_id, ru.display_name AS reply_author_name, rm.body AS reply_body").
 		Join("JOIN users AS u ON u.id = m.author_id").
@@ -638,6 +638,31 @@ func (r pgRepository) InsertWithOutbox(ctx context.Context, in *models.InsertMes
 
 	var inserted models.Message
 	err := r.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		var mentionRows []models.MessageMentionRow
+		if len(in.MentionedUserIDs) > 0 {
+			var groupID string
+			if err := tx.NewSelect().TableExpr("channels").
+				ColumnExpr("group_id").
+				Where("id = ?", in.ChannelID).
+				Scan(ctx, &groupID); err != nil {
+				return err
+			}
+			mentionRows = make([]models.MessageMentionRow, 0, len(in.MentionedUserIDs))
+			for _, uid := range in.MentionedUserIDs {
+				if uid == "" || uid == in.AuthorID {
+					continue
+				}
+				mentionRows = append(mentionRows, models.MessageMentionRow{
+					MessageID:       in.ID,
+					GroupID:         groupID,
+					ChannelID:       in.ChannelID,
+					MentionedUserID: uid,
+					AuthorID:        in.AuthorID,
+					CreatedAt:       in.CreatedAt,
+				})
+			}
+		}
+
 		channelSeq, err := r.nextChannelSeq(ctx, tx, in.ChannelID)
 		if err != nil {
 			return err
@@ -661,32 +686,9 @@ func (r pgRepository) InsertWithOutbox(ctx context.Context, in *models.InsertMes
 			return err
 		}
 
-		if len(in.MentionedUserIDs) > 0 {
-			var groupID string
-			if err := tx.NewSelect().TableExpr("channels").
-				ColumnExpr("group_id").
-				Where("id = ?", in.ChannelID).
-				Scan(ctx, &groupID); err != nil {
+		if len(mentionRows) > 0 {
+			if _, err := tx.NewInsert().Model(&mentionRows).Exec(ctx); err != nil {
 				return err
-			}
-			rows := make([]models.MessageMentionRow, 0, len(in.MentionedUserIDs))
-			for _, uid := range in.MentionedUserIDs {
-				if uid == "" || uid == in.AuthorID {
-					continue
-				}
-				rows = append(rows, models.MessageMentionRow{
-					MessageID:       in.ID,
-					GroupID:         groupID,
-					ChannelID:       in.ChannelID,
-					MentionedUserID: uid,
-					AuthorID:        in.AuthorID,
-					CreatedAt:       in.CreatedAt,
-				})
-			}
-			if len(rows) > 0 {
-				if _, err := tx.NewInsert().Model(&rows).Exec(ctx); err != nil {
-					return err
-				}
 			}
 		}
 

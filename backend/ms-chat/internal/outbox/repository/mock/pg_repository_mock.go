@@ -13,7 +13,10 @@ import (
 
 type record struct {
 	models.EventOutboxRow
-	PublishedAt *time.Time
+	PublishedAt    *time.Time
+	NextAttemptAt  time.Time
+	LockedUntil    *time.Time
+	DeadLetteredAt *time.Time
 }
 
 // State is in-memory outbox storage for tests.
@@ -74,10 +77,20 @@ func (m pgRepositoryMock) ClaimPending(_ context.Context, limit int) ([]models.E
 	}
 
 	var out []models.EventOutboxRow
-	for _, rec := range m.st.Records {
-		if rec.PublishedAt != nil {
+	now := time.Now().UTC()
+	leaseUntil := now.Add(constants.OutboxClaimLease)
+	for i, rec := range m.st.Records {
+		if rec.PublishedAt != nil || rec.DeadLetteredAt != nil {
 			continue
 		}
+		if !rec.NextAttemptAt.IsZero() && rec.NextAttemptAt.After(now) {
+			continue
+		}
+		if rec.LockedUntil != nil && rec.LockedUntil.After(now) {
+			continue
+		}
+		rec.LockedUntil = &leaseUntil
+		m.st.Records[i] = rec
 		out = append(out, rec.EventOutboxRow)
 		if len(out) >= limit {
 			break
@@ -114,6 +127,16 @@ func (m pgRepositoryMock) RecordPublishFailure(_ context.Context, id, errMsg str
 	for i, rec := range m.st.Records {
 		if rec.ID == id {
 			rec.PublishAttempts++
+			rec.LockedUntil = nil
+			backoff := time.Second << min(rec.PublishAttempts-1, 10)
+			if backoff > constants.OutboxMaxBackoff {
+				backoff = constants.OutboxMaxBackoff
+			}
+			rec.NextAttemptAt = time.Now().UTC().Add(backoff)
+			if rec.PublishAttempts >= constants.OutboxMaxPublishAttempts {
+				dl := time.Now().UTC()
+				rec.DeadLetteredAt = &dl
+			}
 			m.st.Records[i] = rec
 
 			return nil
@@ -121,4 +144,22 @@ func (m pgRepositoryMock) RecordPublishFailure(_ context.Context, id, errMsg str
 	}
 
 	return constants.ErrNotFound
+}
+
+func (m pgRepositoryMock) PrunePublished(_ context.Context, olderThan time.Time) (int64, error) {
+	m.st.mu.Lock()
+	defer m.st.mu.Unlock()
+
+	kept := m.st.Records[:0]
+	var removed int64
+	for _, rec := range m.st.Records {
+		if rec.PublishedAt != nil && rec.PublishedAt.Before(olderThan) {
+			removed++
+			continue
+		}
+		kept = append(kept, rec)
+	}
+	m.st.Records = kept
+
+	return removed, nil
 }

@@ -17,6 +17,8 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 - [ ] **Fase 3 — Performa & Skala** (`P0-B7`, `P2-B3`, `P2-B4`) — *Minggu 2*
 - [ ] **Fase 4 — Frontend: Muat, Cache & Reconnect** (`P0-F1`, `P0-F2`, `P0-F3`, `P1-F1`, `P1-F2`, `P2-F1`) — *Minggu 2*
 - [ ] **Fase 5 — Data & Fitur Fondasi** (`P1-B1`, `P1-B5`, `P1-B7`, `P1-F3`, `P2-B1`, `P2-B2`) — *Minggu 2–3*
+- [ ] **Fase 6 — Perlindungan PII & Enkripsi Pesan (At-Rest)** (`SEC-PII`, `SEC-MSG-REST`) — *Minggu 3–4*
+  - *(Catatan: True E2EE ala WhatsApp / Signal-MLS dicatat sebagai opsi terpisah pasca-v1 karena menonaktifkan server-side search ES, preview link/notif, dan plugin server).*
 
 ---
 
@@ -34,7 +36,7 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 
 - [ ] **[P0-F2 bagian 1]** Perbaiki `has_more: !hasOlder` → `has_more: hasOlder` di `frontend/apps/web/src/features/chat/lib/message-cache-window.ts:279`.
 - [ ] **[P0-B7 bagian 1]** Set `SetMaxOpenConns(25)`, `SetMaxIdleConns(10)`, `SetConnMaxLifetime(30m)`, `SetConnMaxIdleTime(5m)` di `*sql.DB` `ms-chat` & `ms-user`.
-- [ ] **[P1-B2 bagian 1]** Tambahkan `m.client_msg_id` ke `baseMessageSelect` di `backend/ms-chat/internal/message/repository/pg_repository.go:51`.
+- [x] **[P1-B2 bagian 1]** Tambahkan `m.client_msg_id` ke `baseMessageSelect` di `backend/ms-chat/internal/message/repository/pg_repository.go:51`.
 
 ---
 
@@ -64,23 +66,23 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 ## Fase 1 — Pesan Dijamin Sampai (Minggu 1)
 
 ### B1. Klaim Outbox di Luar Transaksi + Head-of-Line Blocking (`[P0-B4]`)
-- [ ] Tambah migrasi kolom `next_attempt_at timestamptz NOT NULL DEFAULT now()`, `locked_until timestamptz`, dan `dead_lettered_at timestamptz` pada `event_outbox`.
-- [ ] Ubah `ClaimPending` (`backend/ms-chat/internal/outbox/repository/pg_repository.go:52-64`) menjadi satu `UPDATE ... WHERE id IN (SELECT ... FOR UPDATE SKIP LOCKED) RETURNING ...` yang atomik.
-- [ ] Tambah exponential backoff pada `next_attempt_at` saat publish gagal dan pindahkan ke dead-letter setelah N percobaan (mis. 20) agar tidak memblokir baris baru.
-- [ ] Tambah pembersihan periodik baris `published_at < now() - interval '7 days'`.
-- [ ] Tambah test konkurensi / klaim ulang saat rolling deploy.
+- [x] Tambah migrasi kolom `next_attempt_at timestamptz NOT NULL DEFAULT now()`, `locked_until timestamptz`, dan `dead_lettered_at timestamptz` pada `event_outbox`.
+- [x] Ubah `ClaimPending` (`backend/ms-chat/internal/outbox/repository/pg_repository.go:52-64`) menjadi satu `UPDATE ... WHERE id IN (SELECT ... FOR UPDATE SKIP LOCKED) RETURNING ...` yang atomik.
+- [x] Tambah exponential backoff pada `next_attempt_at` saat publish gagal dan pindahkan ke dead-letter setelah N percobaan (mis. 20) agar tidak memblokir baris baru.
+- [x] Tambah pembersihan periodik baris `published_at < now() - interval '7 days'`.
+- [x] Tambah test konkurensi / klaim ulang saat rolling deploy.
 
 ### B2. Consumer Kafka Skip Commit & Lewati Backlog (`[P0-B5]`)
-- [ ] Hapus pola `"skipping commit"` + `continue` di `backend/ms-chat/internal/search/delivery/kafka/indexer.go:52-56` dan `backend/api-gateway/internal/kafka/consumers/realtime_fanout.go:54-62`.
-- [ ] Retry in-place dengan capped exponential backoff (atau kirim ke dead-letter topic sebelum commit offset).
-- [ ] Jadikan `StartOffset` dapat dikonfigurasi di `backend/wi-shared/infra/kafka/consumer.go:57` (`FirstOffset` untuk `ms-chat-search-indexer`, `LastOffset` untuk `api-gateway` fanout).
+- [x] Hapus pola `"skipping commit"` + `continue` di `backend/ms-chat/internal/search/delivery/kafka/indexer.go:52-56` dan `backend/api-gateway/internal/kafka/consumers/realtime_fanout.go:54-62`.
+- [x] Retry in-place dengan capped exponential backoff (atau kirim ke dead-letter topic sebelum commit offset).
+- [x] Jadikan `StartOffset` dapat dikonfigurasi di `backend/wi-shared/infra/kafka/consumer.go:57` (`FirstOffset` untuk `ms-chat-search-indexer`, `LastOffset` untuk `api-gateway` fanout).
 - [ ] Buat job/CLI backfill Postgres → Elasticsearch yang idempoten (memakai `messages.id` / `public_id` sebagai doc ID).
 
 ### B3. Urutan & Idempotensi Pesan (`[P1-B2]`, `[P1-B3]`)
-- [ ] `[P1-B2]` Tambahkan `m.client_msg_id` ke `baseMessageSelect` (`backend/ms-chat/internal/message/repository/pg_repository.go:51`).
-- [ ] `[P1-B2]` Hapus `SELECT` pra-insert `FindByClientMsgIDInChannel` di `CreateChannelMessage` (`service.go:188`), andalkan unique index `messages_channel_author_client_msg_key` lalu fetch hanya saat `ErrConflict`.
-- [ ] `[P1-B3]` Pindahkan `UPDATE channels SET message_seq = message_seq + 1` (`pg_repository.go:640-720`) ke akhir transaksi (atau ke tabel `channel_counters` terpisah) setelah lookup `group_id` agar lock baris `channels` sesingkat mungkin.
-- [ ] Verifikasi `make check` di `ms-chat`, `wi-shared`, dan `api-gateway`.
+- [x] `[P1-B2]` Tambahkan `m.client_msg_id` ke `baseMessageSelect` (`backend/ms-chat/internal/message/repository/pg_repository.go:51`).
+- [x] `[P1-B2]` Hapus `SELECT` pra-insert `FindByClientMsgIDInChannel` di `CreateChannelMessage` (`service.go:188`), andalkan unique index `messages_channel_author_client_msg_key` lalu fetch hanya saat `ErrConflict`.
+- [x] `[P1-B3]` Pindahkan `UPDATE channels SET message_seq = message_seq + 1` (`pg_repository.go:640-720`) ke akhir transaksi (atau ke tabel `channel_counters` terpisah) setelah lookup `group_id` agar lock baris `channels` sesingkat mungkin.
+- [x] Verifikasi `make check` di `ms-chat`, `wi-shared`, dan `api-gateway`.
 
 ---
 
@@ -173,3 +175,23 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 ### F4. Skema DB & Streaming Attachment (`[P2-B1]`, `[P2-B2]`)
 - [ ] `[P2-B1]` Hapus index redundan `messages_channel_created_at` (`00021_messages.sql:14`), tambah guard keunikan pasangan DM di `dm_participants` (`00055_dm_participants.sql`).
 - [ ] `[P2-B2]` Hubungkan `UploadChannelAttachment` (`ms-chat/internal/message/service/service.go:806-883`) dengan tabel `message_attachments`, ganti buffer 25 MiB di RAM `api-gateway` (`handler_message.go:256`) dengan presigned URL / streaming, dan tambah GC untuk upload yatim di MinIO.
+
+---
+
+## Fase 6 — Perlindungan PII & Enkripsi Pesan (Minggu 3–4)
+
+### G1. Perlindungan Data Pribadi / PII (`[SEC-PII]`)
+- [ ] Tambah helper envelope/AEAD encryption (`AES-256-GCM`) + blind-index HMAC-SHA256 di `backend/wi-shared` dengan master key dari Vault/env (mendukung rotasi key via `key_version`).
+- [ ] Enkripsi kolom PII sensitif di `ms-user` (`users.email` + `email_hmac` untuk lookup login, `birth_date`, `oauth_accounts` identifiers, `mfa_totp` secret) beserta migrasi backfill aman.
+- [ ] Audit & redaksi PII di logger (`logger.go`), error payloads, dan DTO publik agar `email`, `ip_address`, dan token tidak pernah bocor ke log plaintext atau response non-pemilik.
+- [ ] Tambah test unit & migrasi round-trip encrypt/decrypt + lookup HMAC.
+
+### G2. Enkripsi Pesan At-Rest (`[SEC-MSG-REST]`)
+- [ ] Tambah kolom `body_ciphertext` / `encryption_key_version` (atau enkripsi transparan `messages.body` + `channel_last_message` di layer repository `ms-chat`) memakai DEK per-channel/workspace yang dibungkus KEK dari Vault.
+- [ ] Enkripsi attachment payload di MinIO (SSE-S3 / SSE-C atau envelope encryption di `ms-chat` sebelum `PutChannelAttachment`, didekripsi saat `ServeFile` setelah verifikasi akses).
+- [ ] Pastikan search indexing (`ms-chat-search-indexer`) dan TLS in-transit tetap berjalan aman tanpa menyimpan plaintext di backup/dump Postgres.
+
+### G3. Opsi Lanjutan Pasca-v1 — True E2EE ala WhatsApp (`[SEC-E2EE-V2]`, Opsional / Override Non-Goal v1)
+- [ ] Registrasi identitas & pre-key bundle per-device (`X3DH` / `Sender Keys` untuk grup atau `MLS`) di `ms-user`.
+- [ ] Client-side key backup/recovery PIN + verifikasi fingerprint antar-user.
+- [ ] Pindahkan pencarian pesan dari Elasticsearch server-side ke indeks terenkripsi lokal di client (Web/Electron/RN).

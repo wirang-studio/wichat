@@ -186,20 +186,6 @@ func (s service) CreateChannelMessage(ctx context.Context, in *models.CreateChan
 			return models.PublicMessage{}, exception.InvalidInput(exception.MsgInvalidInput, map[string]any{"field": "client_msg_id"})
 		}
 		clientMsgIDPtr = &clientMsgID
-		existing, err := s.messages.FindByClientMsgIDInChannel(ctx, in.ResolvedChannelID, in.CallerUserID, clientMsgID)
-		if err != nil && !errors.Is(err, constants.ErrNotFound) {
-			return models.PublicMessage{}, err
-		}
-		if err == nil {
-			out := toPublicMessage(existing, in.CallerUserID)
-			displayName, avatarURL, pErr := s.callerProfile(ctx, in.AccessToken, in.CallerUserID)
-			if pErr == nil {
-				out.AuthorDisplayName = displayName
-				out.AuthorAvatarURL = avatarURL
-			}
-
-			return out, nil
-		}
 	}
 
 	// Slowmode enforcement
