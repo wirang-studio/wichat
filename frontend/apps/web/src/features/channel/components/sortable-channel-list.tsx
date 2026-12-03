@@ -139,6 +139,7 @@ export function SortableChannelRow({
 						menuId={`ch-${channel.id}`}
 						activeMenuId={activeMenuId}
 						onActiveMenuIdChange={onActiveMenuIdChange}
+						unread={(channel.unread_count ?? 0) > 0 && !selected}
 						icon={
 							<ChannelListIcon
 								type={channel.type}

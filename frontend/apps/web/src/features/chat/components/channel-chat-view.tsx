@@ -48,6 +48,7 @@ import { useChatScroller } from "@/features/chat/lib/use-chat-scroller";
 import { translateError } from "@/integrations/i18n/translate-error";
 import { resolveMemberNameColor } from "@/lib/member-role-display";
 import { sessionQueryOpts } from "@/services/auth/auth.query";
+import { useMarkChannelReadMutation } from "@/services/channel/channel.mutation";
 import * as channelQuery from "@/services/channel/channel.query";
 import { myGroupsQueryOpts } from "@/services/group/group.query";
 import { uploadChannelAttachment } from "@/services/message/message.service";
@@ -497,6 +498,35 @@ function ChannelChatViewBody({
 	const showLoadingSkeleton = messages.length === 0 && !isError && (isPending || isFetching);
 	const showEmpty = !isPending && !isFetching && !isError && messages.length === 0;
 	const showBackgroundRefresh = isFetching && !isPending && messages.length > 0;
+
+	const markChannelReadMutation = useMarkChannelReadMutation(groupId);
+	const lastMarkedReadRef = useRef<{ channelId: string; seq: number } | null>(null);
+	useEffect(() => {
+		if (!activeChannel || activeChannel.id !== channelId) {
+			return;
+		}
+		let latestSeq = 0;
+		for (const msg of messages) {
+			if (typeof msg.channelSeq === "number" && msg.channelSeq > latestSeq) {
+				latestSeq = msg.channelSeq;
+			}
+		}
+		const hasUnread =
+			(activeChannel.unread_count ?? 0) > 0 ||
+			(latestSeq > 0 && latestSeq > (activeChannel.last_read_seq ?? 0));
+		if (!hasUnread) {
+			return;
+		}
+		const targetSeq = latestSeq > 0 ? latestSeq : undefined;
+		if (
+			lastMarkedReadRef.current?.channelId === channelId &&
+			lastMarkedReadRef.current.seq >= (targetSeq ?? 0)
+		) {
+			return;
+		}
+		lastMarkedReadRef.current = { channelId, seq: targetSeq ?? 0 };
+		markChannelReadMutation.mutate({ channelId, lastReadSeq: targetSeq });
+	}, [activeChannel, channelId, markChannelReadMutation, messages]);
 
 	const {
 		scrollRef,

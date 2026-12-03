@@ -80,6 +80,7 @@ function toChannelMessage(
 	const rawReactions = msg.reactions ?? [];
 	return {
 		id: msg.id,
+		channelSeq: msg.channel_seq,
 		clientMsgId: msg.client_msg_id,
 		authorId: msg.author_id,
 		authorDisplayName: msg.author_display_name,

@@ -112,7 +112,8 @@ func (r ChannelRow) ToModel() Channel {
 		ForumSortOrder: r.ForumSortOrder, ForumTagMatching: r.ForumTagMatching,
 		BitrateKbps:  r.BitrateKbps,
 		VideoQuality: r.VideoQuality, UserLimit: r.UserLimit, RTCRegion: r.RTCRegion,
-		CreatedBy: createdBy, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		MessageSeq: r.MessageSeq,
+		CreatedBy:  createdBy, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}
 }
 

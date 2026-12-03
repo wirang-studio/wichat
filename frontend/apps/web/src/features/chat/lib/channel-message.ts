@@ -15,6 +15,7 @@ export type ChannelMessageReaction = {
 
 export type ChannelMessage = {
 	id: string;
+	channelSeq?: number;
 	clientMsgId?: string;
 	authorId: string;
 	authorDisplayName: string;

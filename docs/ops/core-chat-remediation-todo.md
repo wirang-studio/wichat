@@ -34,7 +34,7 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 
 ## Quick Wins (Bisa Dikerjakan Kapan Saja)
 
-- [ ] **[P0-F2 bagian 1]** Perbaiki `has_more: !hasOlder` → `has_more: hasOlder` di `frontend/apps/web/src/features/chat/lib/message-cache-window.ts:279`.
+- [x] **[P0-F2 bagian 1]** Perbaiki `has_more: !hasOlder` → `has_more: hasOlder` di `frontend/apps/web/src/features/chat/lib/message-cache-window.ts:279`.
 - [x] **[P0-B7 bagian 1]** Set `SetMaxOpenConns(25)`, `SetMaxIdleConns(10)`, `SetConnMaxLifetime(30m)`, `SetConnMaxIdleTime(5m)` di `*sql.DB` `ms-chat` & `ms-user`.
 - [x] **[P1-B2 bagian 1]** Tambahkan `m.client_msg_id` ke `baseMessageSelect` di `backend/ms-chat/internal/message/repository/pg_repository.go:51`.
 
@@ -120,7 +120,7 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 - [ ] Tambahkan cache Redis/in-memory ber-TTL pendek untuk validasi session dan permission channel/role (dengan invalidasi saat session dicabut, role/override diubah, atau member berubah).
 
 ### D3. Beban Wire & Tuning Kafka/ES (`[P2-B3]`, `[P2-B4]`)
-- [ ] `[P2-B3]` Ganti nama consumer group `api-gateway-realtime-<hostname>` (`api-gateway/internal/config/config.go:212-222`) ke ID stabil per instance/replika agar tidak menumpuk group mati di Kafka.
+- [x] `[P2-B3]` Ganti nama consumer group `api-gateway-realtime-<hostname>` (`api-gateway/internal/config/config.go:212-222`) ke ID stabil per instance/replika agar tidak menumpuk group mati di Kafka.
 - [ ] `[P2-B3]` Ubah `SearchIndexer` (`indexer.go`) agar melakukan batch ES `_bulk` alih-alih request per dokumen.
 - [ ] `[P2-B4]` Ringkas payload `MessageReactions` di `ListByChannel` (`ms-chat/internal/message/repository/pg_repository.go:88`) menjadi `count` + `reacted_by_me` (lazy-load daftar user saat hover/klik).
 
@@ -168,7 +168,7 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 - [x] Terapkan filter `allowedChannelIDs` langsung di query SQL `ListForMentionedUser` dan `CountUnread` (`mention/service/service.go:120-147, 188`).
 
 ### F3. Read State, Unread Count & Typing Indicators (`[P1-B7]`, `[P1-F3]`)
-- [ ] `[P1-B7]` Buat migrasi tabel `channel_read_states (user_id, channel_id, last_read_seq, updated_at)` + endpoint mark-as-read dan hitung unread di `ListGroupChannels` dari `channels.message_seq - last_read_seq`.
+- [x] `[P1-B7]` Buat migrasi tabel `channel_read_states (user_id, channel_id, last_read_seq, updated_at)` + endpoint mark-as-read dan hitung unread di `ListGroupChannels` dari `channels.message_seq - last_read_seq`.
 - [ ] `[P1-B7]` Tambah relay ephemeral `typing.start` di WS gateway via Redis Pub/Sub / hub (dengan throttle per user/channel).
 - [ ] `[P1-F3]` Hubungkan data unread ke badge/dot `ProductionChannelSidebar` & `SidebarChannelRow`, divider *"New messages"* di timeline, serta UI indikator typing di atas `ChatComposer`.
 

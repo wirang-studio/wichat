@@ -33,6 +33,8 @@ type PgRepository interface {
 	DmChannelIDSetForUser(ctx context.Context, groupID, userID string) (map[string]struct{}, error)
 	DmPeerUserIDsForCaller(ctx context.Context, groupID, callerUserID string, channelIDs []string) (map[string]string, error)
 	UserProfileByID(ctx context.Context, userID string) (displayName, avatarURL string, err error)
+	ReadStatesForUser(ctx context.Context, groupID, userID string) (map[string]int64, error)
+	MarkChannelReadForUser(ctx context.Context, channelID, userID string, lastReadSeq int64, now time.Time) (int64, error)
 	SeedDefaultChannels(ctx context.Context, groupID, createdBy string, createdAt time.Time) error
 	SeedDefaultChannelsWithTemplate(ctx context.Context, groupID, createdBy, template string, createdAt time.Time) error
 }
@@ -724,6 +726,60 @@ func (r pgRepository) DmChannelIDSetForUser(ctx context.Context, groupID, userID
 	}
 
 	return out, nil
+}
+
+func (r pgRepository) ReadStatesForUser(ctx context.Context, groupID, userID string) (map[string]int64, error) {
+	type readRow struct {
+		ChannelID   string `bun:"channel_id"`
+		LastReadSeq int64  `bun:"last_read_seq"`
+	}
+	var rows []readRow
+	err := r.db.NewSelect().
+		TableExpr("channel_read_states AS rs").
+		ColumnExpr("rs.channel_id, rs.last_read_seq").
+		Join("JOIN channels AS c ON c.id = rs.channel_id").
+		Where("c.group_id = ? AND rs.user_id = ?", groupID, userID).
+		Scan(ctx, &rows)
+	if err != nil {
+		r.logIfInfraErr("ReadStatesForUser", err)
+
+		return nil, err
+	}
+	out := make(map[string]int64, len(rows))
+	for _, row := range rows {
+		out[row.ChannelID] = row.LastReadSeq
+	}
+
+	return out, nil
+}
+
+func (r pgRepository) MarkChannelReadForUser(
+	ctx context.Context,
+	channelID, userID string,
+	lastReadSeq int64,
+	now time.Time,
+) (int64, error) {
+	var saved int64
+	err := r.db.NewRaw(`
+		INSERT INTO channel_read_states (user_id, channel_id, last_read_seq, updated_at)
+		VALUES (
+			?,
+			?,
+			COALESCE(NULLIF(?, 0), (SELECT message_seq FROM channels WHERE id = ?), 0),
+			?
+		)
+		ON CONFLICT (user_id, channel_id) DO UPDATE
+		SET last_read_seq = GREATEST(channel_read_states.last_read_seq, EXCLUDED.last_read_seq),
+		    updated_at = EXCLUDED.updated_at
+		RETURNING last_read_seq
+	`, userID, channelID, lastReadSeq, channelID, now).Scan(ctx, &saved)
+	if err != nil {
+		r.logIfInfraErr("MarkChannelReadForUser", err)
+
+		return 0, err
+	}
+
+	return saved, nil
 }
 
 func (r pgRepository) UserProfileByID(ctx context.Context, userID string) (string, string, error) {

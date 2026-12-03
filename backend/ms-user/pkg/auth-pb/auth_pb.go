@@ -207,6 +207,8 @@ func ChannelSummary(c models.PublicChannel) *userv1.ChannelSummary {
 		RtcRegion:             c.RTCRegion,
 		CallerPermissions:     c.CallerPermissions,
 		DmPeerUserId:          c.DmPeerUserID,
+		LastReadSeq:           c.LastReadSeq,
+		UnreadCount:           c.UnreadCount,
 	}
 }
 

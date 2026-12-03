@@ -71,6 +71,8 @@ export const ChannelSchema = z.object({
 	rtc_region: z.string().default("automatic"),
 	caller_permissions: z.array(z.string()).nullish().default([]),
 	dm_peer_user_id: z.string().optional().default(""),
+	last_read_seq: z.number().int().default(0),
+	unread_count: z.number().int().default(0),
 	last_message: ChannelLastMessageSchema.nullable().optional(),
 });
 export type Channel = z.infer<typeof ChannelSchema>;
@@ -152,6 +154,13 @@ export const EnsureGroupDmResponseSchema = z.object({
 	created: z.boolean(),
 });
 export type EnsureGroupDmResponse = z.infer<typeof EnsureGroupDmResponseSchema>;
+
+export const MarkChannelReadRequestSchema = z.object({
+	last_read_seq: z.number().int().min(0).optional(),
+});
+export const MarkChannelReadResponseSchema = z.object({
+	last_read_seq: z.number().int(),
+});
 
 export const RealtimeChannelsUpdatedSchema = z.object({
 	type: z.literal("channels.updated"),

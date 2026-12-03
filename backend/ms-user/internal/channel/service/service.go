@@ -36,6 +36,7 @@ type Service interface {
 	ReorderGroupChannels(ctx context.Context, accessToken, groupPublicID, sidebarSection, categoryPublicID string, channelPublicIDs []string) error
 	AssertGroupChannelAccess(ctx context.Context, accessToken, groupPublicID, channelPublicID string) (models.ChannelAccess, error)
 	EnsureGroupDmChannel(ctx context.Context, accessToken, groupPublicID, peerUserID string) (models.PublicChannel, bool, error)
+	MarkChannelRead(ctx context.Context, accessToken, groupPublicID, channelPublicID string, lastReadSeq int64) (int64, error)
 	SeedDefaultChannels(ctx context.Context, groupID, ownerUserID string, createdAt time.Time) error
 	SeedDefaultChannelsWithTemplate(ctx context.Context, groupID, ownerUserID, template string, createdAt time.Time) error
 	WithGroupActivityLog(r groupactivitysvc.Recorder) Service
@@ -316,6 +317,11 @@ func (s service) ListGroupChannels(ctx context.Context, accessToken, groupPublic
 		return nil, nil, err
 	}
 
+	readStates, err := s.channels.ReadStatesForUser(ctx, group.ID, userID)
+	if err != nil {
+		return nil, nil, err
+	}
+
 	outChannels := make([]models.PublicChannel, 0, len(channels))
 	for _, ch := range channels {
 		if ch.Type == constants.ChannelKindDM {
@@ -324,6 +330,10 @@ func (s service) ListGroupChannels(ctx context.Context, accessToken, groupPublic
 			}
 			pub := ch.Public()
 			pub.DmPeerUserID = dmPeers[ch.ID]
+			pub.LastReadSeq = readStates[ch.ID]
+			if ch.MessageSeq > pub.LastReadSeq {
+				pub.UnreadCount = ch.MessageSeq - pub.LastReadSeq
+			}
 			if bypass || s.roles == nil {
 				pub.CallerPermissions = append([]string(nil), constants.AllKnownPermissions...)
 			} else {
@@ -336,6 +346,10 @@ func (s service) ListGroupChannels(ctx context.Context, accessToken, groupPublic
 			continue
 		}
 		pub := ch.Public()
+		pub.LastReadSeq = readStates[ch.ID]
+		if ch.MessageSeq > pub.LastReadSeq {
+			pub.UnreadCount = ch.MessageSeq - pub.LastReadSeq
+		}
 		if bypass || s.roles == nil {
 			pub.CallerPermissions = append([]string(nil), constants.AllKnownPermissions...)
 			outChannels = append(outChannels, pub)
@@ -1140,4 +1154,20 @@ func (s service) SeedDefaultChannels(ctx context.Context, groupID, ownerUserID s
 
 func (s service) SeedDefaultChannelsWithTemplate(ctx context.Context, groupID, ownerUserID, template string, createdAt time.Time) error {
 	return s.channels.SeedDefaultChannelsWithTemplate(ctx, groupID, ownerUserID, template, createdAt)
+}
+
+func (s service) MarkChannelRead(
+	ctx context.Context,
+	accessToken, groupPublicID, channelPublicID string,
+	lastReadSeq int64,
+) (int64, error) {
+	chAccess, err := s.AssertGroupChannelAccess(ctx, accessToken, groupPublicID, channelPublicID)
+	if err != nil {
+		return 0, err
+	}
+	if lastReadSeq < 0 {
+		lastReadSeq = 0
+	}
+
+	return s.channels.MarkChannelReadForUser(ctx, chAccess.ChannelID, chAccess.UserID, lastReadSeq, s.now())
 }

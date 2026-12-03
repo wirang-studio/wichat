@@ -208,3 +208,14 @@ func (s *Server) EnsureGroupDmChannel(ctx context.Context, req *userv1.EnsureGro
 		Created: created,
 	}, nil
 }
+
+func (s *Server) MarkChannelRead(ctx context.Context, req *userv1.MarkChannelReadRequest) (*userv1.MarkChannelReadResponse, error) {
+	// Service
+	lastReadSeq, err := s.svc.MarkChannelRead(ctx, req.GetAccessToken(), req.GetGroupId(), req.GetChannelId(), req.GetLastReadSeq())
+	if err != nil {
+		return nil, responsegrpc.ToStatus(err)
+	}
+
+	// Response
+	return &userv1.MarkChannelReadResponse{LastReadSeq: lastReadSeq}, nil
+}

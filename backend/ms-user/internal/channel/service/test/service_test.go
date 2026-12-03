@@ -992,3 +992,68 @@ type recordingActivityLog struct {
 func (r *recordingActivityLog) Record(_ context.Context, entry models.GroupActivityLogEntry) {
 	r.entries = append(r.entries, entry)
 }
+
+func TestChannelReadStateAndUnreadCount(t *testing.T) {
+	t.Parallel()
+	st := usermock.NewState()
+	authSvc, notify, _, _, groupSvc, _ := testSupport.NewAuthService(t, st, nil)
+	ctx := context.Background()
+
+	owner := testSupport.RegisterSession(t, authSvc, notify, models.RegisterInput{
+		Email: "read-owner@example.com", Password: "correct-horse-battery", DisplayName: "Owner", BirthDate: "2000-01-15",
+	})
+	created, err := groupSvc.CreateGroup(ctx, owner.AccessToken, "Read Group")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, groups, sessions := testSupport.TestRepos(st)
+	svc := channelservice.NewService(
+		testSupport.ChannelRepo(st),
+		categorymock.NewPgRepositoryMock(st),
+		groups,
+		groupmembermock.NewPgRepositoryMock(st),
+		grouprolemock.NewPgRepositoryMock(st),
+		sessions,
+		[]byte(testSupport.TestJWTSecret),
+		logger.New(logger.Options{Service: "channel-test", Env: "test", Level: "error"}),
+	)
+
+	channels, _, err := svc.ListGroupChannels(ctx, owner.AccessToken, created.ID)
+	if err != nil || len(channels) == 0 {
+		t.Fatalf("ListGroupChannels: %+v err %v", channels, err)
+	}
+	chID := channels[0].ID
+
+	// Simulate 5 messages in the channel.
+	st.Lock()
+	for i := range st.Channels {
+		if st.Channels[i].PublicID == chID {
+			st.Channels[i].MessageSeq = 5
+		}
+	}
+	st.Unlock()
+
+	if seq, err := svc.MarkChannelRead(ctx, owner.AccessToken, created.ID, chID, 3); err != nil || seq != 3 {
+		t.Fatalf("MarkChannelRead(3): seq=%d err=%v", seq, err)
+	}
+	listed, _, err := svc.ListGroupChannels(ctx, owner.AccessToken, created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if listed[0].LastReadSeq != 3 || listed[0].UnreadCount != 2 {
+		t.Fatalf("expected last_read_seq=3 unread_count=2, got %d / %d", listed[0].LastReadSeq, listed[0].UnreadCount)
+	}
+
+	// MarkChannelRead(0) advances to latest message_seq (5).
+	if seq, err := svc.MarkChannelRead(ctx, owner.AccessToken, created.ID, chID, 0); err != nil || seq != 5 {
+		t.Fatalf("MarkChannelRead(0): seq=%d err=%v", seq, err)
+	}
+	listedAfter, _, err := svc.ListGroupChannels(ctx, owner.AccessToken, created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if listedAfter[0].LastReadSeq != 5 || listedAfter[0].UnreadCount != 0 {
+		t.Fatalf("expected last_read_seq=5 unread_count=0, got %d / %d", listedAfter[0].LastReadSeq, listedAfter[0].UnreadCount)
+	}
+}

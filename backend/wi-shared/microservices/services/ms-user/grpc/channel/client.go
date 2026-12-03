@@ -22,6 +22,7 @@ type Client interface {
 	ReorderGroupChannels(ctx context.Context, in *userv1.ReorderGroupChannelsRequest) (*userv1.ReorderGroupChannelsResponse, error)
 	AssertGroupChannelAccess(ctx context.Context, in *userv1.AssertGroupChannelAccessRequest) (*userv1.AssertGroupChannelAccessResponse, error)
 	EnsureGroupDmChannel(ctx context.Context, in *userv1.EnsureGroupDmChannelRequest) (*userv1.EnsureGroupDmChannelResponse, error)
+	MarkChannelRead(ctx context.Context, in *userv1.MarkChannelReadRequest) (*userv1.MarkChannelReadResponse, error)
 }
 
 type client struct {
@@ -110,5 +111,11 @@ func (c *client) AssertGroupChannelAccess(ctx context.Context, in *userv1.Assert
 func (c *client) EnsureGroupDmChannel(ctx context.Context, in *userv1.EnsureGroupDmChannelRequest) (*userv1.EnsureGroupDmChannelResponse, error) {
 	return utils.CallUnaryResult(ctx, c.write, c.log, "channel.ChannelService/EnsureGroupDmChannel", func(callCtx context.Context) (*userv1.EnsureGroupDmChannelResponse, error) {
 		return c.stub.EnsureGroupDmChannel(callCtx, in)
+	})
+}
+
+func (c *client) MarkChannelRead(ctx context.Context, in *userv1.MarkChannelReadRequest) (*userv1.MarkChannelReadResponse, error) {
+	return utils.CallUnaryResult(ctx, c.write, c.log, "channel.ChannelService/MarkChannelRead", func(callCtx context.Context) (*userv1.MarkChannelReadResponse, error) {
+		return c.stub.MarkChannelRead(callCtx, in)
 	})
 }

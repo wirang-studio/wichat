@@ -22,6 +22,7 @@ type Handler interface {
 	SyncChannelPermissions(w http.ResponseWriter, r *http.Request)
 	ReorderGroupChannels(w http.ResponseWriter, r *http.Request)
 	EnsureGroupDmChannel(w http.ResponseWriter, r *http.Request)
+	MarkChannelRead(w http.ResponseWriter, r *http.Request)
 	WithGroupBroadcaster(b GroupRealtimeBroadcaster) Handler
 }
 
