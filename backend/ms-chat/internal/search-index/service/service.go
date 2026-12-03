@@ -19,6 +19,7 @@ type Service interface {
 	EnsureIndex(ctx context.Context) error
 	IndexKafkaValue(ctx context.Context, value []byte) error
 	IndexKafkaBatch(ctx context.Context, values [][]byte) (poison []int, err error)
+	BackfillMessages(ctx context.Context, src searchrepo.PgRepository, batchSize int) (int, error)
 }
 
 type service struct {
@@ -87,6 +88,61 @@ func (s service) IndexKafkaBatch(ctx context.Context, values [][]byte) (poison [
 	}
 
 	return poison, s.repo.Bulk(ctx, ops)
+}
+
+func (s service) BackfillMessages(ctx context.Context, src searchrepo.PgRepository, batchSize int) (int, error) {
+	if s.repo == nil || src == nil {
+		return 0, nil
+	}
+	if err := s.repo.EnsureIndex(ctx); err != nil {
+		return 0, err
+	}
+	if batchSize <= 0 {
+		batchSize = 200
+	}
+
+	var afterID string
+	total := 0
+	for {
+		rows, err := src.ListMessagesForBackfill(ctx, afterID, batchSize)
+		if err != nil {
+			return total, err
+		}
+		if len(rows) == 0 {
+			return total, nil
+		}
+
+		ops := make([]elasticsearch.BulkOp, 0, len(rows))
+		for _, row := range rows {
+			afterID = row.RowID
+			if row.MessagePublicID == "" {
+				continue
+			}
+			doc := elasticsearch.MessageDoc{
+				DocKind:           elasticsearch.DocKindMessage,
+				MessageID:         row.MessagePublicID,
+				GroupID:           row.GroupPublicID,
+				ChannelID:         row.ChannelPublicID,
+				AuthorID:          row.AuthorID,
+				AuthorDisplayName: row.AuthorDisplayName,
+				Body:              row.Body,
+				CreatedAt:         row.CreatedAt.UTC().Format(time.RFC3339Nano),
+			}
+			ops = append(ops, elasticsearch.BulkOp{
+				Kind:    elasticsearch.BulkOpIndexMessage,
+				Message: &doc,
+			})
+		}
+		if len(ops) > 0 {
+			if err := s.repo.Bulk(ctx, ops); err != nil {
+				return total, err
+			}
+			total += len(ops)
+		}
+		if len(rows) < batchSize {
+			return total, nil
+		}
+	}
 }
 
 func parseKafkaOp(value []byte) (*elasticsearch.BulkOp, error) {

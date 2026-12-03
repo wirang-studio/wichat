@@ -4,9 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+	"time"
 
 	searchindexservice "github.com/wichat/wichat/backend/ms-chat/internal/search-index/service"
+	searchrepo "github.com/wichat/wichat/backend/ms-chat/internal/search/repository"
 	searchmock "github.com/wichat/wichat/backend/ms-chat/internal/search/repository/mock"
+	"github.com/wichat/wichat/backend/ms-chat/internal/models"
 	chatEvents "github.com/wichat/wichat/backend/wi-shared/chat-events"
 )
 
@@ -85,5 +88,54 @@ func TestIndexKafkaBatch_MixedAndPoison(t *testing.T) {
 	}
 	if len(st.DeletedIDs) != 1 || st.DeletedIDs[0] != "m2" {
 		t.Fatalf("expected m2 deleted, got %v", st.DeletedIDs)
+	}
+}
+
+type stubBackfillSource struct {
+	rows []searchrepo.BackfillMessage
+}
+
+func (s stubBackfillSource) SearchMessagesFTS(_ context.Context, _, _ string, _ []string, _ int) ([]models.MessageSearchHit, error) {
+	return nil, nil
+}
+
+func (s stubBackfillSource) ListMessagesForBackfill(_ context.Context, afterRowID string, limit int) ([]searchrepo.BackfillMessage, error) {
+	var out []searchrepo.BackfillMessage
+	for _, r := range s.rows {
+		if afterRowID != "" && r.RowID <= afterRowID {
+			continue
+		}
+		out = append(out, r)
+		if len(out) >= limit {
+			break
+		}
+	}
+	return out, nil
+}
+
+func TestBackfillMessages(t *testing.T) {
+	st := searchmock.NewState()
+	svc := searchindexservice.NewService(searchmock.NewEsRepositoryMock(st), nil)
+	now := time.Now().UTC()
+	src := stubBackfillSource{
+		rows: []searchrepo.BackfillMessage{
+			{RowID: "1", MessagePublicID: "m1", GroupPublicID: "g1", ChannelPublicID: "c1", Body: "first", CreatedAt: now},
+			{RowID: "2", MessagePublicID: "m2", GroupPublicID: "g1", ChannelPublicID: "c1", Body: "second", CreatedAt: now},
+			{RowID: "3", MessagePublicID: "m3", GroupPublicID: "g1", ChannelPublicID: "c1", Body: "third", CreatedAt: now},
+		},
+	}
+
+	total, err := svc.BackfillMessages(context.Background(), src, 2)
+	if err != nil {
+		t.Fatalf("BackfillMessages: %v", err)
+	}
+	if total != 3 {
+		t.Fatalf("expected 3 backfilled, got %d", total)
+	}
+	if st.BulkCalls != 2 {
+		t.Fatalf("expected 2 bulk batches, got %d", st.BulkCalls)
+	}
+	if len(st.Docs) != 3 || st.Docs[2].MessageID != "m3" {
+		t.Fatalf("unexpected backfilled docs: %+v", st.Docs)
 	}
 }

@@ -76,7 +76,7 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 - [x] Hapus pola `"skipping commit"` + `continue` di `backend/ms-chat/internal/search/delivery/kafka/indexer.go:52-56` dan `backend/api-gateway/internal/kafka/consumers/realtime_fanout.go:54-62`.
 - [x] Retry in-place dengan capped exponential backoff (atau kirim ke dead-letter topic sebelum commit offset).
 - [x] Jadikan `StartOffset` dapat dikonfigurasi di `backend/wi-shared/infra/kafka/consumer.go:57` (`FirstOffset` untuk `ms-chat-search-indexer`, `LastOffset` untuk `api-gateway` fanout).
-- [ ] Buat job/CLI backfill Postgres → Elasticsearch yang idempoten (memakai `messages.id` / `public_id` sebagai doc ID).
+- [x] Buat job/CLI backfill Postgres → Elasticsearch yang idempoten (memakai `messages.id` / `public_id` sebagai doc ID).
 
 ### B3. Urutan & Idempotensi Pesan (`[P1-B2]`, `[P1-B3]`)
 - [x] `[P1-B2]` Tambahkan `m.client_msg_id` ke `baseMessageSelect` (`backend/ms-chat/internal/message/repository/pg_repository.go:51`).
