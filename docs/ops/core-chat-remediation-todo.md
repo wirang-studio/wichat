@@ -27,8 +27,8 @@ Total: **28 temuan** (11 P0, 11 P1, 6 P2) dibagi ke **6 fase** + **5 pengecekan/
 - [ ] **Cek config Kafka produksi (`chat-events`):** pastikan jumlah partisi & retensi topik cukup untuk throughput target (dev default 1 partisi).
 - [ ] **Cek reverse proxy & `TRUSTED_PROXIES` (`gateway.wichat.my.id`):** pastikan di Vault `wistudio/wichat/wichat-api-gateway` tidak jatuh ke `127.0.0.1` (kalau salah, limit `P0-B3` jadi 120 pesan/jam untuk *seluruh internet*).
 - [ ] **Cek `max_connections` & sizing Postgres host:** pastikan batas koneksi host sebelum `P0-B7` memicu `connection refused` (default PG 100).
-- [ ] **Keputusan produk — DM lintas-group:** putuskan apakah DM hanya di dalam `group_id` atau direncanakan global lintas-group.
-- [ ] **Keputusan produk — Thread forum/voice:** putuskan apakah tipe channel `forum` dan `voice_only` butuh endpoint thread di `ms-chat` sekarang atau nanti.
+- [x] **Keputusan produk — DM lintas-group:** **Diputuskan v1 = scoped di dalam `group_id`** (menjaga isolasi workspace self-hosted 2–500 user dan ACL per group tanpa global directory/federation).
+- [x] **Keputusan produk — Thread forum/voice:** **Diputuskan tunda endpoint thread khusus ke pasca-v1**; untuk v1 gunakan `reply_to_id` di `ms-chat` dan LiveKit untuk `voice_only` agar core tetap ringan.
 
 ---
 
