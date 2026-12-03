@@ -8,6 +8,7 @@ import { ShellRailTrack } from "@/components/layout/shell-rail/shell-rail-track"
 import {
 	ShellChromeProvider,
 	ShellRailOpenProvider,
+	useShellChrome,
 } from "@/components/layout/shell-chrome-context";
 import { ShellTopBar } from "@/components/layout/shell-top-bar";
 import { WorkspacePanel } from "@/components/layout/workspace-panel";
@@ -48,6 +49,8 @@ function ShellRailFrame({
 	children: ReactNode;
 }) {
 	const [railOpen, setRailOpen, suppressMotion] = usePersistedShellRailOpen();
+	const { mobilePane } = useShellChrome();
+	const hideRailOnMobile = inWorkspace && mobilePane === "detail";
 
 	const toggleRail = useCallback(() => {
 		setRailOpen((prev) => !prev);
@@ -65,6 +68,7 @@ function ShellRailFrame({
 				<ShellRailTrack
 					open={railOpen}
 					suppressMotion={suppressMotion}
+					hideOnMobile={hideRailOnMobile}
 					onOpen={() => setRailOpen(true)}
 					onClose={() => setRailOpen(false)}
 					rail={
@@ -73,7 +77,13 @@ function ShellRailFrame({
 				>
 					<ShellMainPane
 						railOpen={railOpen}
-						className={inWorkspace ? "border-t-0 md:border-t" : undefined}
+						className={
+							inWorkspace
+								? hideRailOnMobile
+									? "border-t-0 border-l-0 rounded-none md:border-t"
+									: "border-t-0 md:border-t"
+								: undefined
+						}
 					>
 						{children}
 					</ShellMainPane>

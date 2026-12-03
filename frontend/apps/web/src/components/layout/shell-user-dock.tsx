@@ -40,7 +40,7 @@ import {
 	useUpdateMyStatusNoteMutation,
 } from "@/services/user/user.mutation";
 
-const dockSurfaceClass = "bg-chat-surface/85 backdrop-blur-md text-foreground";
+const dockSurfaceClass = "bg-sidebar-dock/95 backdrop-blur-md text-foreground";
 
 function initialsForName(name: string): string {
 	const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -125,18 +125,18 @@ export function ShellUserDock() {
 		<>
 			<div
 				className={cn(
-					"pointer-events-none fixed bottom-0 left-0 z-20 box-border w-full px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:z-50 md:w-[var(--dock-w)] md:pb-2",
+					"pointer-events-none fixed bottom-0 left-0 z-20 box-border w-full px-4 pt-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:z-50 md:w-[var(--dock-w)] md:px-2 md:pt-2 md:pb-2",
 					mobilePane === "detail" ? "hidden md:block" : "block",
 				)}
 				style={{ "--dock-w": `${dockWidth}px` } as CSSProperties}
 			>
 				<div
 					className={cn(
-						"pointer-events-auto w-full min-w-0 overflow-hidden rounded-xl border border-chat-surface-border shadow-[var(--shadow-elevated)]",
+						"pointer-events-auto ml-7 w-[calc(100%-1.75rem)] min-w-0 overflow-visible rounded-2xl shadow-[var(--shadow-elevated)] md:ml-0 md:w-full md:overflow-hidden md:rounded-xl",
 						dockSurfaceClass,
 					)}
 				>
-					<div className="flex h-[56px] min-w-0 items-center gap-1 px-2 md:h-[52px]">
+					<div className="flex h-[52px] min-w-0 items-center gap-2 pr-2.5 pl-2 md:gap-1 md:px-2">
 						<UserProfilePopover
 							user={user}
 							displayName={displayName}
@@ -159,14 +159,17 @@ export function ShellUserDock() {
 									avatarUrl={avatarUrl}
 									initials={initials}
 									status={avatarIndicator}
-									statusRingClassName="ring-chat-surface"
+									statusRingClassName="ring-sidebar-dock"
 									aria-label={t("shell.user_dock.open_profile")}
 								/>
 							}
 						/>
 						<div className="flex shrink-0 items-center gap-0.5">
-							<WorkspaceHeaderIconButton aria-label="Notifications" className="md:hidden">
-								<Bell className={workspaceHeaderIconClass} strokeWidth={2} />
+							<WorkspaceHeaderIconButton
+								aria-label="Notifications"
+								className="size-10 rounded-xl hover:bg-sidebar-control-hover md:hidden"
+							>
+								<Bell className="size-5 fill-current" strokeWidth={1.75} />
 							</WorkspaceHeaderIconButton>
 							<div className="hidden items-center gap-0.5 md:flex">
 								<WorkspaceSplitIconControl

@@ -404,7 +404,10 @@ export function GroupOnboardingFlow({
 	);
 
 	const chrome = (
-		<WiChatDialogStepCarousel activeIndex={stepIndex}>
+		<WiChatDialogStepCarousel
+			activeIndex={stepIndex}
+			fullHeightOnMobile={presentation === "dialog"}
+		>
 			{pickChrome}
 			{createChrome}
 			{joinChrome}
@@ -439,7 +442,12 @@ export function GroupOnboardingDialog({
 	entryMode = "pick",
 }: GroupOnboardingDialogProps) {
 	return (
-		<WiChatDialog open={open} onOpenChange={onOpenChange} titleId={GROUP_ONBOARDING_TITLE_ID}>
+		<WiChatDialog
+			open={open}
+			onOpenChange={onOpenChange}
+			titleId={GROUP_ONBOARDING_TITLE_ID}
+			mobileFullScreen
+		>
 			{open ? (
 				<GroupOnboardingFlow
 					key={entryMode}

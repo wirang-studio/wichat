@@ -95,7 +95,7 @@ export function WorkspacePanel({
 					{isMentionsSplit ? (
 						<WorkspaceSidebarHeaderCell
 							groupId={groupId}
-							className="hidden h-[46px] w-full shrink-0 items-center border-b border-black bg-sidebar md:flex md:border-r md:border-sidebar-border"
+							className="hidden h-[46px] w-full shrink-0 items-center border-b border-b-black bg-sidebar md:flex md:border-r md:border-r-sidebar-border"
 						/>
 					) : null}
 					<div className="min-h-0 flex-1">{sidebarNode}</div>

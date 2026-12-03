@@ -883,7 +883,7 @@
   "chat": {
     "empty_title": "Belum ada pesan",
     "empty_description": "Jadilah yang pertama ngobrol di channel ini. Pengiriman pesan akan terhubung ke server di update berikutnya.",
-    "composer_placeholder": "Kirim pesan ke channel ini",
+    "composer_placeholder": "Ketik pesan",
     "send": "Kirim pesan",
     "send_soon": "Pengiriman pesan segera hadir",
     "formatting": "Format teks",

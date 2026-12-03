@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { ThemeProvider } from "@/components/theme-provider";
+import { VisualViewportSync } from "@/components/layout/visual-viewport-sync";
 import { Toaster } from "@/components/ui/sonner";
 import { LOCALE_COOKIE, localeFromCookie } from "@/integrations/i18n/locale";
 import { AppProviders } from "@/integrations/tanstack-query/providers";
@@ -13,6 +14,7 @@ export const viewport: Viewport = {
 	width: "device-width",
 	initialScale: 1,
 	viewportFit: "cover",
+	interactiveWidget: "resizes-content",
 };
 
 export const metadata: Metadata = {
@@ -40,9 +42,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 			className={`${appSans.variable} ${geistMono.variable} h-full overscroll-none antialiased`}
 		>
 			<body
-				className={`${appSans.className} flex h-dvh min-h-0 flex-col overflow-hidden overscroll-none bg-background font-sans text-foreground`}
+				className={`${appSans.className} flex h-[var(--app-viewport-h,100dvh)] min-h-0 flex-col overflow-hidden overscroll-none bg-background font-sans text-foreground`}
 				suppressHydrationWarning
 			>
+				<VisualViewportSync />
 				<ThemeProvider
 					attribute="class"
 					defaultTheme="dark"

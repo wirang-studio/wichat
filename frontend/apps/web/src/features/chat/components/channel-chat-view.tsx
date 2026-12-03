@@ -4,7 +4,7 @@ import { ApiError } from "@wichat/api-client/api-error";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { MessageReplyPreview } from "@wichat/contracts/chat/message";
 import type { GroupMember } from "@wichat/contracts/group/member";
-import { ChevronDown, EyeOff, ShieldAlert } from "lucide-react";
+import { EyeOff, ShieldAlert } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -12,6 +12,7 @@ import { GroupMemberProfileHost } from "@/components/group/group-member-profile-
 import { toChannelShellNavTarget } from "@/features/channel/lib/channel-shell-nav-target";
 import { dmSidebarPeerMember } from "@/features/channel/lib/dm-sidebar-peer";
 import { ChannelEmptyState } from "@/features/chat/components/channel-empty-state";
+import { JumpToLatestButton } from "@/features/chat/components/jump-to-latest-button";
 import { ChannelMessageSkeleton } from "@/features/chat/components/channel-message-skeleton";
 import { ChatComposer } from "@/features/chat/components/chat-composer";
 import { ConversationHeader } from "@/features/chat/components/conversation-header";
@@ -115,6 +116,7 @@ type TimelineMessageItemProps = {
 	resolveReactor: (userId: string) => ReactionUserInfo | undefined;
 	selfUserId?: string;
 	groupId?: string;
+	isDm?: boolean;
 };
 
 const TimelineMessageItem = memo(function TimelineMessageItem({
@@ -143,6 +145,7 @@ const TimelineMessageItem = memo(function TimelineMessageItem({
 	resolveReactor,
 	selfUserId,
 	groupId,
+	isDm = false,
 }: TimelineMessageItemProps) {
 	const mentionsSelf = useMemo(
 		() => messageMentionsSelf(message.mentionedUserIds, message.bodyPlain, selfUserId),
@@ -239,6 +242,7 @@ const TimelineMessageItem = memo(function TimelineMessageItem({
 			isPinned={Boolean(message.isPinned)}
 			highlighted={highlighted}
 			compact={compact}
+			isDm={isDm}
 			replyTo={message.replyTo}
 			hasInlineReply={hasInlineReply}
 			onReplyClick={onJumpToMessage}
@@ -796,7 +800,7 @@ function ChannelChatViewBody({
 	const ownerLabel = t("invite.role_owner");
 
 	return (
-		<div className="relative flex h-full min-w-0 flex-1 flex-col bg-chat-surface text-foreground">
+		<div className="relative flex h-full min-w-0 flex-1 flex-col overflow-x-hidden bg-chat-surface text-foreground">
 			{!embedInWorkspace ? (
 				<div className="md:hidden">
 					<ConversationHeader active={active} onOpenSidebar={onOpenSidebar} />
@@ -936,6 +940,7 @@ function ChannelChatViewBody({
 											key={item.key}
 											message={message}
 											compact={item.compact}
+											isDm={activeChannel?.type === "dm"}
 											authorAvatarFallbackUrl={member?.avatar_url}
 											authorNameColor={authorNameColor}
 											authorIsOwner={authorIsOwner}
@@ -979,18 +984,10 @@ function ChannelChatViewBody({
 							</MessageList>
 
 							{showJumpToLatest ? (
-								<div className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 animate-in fade-in slide-in-from-bottom-2 duration-150">
-									<button
-										type="button"
-										onClick={() => scrollToBottom("smooth")}
-										className="flex items-center gap-1.5 rounded-full border border-border bg-primary px-3.5 py-1.5 text-xs font-semibold text-primary-foreground shadow-lg transition hover:brightness-110 active:scale-95"
-									>
-										<ChevronDown className="size-3.5" />
-										{unreadNewCount > 0
-											? t("chat.unread_new_messages", { count: unreadNewCount })
-											: t("chat.jump_to_latest")}
-									</button>
-								</div>
+								<JumpToLatestButton
+									unreadNewCount={unreadNewCount}
+									onClick={() => scrollToBottom("smooth")}
+								/>
 							) : null}
 						</div>
 

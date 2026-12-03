@@ -2,7 +2,7 @@
 
 import { Menu } from "@base-ui/react/menu";
 import type { Group } from "@wichat/contracts/group";
-import { Menu as MenuIcon, MessageSquarePlus } from "lucide-react";
+import { MoreVertical, MessageSquarePlus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ShellSearchInput } from "@/components/layout/shell-search-input";
@@ -22,7 +22,13 @@ import { useMyGroupsQuery } from "@/hooks/use-my-groups-query";
 import { menuPopupClass, menuPositionerClass } from "@/lib/menu-chrome";
 import { cn } from "@/lib/utils";
 
-function MobileGroupMenuButton({ group, activeGroupId }: { group: Group; activeGroupId?: string }) {
+export function MobileGroupMenuButton({
+	group,
+	activeGroupId,
+}: {
+	group: Group;
+	activeGroupId?: string;
+}) {
 	const { t } = useTranslation();
 	const [dropdownOpen, setDropdownOpen] = useState(false);
 	const controller = useGroupMenuController({ group, activeGroupId });
@@ -41,7 +47,7 @@ function MobileGroupMenuButton({ group, activeGroupId }: { group: Group; activeG
 						<WorkspaceHeaderIconButton
 							aria-label={t("shell.group_header_menu.label", { name: group.name })}
 						>
-							<MenuIcon className={workspaceHeaderIconClass} strokeWidth={2} />
+							<MoreVertical className={workspaceHeaderIconClass} strokeWidth={2} />
 						</WorkspaceHeaderIconButton>
 					}
 				/>

@@ -1,8 +1,11 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { useShellChrome } from "@/components/layout/shell-chrome-context";
+import { MentionsFilterBar } from "@/features/mentions/components/mentions-filter-bar";
 import { MentionsListRow } from "@/features/mentions/components/mentions-list-row";
 import {
 	mentionsFilterToKind,
@@ -18,7 +21,6 @@ import {
 	groupMentionsQueryOpts,
 } from "@/services/mentions/mentions.query";
 import { markGroupMentionsRead } from "@/services/mentions/mentions.service";
-import { cn } from "@/lib/utils";
 
 function formatMentionDate(iso: string): string {
 	const d = new Date(iso);
@@ -37,9 +39,8 @@ type MentionsListSidebarProps = {
 	selectedMessageId?: string;
 	onSelect: (channelId: string, messageId: string) => void;
 	onFilterChange: (filter: MentionsFilterId) => void;
+	onBack?: () => void;
 };
-
-const FILTER_PILLS: MentionsFilterId[] = ["unread", "channels", "chats"];
 
 export function MentionsListSidebar({
 	groupId,
@@ -48,8 +49,11 @@ export function MentionsListSidebar({
 	selectedMessageId,
 	onSelect,
 	onFilterChange,
+	onBack,
 }: MentionsListSidebarProps) {
 	const { t } = useTranslation();
+	const { setMobilePane } = useShellChrome();
+	const handleBack = onBack ?? (() => setMobilePane("sidebar"));
 	const queryClient = useQueryClient();
 	const markRead = useMutation({
 		mutationFn: (messageIds: string[]) =>
@@ -99,32 +103,21 @@ export function MentionsListSidebar({
 	const hits = data?.hits ?? [];
 
 	return (
-		<div className="flex h-full min-h-0 w-full flex-col border-r border-border bg-sidebar lg:w-80">
-			<div className="border-b border-border px-3 pt-3 pb-2.5">
-				<h1 className="mb-2.5 text-base font-semibold tracking-tight text-foreground">
+		<div className="flex h-full min-h-0 w-full flex-col border-r border-border bg-sidebar">
+			<header className="flex h-[calc(52px+env(safe-area-inset-top))] min-h-[52px] w-full shrink-0 items-center gap-1.5 bg-sidebar px-3 pt-[env(safe-area-inset-top)] text-sidebar-foreground md:h-[46px] md:min-h-[46px] md:border-b md:border-black md:px-4 md:pt-0">
+				<button
+					type="button"
+					onClick={handleBack}
+					aria-label={t("dialog.back", "Back")}
+					className="-ml-1.5 flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground md:hidden"
+				>
+					<ArrowLeft className="size-5" strokeWidth={1.8} aria-hidden />
+				</button>
+				<h1 className="min-w-0 flex-1 truncate select-none text-[16px] font-bold tracking-tight text-sidebar-foreground md:text-[15px]">
 					{t("shell.sidebar.mentions")}
 				</h1>
-				<div className="flex flex-wrap gap-1.5">
-					{FILTER_PILLS.map((id) => {
-						return (
-							<button
-								key={id}
-								type="button"
-								aria-pressed={filter === id}
-								onClick={() => onFilterChange(id)}
-								className={cn(
-									"rounded-full px-2.5 py-1 text-xs font-medium transition",
-									filter === id
-										? "bg-primary text-primary-foreground"
-										: "bg-muted text-muted-foreground hover:bg-muted/80",
-								)}
-							>
-								{t(`shell.mentions.filter_${id}`)}
-							</button>
-						);
-					})}
-				</div>
-			</div>
+			</header>
+			<MentionsFilterBar filter={filter} onFilterChange={onFilterChange} />
 			<div className="overlay-scroll min-h-0 flex-1 space-y-0.5 overflow-y-auto p-1.5">
 				{isPending ? (
 					<p className="px-3 py-6 text-center text-xs text-muted-foreground">

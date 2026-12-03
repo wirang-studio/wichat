@@ -934,7 +934,7 @@
   "chat": {
     "empty_title": "No messages yet",
     "empty_description": "Be the first to say something in this channel. Sending will connect to the server in a later update.",
-    "composer_placeholder": "Message this channel",
+    "composer_placeholder": "Type a message",
     "send": "Send message",
     "send_soon": "Sending messages is coming soon",
     "formatting": "Formatting",

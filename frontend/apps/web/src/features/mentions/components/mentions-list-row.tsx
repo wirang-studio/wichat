@@ -49,7 +49,7 @@ export function MentionsListRow({
 			)}
 		>
 			{/* Left: larger channel / DM avatar */}
-			<div className="mt-0.5 shrink-0">
+			<div className="shrink-0 self-start">
 				{isDm ? (
 					<UserAvatar
 						src={dmAvatarSrc}
@@ -88,13 +88,15 @@ export function MentionsListRow({
 				</div>
 
 				<div className="flex items-start gap-1.5">
-					<UserAvatar
-						src={authorAvatarUrl ?? ""}
-						alt={authorDisplayName}
-						initials={userInitials(authorDisplayName)}
-						size="xs"
-						className="mt-0.5 size-[18px] shrink-0 text-[9px]"
-					/>
+					<span className="flex h-[1.375em] shrink-0 items-center self-start text-sm md:text-xs">
+						<UserAvatar
+							src={authorAvatarUrl ?? ""}
+							alt={authorDisplayName}
+							initials={userInitials(authorDisplayName)}
+							size="xs"
+							className="size-[18px] shrink-0 text-[9px] md:size-4"
+						/>
+					</span>
 					<p className="line-clamp-2 min-w-0 flex-1 text-sm leading-snug text-muted-foreground md:text-xs">
 						<span className="font-medium text-foreground/90">{authorDisplayName}:</span>{" "}
 						<MentionText text={bodyPreview} selfUserId={selfUserId} groupId={groupId} />

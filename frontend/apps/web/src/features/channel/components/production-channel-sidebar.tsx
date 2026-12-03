@@ -167,6 +167,13 @@ export function ProductionChannelSidebar({
 	const { setMobilePane } = useShellChrome();
 	const navigateToChannel = useCallback(
 		(targetGroupId: string, targetChannelId: string) => {
+			if (typeof window !== "undefined") {
+				const isMobile = window.matchMedia("(max-width: 767px)").matches;
+				const targetPath = `/channel/${encodeURIComponent(targetGroupId)}/${encodeURIComponent(targetChannelId)}`;
+				if (isMobile && window.location.pathname === targetPath) {
+					window.history.pushState({ wichatMobileDetail: true }, "", window.location.href);
+				}
+			}
 			setMobilePane("detail");
 			rawNavigateToChannel(targetGroupId, targetChannelId);
 		},

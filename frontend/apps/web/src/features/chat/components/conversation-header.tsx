@@ -1,13 +1,15 @@
 "use client";
 
-import { Menu, MoreHorizontal, PanelRight, Phone, Plus, Search, UserPlus } from "lucide-react";
+import { ArrowLeft, MoreVertical, PanelRight, Phone, Plus, Search, UserPlus } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ConversationNavIcon } from "@/components/layout/channel-nav-icon";
 import {
 	ConversationTabActionRow,
 	ConversationTabNav,
 	ConversationTabRow,
 } from "@/components/layout/conversation-tab-row";
+import { useOptionalShellChrome } from "@/components/layout/shell-chrome-context";
 import {
 	WorkspaceHeaderIconButton,
 	workspaceHeaderIconClass,
@@ -26,6 +28,9 @@ function isSelfDm(active: ShellNavTarget) {
 type ConversationHeaderProps = {
 	active: ShellNavTarget;
 	onOpenSidebar?: () => void;
+	onBack?: () => void;
+	/** `"mobile"` shows back button on `< md`; `"compact"` shows it on `< lg` (e.g. Mentions split view). */
+	backVisibility?: "mobile" | "compact";
 	/** Desktop paired row draws one divider on the parent; mobile keeps it here. */
 	showBottomDivider?: boolean;
 };
@@ -33,25 +38,46 @@ type ConversationHeaderProps = {
 export function ConversationHeader({
 	active,
 	onOpenSidebar,
+	onBack,
+	backVisibility = "mobile",
 	showBottomDivider = true,
 }: ConversationHeaderProps) {
+	const { t } = useTranslation();
+	const shellChrome = useOptionalShellChrome();
 	const [tab, setTab] = useState<ConversationTab>("Chat");
 	const selfDm = isSelfDm(active);
 	const membersQuickView = active.kind === "quickView" && active.id === "qv-members";
+	const handleBack =
+		onBack ??
+		onOpenSidebar ??
+		(() => {
+			if (
+				typeof window !== "undefined" &&
+				(window.history.state as { wichatMobileDetail?: boolean } | null)?.wichatMobileDetail
+			) {
+				window.history.back();
+				return;
+			}
+			shellChrome?.setMobilePane("sidebar");
+		});
+
 	return (
 		<div
 			className={cn(
-				"flex h-[calc(56px+env(safe-area-inset-top))] min-h-[56px] shrink-0 items-center gap-3 bg-chat-surface px-4 pt-[env(safe-area-inset-top)] md:h-[46px] md:min-h-[46px] md:pt-0",
+				"flex h-[calc(52px+env(safe-area-inset-top))] min-h-[52px] shrink-0 items-center gap-2 bg-chat-surface px-3 pt-[env(safe-area-inset-top)] md:h-[46px] md:min-h-[46px] md:gap-3 md:px-4 md:pt-0",
 				showBottomDivider && "border-b border-black",
 			)}
 		>
 			<button
 				type="button"
-				className="md:hidden -ml-1 flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"
-				onClick={onOpenSidebar}
-				aria-label="Open channels"
+				className={cn(
+					"-ml-1.5 flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground",
+					backVisibility === "compact" ? "lg:hidden" : "md:hidden",
+				)}
+				onClick={handleBack}
+				aria-label={t("dialog.back", "Back")}
 			>
-				<Menu className="size-5" strokeWidth={1.8} />
+				<ArrowLeft className="size-5" strokeWidth={1.8} aria-hidden />
 			</button>
 
 			<div className="flex min-w-0 shrink-0 items-center gap-2.5 sm:max-w-[min(240px,38%)]">
@@ -97,7 +123,7 @@ export function ConversationHeader({
 				<div className="ml-auto flex shrink-0 items-center gap-0.5">
 					{!selfDm ? (
 						<>
-							<div className="hidden sm:flex">
+							<div className="hidden lg:flex">
 								<WorkspaceSplitIconControl
 									mainAriaLabel="Start call"
 									optionsAriaLabel="Call options"
@@ -105,7 +131,7 @@ export function ConversationHeader({
 									<Phone className={workspaceHeaderIconClass} strokeWidth={2} />
 								</WorkspaceSplitIconControl>
 							</div>
-							<WorkspaceHeaderIconButton className="hidden sm:flex" aria-label="Add people">
+							<WorkspaceHeaderIconButton className="hidden lg:flex" aria-label="Add people">
 								<UserPlus className={workspaceHeaderIconClass} strokeWidth={2} />
 							</WorkspaceHeaderIconButton>
 						</>
@@ -117,7 +143,7 @@ export function ConversationHeader({
 						<PanelRight className={workspaceHeaderIconClass} strokeWidth={2} />
 					</WorkspaceHeaderIconButton>
 					<WorkspaceHeaderIconButton aria-label="More actions">
-						<MoreHorizontal className={workspaceHeaderIconClass} strokeWidth={2} />
+						<MoreVertical className={workspaceHeaderIconClass} strokeWidth={2} />
 					</WorkspaceHeaderIconButton>
 				</div>
 			)}

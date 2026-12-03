@@ -50,7 +50,7 @@ export function MobileQuickViewsStrip({ items, className }: MobileQuickViewsStri
 						aria-current={item.selected ? "page" : undefined}
 						onClick={item.onSelect}
 						className={cn(
-							"relative flex min-h-[52px] min-w-[68px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl bg-sidebar-accent px-2 py-1.5 text-sidebar-foreground transition active:scale-[0.97]",
+							"relative flex min-h-[60px] min-w-[68px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-xl bg-sidebar-accent px-2 py-2 text-sidebar-foreground transition active:scale-[0.97]",
 							item.selected && "bg-shell-rail-action-hover font-semibold",
 						)}
 					>

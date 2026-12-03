@@ -2,8 +2,13 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
+import { WorkspaceSidebarResizeHandle } from "@/components/layout/workspace-sidebar-resize-handle";
+import {
+	CHANNEL_SIDEBAR_MIN_WIDTH,
+	useResizableSidebarWidth,
+} from "@/hooks/use-resizable-sidebar-width";
 import { dmSidebarPeerMember } from "@/features/channel/lib/dm-sidebar-peer";
 import { toChannelShellNavTarget } from "@/features/channel/lib/channel-shell-nav-target";
 import { ChannelChatView } from "@/features/chat/components/channel-chat-view";
@@ -26,9 +31,16 @@ export function MentionsWorkspacePage({ groupId, onOpenSidebar }: MentionsWorksp
 	const { t } = useTranslation();
 	const router = useRouter();
 	const searchParams = useSearchParams();
+	const { width: subSidebarWidth, onResizePointerDown } = useResizableSidebarWidth(
+		true,
+		CHANNEL_SIDEBAR_MIN_WIDTH,
+		"wichat-sub-sidebar-width",
+		320,
+	);
 	const channelId = searchParams.get("channelId")?.trim() ?? "";
 	const messageId = searchParams.get("messageId")?.trim() ?? "";
 	const [filter, setFilter] = useState<MentionsFilterId>("all");
+	const enteredFromListRef = useRef(false);
 
 	const { data: sessionUser } = useQuery(sessionQueryOpts());
 	const channelsQuery = useQuery({
@@ -62,10 +74,27 @@ export function MentionsWorkspacePage({ groupId, onOpenSidebar }: MentionsWorksp
 			const params = new URLSearchParams();
 			params.set("channelId", nextChannelId);
 			params.set("messageId", nextMessageId);
-			router.replace(`${quickViewPath(groupId, "mentions")}?${params.toString()}`);
+			const target = `${quickViewPath(groupId, "mentions")}?${params.toString()}`;
+			const isCompact =
+				typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches;
+			if (isCompact) {
+				enteredFromListRef.current = true;
+				router.push(target);
+			} else {
+				router.replace(target);
+			}
 		},
 		[groupId, router],
 	);
+
+	const handleBackToList = useCallback(() => {
+		if (enteredFromListRef.current) {
+			enteredFromListRef.current = false;
+			router.back();
+			return;
+		}
+		router.replace(quickViewPath(groupId, "mentions"));
+	}, [groupId, router]);
 
 	useEffect(() => {
 		if (channelId && messageId) {
@@ -80,6 +109,8 @@ export function MentionsWorkspacePage({ groupId, onOpenSidebar }: MentionsWorksp
 					<ConversationHeader
 						active={activeChannelTarget}
 						onOpenSidebar={onOpenSidebar}
+						onBack={handleBackToList}
+						backVisibility="compact"
 						showBottomDivider={false}
 					/>
 				</div>
@@ -101,9 +132,13 @@ export function MentionsWorkspacePage({ groupId, onOpenSidebar }: MentionsWorksp
 
 	return (
 		<div className="flex h-full min-w-0 flex-1 flex-col bg-chat-surface text-foreground">
-			<div className="flex min-h-0 flex-1">
+			<div className="relative flex min-h-0 flex-1">
 				<div
-					className={cn("min-h-0 shrink-0", channelId ? "hidden lg:flex" : "flex w-full lg:w-auto")}
+					className={cn(
+						"min-h-0 shrink-0 lg:w-[var(--sub-sidebar-w)]",
+						channelId ? "hidden lg:flex" : "flex w-full lg:flex-none",
+					)}
+					style={{ "--sub-sidebar-w": `${subSidebarWidth}px` } as CSSProperties}
 				>
 					<MentionsListSidebar
 						groupId={groupId}
@@ -117,6 +152,11 @@ export function MentionsWorkspacePage({ groupId, onOpenSidebar }: MentionsWorksp
 				<div className={cn("min-h-0 min-w-0 flex-1", !channelId && "hidden lg:flex")}>
 					{chatPane}
 				</div>
+				<WorkspaceSidebarResizeHandle
+					sidebarWidth={subSidebarWidth}
+					className="hidden lg:block"
+					onPointerDown={onResizePointerDown}
+				/>
 			</div>
 		</div>
 	);

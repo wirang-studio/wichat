@@ -9,6 +9,7 @@ loadEnvConfig(process.cwd());
 const gatewayProxy = process.env.API_GATEWAY_PROXY_TARGET?.trim() || "http://127.0.0.1:3000";
 
 const isDev = process.env.NODE_ENV === "development";
+const hideDevtools = process.env.NEXT_PUBLIC_HIDE_DEVTOOLS === "true";
 
 const devMinioImagePatterns: RemotePattern[] = [
 	{ protocol: "http", hostname: "localhost", port: "9000", pathname: "/wichat-public/**" },
@@ -47,6 +48,7 @@ const contentSecurityPolicy = [
 
 const nextConfig: NextConfig = {
 	output: "standalone",
+	...(hideDevtools ? { devIndicators: false as const } : {}),
 	allowedDevOrigins: ["wichat.wistudio.my.id"],
 	transpilePackages: ["@wichat/contracts", "@wichat/api-client", "@wichat/i18n"],
 	...(isDev

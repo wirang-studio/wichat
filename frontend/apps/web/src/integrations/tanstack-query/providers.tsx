@@ -9,6 +9,8 @@ import { suppressDefaultContextMenuUnlessAllowed } from "@/lib/context-menu-chro
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 
+const showRqDevtools = process.env.NEXT_PUBLIC_HIDE_DEVTOOLS !== "true";
+
 export function AppProviders({ children }: { children: React.ReactNode }) {
 	const queryClient = getQueryClient();
 	const mounted = useMounted();
@@ -25,7 +27,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
 					{children}
 				</div>
 			</TooltipProvider>
-			{mounted ? <ReactQueryDevtools initialIsOpen={false} buttonPosition="bottom-right" /> : null}
+			{mounted && showRqDevtools ? (
+				<ReactQueryDevtools initialIsOpen={false} buttonPosition="bottom-right" />
+			) : null}
 		</QueryClientProvider>
 	);
 }

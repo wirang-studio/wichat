@@ -6,6 +6,7 @@ import { EditorContent, useEditor, type Extensions } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import {
 	Bold,
+	Camera,
 	Check,
 	Code,
 	Code2,
@@ -14,9 +15,12 @@ import {
 	Link2,
 	List,
 	ListOrdered,
+	Mic,
 	Paperclip,
+	Plus,
 	Quote,
 	Send,
+	SendHorizontal,
 	Smile,
 	Trash2,
 	Underline,
@@ -152,6 +156,7 @@ export function ChatComposer({
 	const [textColorOpen, setTextColorOpen] = useState(false);
 	const [fontSizeOpen, setFontSizeOpen] = useState(false);
 	const fileInputRef = useRef<HTMLInputElement>(null);
+	const cameraInputRef = useRef<HTMLInputElement>(null);
 	const pendingFilesRef = useRef<Map<string, File>>(new Map());
 	const onUploadFileRef = useRef(onUploadFile);
 	const enqueueFilesRef = useRef<(files: FileList | File[]) => void>(() => {});
@@ -266,7 +271,7 @@ export function ChatComposer({
 		editorProps: {
 			attributes: {
 				class:
-					"tiptap min-h-8 w-full text-[15px] leading-6 text-foreground focus:outline-none py-1",
+					"tiptap min-h-7 w-full text-[15px] leading-6 text-foreground focus:outline-none py-0.5 lg:min-h-8 lg:py-1",
 				"aria-label": resolvedPlaceholder,
 			},
 			handlePaste: (_view, event) => {
@@ -507,6 +512,7 @@ export function ChatComposer({
 		clearComposerFiles();
 		setAttachmentNotice("");
 		editor.commands.clearContent(true);
+		editor.commands.focus("end");
 		setHasContent(false);
 		setHasReplyNode(false);
 		setHasAttachmentNode(false);
@@ -633,481 +639,560 @@ export function ChatComposer({
 			className={cn(
 				isEditMode
 					? "w-full"
-					: "w-full shrink-0 bg-chat-surface pb-2.5 pr-[var(--scrollbar-size)] pt-2 lg:pb-3 lg:pt-2.5",
+					: "w-full shrink-0 bg-chat-surface pb-[calc(0.5rem+env(safe-area-inset-bottom))] pr-[var(--scrollbar-gutter-offset)] pt-1.5 md:pb-2.5 md:pt-2 lg:pb-3 lg:pt-2.5",
 				className,
 			)}
 		>
 			<div
 				className={cn(
-					isEditMode ? "w-full" : "mx-auto w-full max-w-4xl px-4 sm:px-5 lg:max-w-5xl lg:px-6",
+					isEditMode
+						? "w-full"
+						: "mx-auto w-full max-w-4xl px-2 sm:px-4 md:px-5 lg:max-w-5xl lg:px-6",
 				)}
 			>
-				<div className={cn(!isEditMode && "pl-[42px]")}>
+				<div className={cn(!isEditMode && "md:pl-[42px]")}>
 					<div
-						data-composer-box="true"
 						className={cn(
-							"relative flex flex-col overflow-hidden rounded-xl border bg-chat-bubble transition-colors",
-							isDragOver ? "border-primary ring-2 ring-primary/25" : "border-chat-bubble-border",
+							!isEditMode && "flex gap-1.5 md:gap-2 lg:block",
+							!isEditMode && (isMultiline ? "items-end" : "items-center"),
 						)}
-						onDragOver={(e) => {
-							if (
-								!disabled &&
-								onUploadFileRef.current &&
-								e.dataTransfer?.types?.includes("Files")
-							) {
-								e.preventDefault();
-								setIsDragOver(true);
-							}
-						}}
-						onDragLeave={(e) => {
-							if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-								setIsDragOver(false);
-							}
-						}}
-						onDrop={(e) => {
-							if (!disabled && onUploadFileRef.current && e.dataTransfer?.files?.length) {
-								e.preventDefault();
-								setIsDragOver(false);
-								enqueueFiles(e.dataTransfer.files);
-							}
-						}}
 					>
-						{isDragOver && (
-							<div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center gap-2 bg-chat-bubble/90 text-xs font-medium text-primary backdrop-blur-[1px]">
-								<Upload className="size-4" />
-								{t("chat.drop_files_here")}
-							</div>
-						)}
 						<div
+							data-composer-box="true"
 							className={cn(
-								"grid transition-[grid-template-rows,opacity] duration-200 ease-out",
-								showFormatting && !disabled
-									? "grid-rows-[1fr] opacity-100"
-									: "pointer-events-none grid-rows-[0fr] opacity-0",
+								"relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-[24px] border bg-chat-bubble transition-colors lg:rounded-xl",
+								isDragOver ? "border-primary ring-2 ring-primary/25" : "border-chat-bubble-border",
 							)}
-							aria-hidden={!showFormatting || disabled}
-						>
-							<div className="overflow-hidden">
-								<div className="flex flex-wrap items-center justify-between gap-1 px-2.5 py-1.5">
-									<div className="flex flex-wrap items-center gap-0.5">
-										<button
-											type="button"
-											onClick={() => editor?.chain().focus().toggleBold().run()}
-											className={toolbarBtnClass(Boolean(editor?.isActive("bold")))}
-											title={`${t("chat.toolbar_bold")} (⌘B)`}
-											aria-label={t("chat.toolbar_bold")}
-										>
-											<Bold className="size-3.5" />
-										</button>
-										<button
-											type="button"
-											onClick={() => editor?.chain().focus().toggleItalic().run()}
-											className={toolbarBtnClass(Boolean(editor?.isActive("italic")))}
-											title={`${t("chat.toolbar_italic")} (⌘I)`}
-											aria-label={t("chat.toolbar_italic")}
-										>
-											<Italic className="size-3.5" />
-										</button>
-										<button
-											type="button"
-											onClick={() => editor?.chain().focus().toggleUnderline().run()}
-											className={toolbarBtnClass(Boolean(editor?.isActive("underline")))}
-											title={`${t("chat.toolbar_underline")} (⌘U)`}
-											aria-label={t("chat.toolbar_underline")}
-										>
-											<Underline className="size-3.5" />
-										</button>
-										<span
-											className="mx-1.5 h-4 w-[1.5px] rounded-full bg-foreground/20"
-											aria-hidden
-										/>
-										<button
-											type="button"
-											onClick={() => editor?.chain().focus().toggleBulletList().run()}
-											className={toolbarBtnClass(Boolean(editor?.isActive("bulletList")))}
-											title={t("chat.toolbar_bullet_list")}
-											aria-label={t("chat.toolbar_bullet_list")}
-										>
-											<List className="size-3.5" />
-										</button>
-										<button
-											type="button"
-											onClick={() => editor?.chain().focus().toggleOrderedList().run()}
-											className={toolbarBtnClass(Boolean(editor?.isActive("orderedList")))}
-											title={t("chat.toolbar_ordered_list")}
-											aria-label={t("chat.toolbar_ordered_list")}
-										>
-											<ListOrdered className="size-3.5" />
-										</button>
-										<span
-											className="mx-1.5 h-4 w-[1.5px] rounded-full bg-foreground/20"
-											aria-hidden
-										/>
-										<Popover open={highlightOpen} onOpenChange={setHighlightOpen}>
-											<PopoverTrigger
-												render={
-													<button
-														type="button"
-														className={toolbarBtnClass(Boolean(editor?.isActive("highlight")))}
-														title={t("chat.toolbar_highlight")}
-														aria-label={t("chat.toolbar_highlight")}
-													>
-														<Highlighter className="size-3.5" />
-													</button>
-												}
-											/>
-											<PopoverContent
-												side="top"
-												align="center"
-												sideOffset={8}
-												className="w-auto p-2.5"
-											>
-												<button
-													type="button"
-													onClick={() => {
-														editor?.chain().focus().unsetHighlightColor().run();
-														setHighlightOpen(false);
-													}}
-													className="mb-2 w-full rounded-lg border border-border/80 px-2.5 py-1.5 text-center text-xs font-medium text-foreground transition hover:bg-muted"
-												>
-													{t("chat.toolbar_no_highlight")}
-												</button>
-												<div className="grid grid-cols-4 gap-2">
-													{HIGHLIGHT_COLORS.map((swatch) => {
-														const isSelected =
-															editor?.getAttributes("highlight").color === swatch.key;
-														return (
-															<button
-																key={swatch.key}
-																type="button"
-																onClick={() => {
-																	editor?.chain().focus().setHighlightColor(swatch.key).run();
-																	setHighlightOpen(false);
-																}}
-																title={swatch.label}
-																aria-label={swatch.label}
-																className={cn(
-																	"size-6 rounded-md border border-white/10 transition hover:scale-110",
-																	isSelected &&
-																		"ring-2 ring-primary ring-offset-1 ring-offset-popover",
-																)}
-																style={{ backgroundColor: swatch.color }}
-															/>
-														);
-													})}
-												</div>
-											</PopoverContent>
-										</Popover>
-
-										<Popover open={textColorOpen} onOpenChange={setTextColorOpen}>
-											<PopoverTrigger
-												render={
-													<button
-														type="button"
-														className={toolbarBtnClass(Boolean(editor?.isActive("textColor")))}
-														title={t("chat.toolbar_font_color")}
-														aria-label={t("chat.toolbar_font_color")}
-													>
-														<span className="flex flex-col items-center leading-none">
-															<span className="text-[11px] font-semibold leading-none">A</span>
-															<span
-																className="mt-0.5 h-[2.5px] w-3.5 rounded-full"
-																style={{
-																	backgroundColor:
-																		TEXT_COLOR_MAP[
-																			String(editor?.getAttributes("textColor").color ?? "")
-																		] ?? "currentColor",
-																}}
-															/>
-														</span>
-													</button>
-												}
-											/>
-											<PopoverContent
-												side="top"
-												align="center"
-												sideOffset={8}
-												className="w-auto p-2.5"
-											>
-												<button
-													type="button"
-													onClick={() => {
-														editor?.chain().focus().unsetTextColor().run();
-														setTextColorOpen(false);
-													}}
-													className="mb-2 w-full rounded-lg border border-border/80 px-2.5 py-1.5 text-center text-xs font-medium text-foreground transition hover:bg-muted"
-												>
-													{t("chat.toolbar_automatic")}
-												</button>
-												<div className="grid grid-cols-4 gap-2">
-													{TEXT_COLORS.map((swatch) => {
-														const isSelected =
-															editor?.getAttributes("textColor").color === swatch.key;
-														return (
-															<button
-																key={swatch.key}
-																type="button"
-																onClick={() => {
-																	editor?.chain().focus().setTextColor(swatch.key).run();
-																	setTextColorOpen(false);
-																}}
-																title={swatch.label}
-																aria-label={swatch.label}
-																className={cn(
-																	"size-6 rounded-md border border-white/10 transition hover:scale-110",
-																	isSelected &&
-																		"ring-2 ring-primary ring-offset-1 ring-offset-popover",
-																)}
-																style={{ backgroundColor: swatch.color }}
-															/>
-														);
-													})}
-												</div>
-											</PopoverContent>
-										</Popover>
-
-										<Popover open={fontSizeOpen} onOpenChange={setFontSizeOpen}>
-											<PopoverTrigger
-												render={
-													<button
-														type="button"
-														className={toolbarBtnClass(Boolean(editor?.isActive("fontSize")))}
-														title={t("chat.toolbar_font_size")}
-														aria-label={t("chat.toolbar_font_size")}
-													>
-														<span className="text-[11px] font-semibold tracking-tighter">
-															<span className="text-[9.5px]">A</span>A
-														</span>
-													</button>
-												}
-											/>
-											<PopoverContent side="top" align="center" sideOffset={8} className="w-28 p-1">
-												{(
-													[
-														{ key: "large", labelKey: "chat.font_size_large" },
-														{ key: "medium", labelKey: "chat.font_size_medium" },
-														{ key: "small", labelKey: "chat.font_size_small" },
-													] as const
-												).map((item) => {
-													const currentSize = editor?.getAttributes("fontSize").size as
-														string | undefined;
-													const active =
-														item.key === "medium" ? !currentSize : currentSize === item.key;
-													return (
-														<button
-															key={item.key}
-															type="button"
-															onClick={() => {
-																if (item.key === "medium") {
-																	editor?.chain().focus().unsetFontSize().run();
-																} else {
-																	editor?.chain().focus().setFontSize(item.key).run();
-																}
-																setFontSizeOpen(false);
-															}}
-															className={cn(
-																"flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs transition hover:bg-muted",
-																active ? "font-semibold text-primary" : "text-foreground",
-															)}
-														>
-															<span>{t(item.labelKey)}</span>
-															{active ? <Check className="size-3" /> : null}
-														</button>
-													);
-												})}
-											</PopoverContent>
-										</Popover>
-										<span
-											className="mx-1.5 h-4 w-[1.5px] rounded-full bg-foreground/20"
-											aria-hidden
-										/>
-										<button
-											type="button"
-											onClick={() => editor?.chain().focus().toggleBlockquote().run()}
-											className={toolbarBtnClass(Boolean(editor?.isActive("blockquote")))}
-											title={t("chat.toolbar_quote")}
-											aria-label={t("chat.toolbar_quote")}
-										>
-											<Quote className="size-3.5" />
-										</button>
-										<button
-											type="button"
-											onClick={insertLink}
-											className={toolbarBtnClass(Boolean(editor?.isActive("link")))}
-											title={t("chat.toolbar_link")}
-											aria-label={t("chat.toolbar_link")}
-										>
-											<Link2 className="size-3.5" />
-										</button>
-										<button
-											type="button"
-											onClick={() => editor?.chain().focus().toggleCode().run()}
-											className={toolbarBtnClass(Boolean(editor?.isActive("code")))}
-											title={t("chat.toolbar_inline_code")}
-											aria-label={t("chat.toolbar_inline_code")}
-										>
-											<Code className="size-3.5" />
-										</button>
-										<button
-											type="button"
-											onClick={() => editor?.chain().focus().toggleCodeBlock().run()}
-											className={toolbarBtnClass(Boolean(editor?.isActive("codeBlock")))}
-											title={`${t("chat.toolbar_code_block")} (⇧⌘B)`}
-											aria-label={t("chat.toolbar_code_block")}
-										>
-											<Code2 className="size-3.5" />
-										</button>
-									</div>
-
-									<button
-										type="button"
-										onClick={() => {
-											setShowFormatting(false);
-											lastSyncedReplyIdRef.current = null;
-											editor?.commands.clearContent(true);
-											setHasContent(false);
-											setHasReplyNode(false);
-											setIsMultiline(false);
-											onCancelReplyRef.current?.();
-										}}
-										className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition hover:bg-destructive/15 hover:text-destructive"
-										title={t("chat.toolbar_clear_draft")}
-										aria-label={t("chat.toolbar_clear_draft")}
-									>
-										<Trash2 className="size-3.5" />
-									</button>
-								</div>
-							</div>
-						</div>
-
-						<div
-							ref={editorContainerRef}
-							onClick={(event) => {
-								const target = event.target as HTMLElement | null;
-								const jumpEl = target?.closest("[data-reply-jump-id]") as HTMLElement | null;
-								const jumpId = jumpEl?.dataset.replyJumpId;
-								if (jumpId && !target?.closest("button")) {
-									onReplyClick?.(jumpId);
+							onDragOver={(e) => {
+								if (
+									!disabled &&
+									onUploadFileRef.current &&
+									e.dataTransfer?.types?.includes("Files")
+								) {
+									e.preventDefault();
+									setIsDragOver(true);
 								}
 							}}
-							className={cn(
-								"relative px-3 pt-1.5 transition-[padding] duration-150 ease-out",
-								isStacked ? "pb-10" : isEditMode ? "pb-1.5 pr-[196px]" : "pb-1.5 pr-[164px]",
-							)}
+							onDragLeave={(e) => {
+								if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+									setIsDragOver(false);
+								}
+							}}
+							onDrop={(e) => {
+								if (!disabled && onUploadFileRef.current && e.dataTransfer?.files?.length) {
+									e.preventDefault();
+									setIsDragOver(false);
+									enqueueFiles(e.dataTransfer.files);
+								}
+							}}
 						>
+							{isDragOver && (
+								<div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center gap-2 bg-chat-bubble/90 text-xs font-medium text-primary backdrop-blur-[1px]">
+									<Upload className="size-4" />
+									{t("chat.drop_files_here")}
+								</div>
+							)}
 							<div
-								style={{
-									minHeight: showFormatting ? `${MIN_FORMAT_EDITOR_PX}px` : undefined,
-									maxHeight: showFormatting
-										? `${MAX_FORMAT_EDITOR_PX}px`
-										: `${MAX_MULTILINE_EDITOR_PX}px`,
-								}}
-								className="thin-scroll overflow-y-auto transition-[min-height,max-height] duration-150 ease-out"
+								className={cn(
+									"hidden transition-[grid-template-rows,opacity] duration-200 ease-out lg:grid",
+									showFormatting && !disabled
+										? "grid-rows-[1fr] opacity-100"
+										: "pointer-events-none grid-rows-[0fr] opacity-0",
+								)}
+								aria-hidden={!showFormatting || disabled}
 							>
-								<EditorContent editor={editor} />
-							</div>
-
-							<div className="absolute bottom-1.5 right-3 flex items-center justify-end">
-								<button
-									type="button"
-									disabled={disabled}
-									onClick={() => setShowFormatting((prev) => !prev)}
-									className={cn(
-										"flex size-8 shrink-0 items-center justify-center rounded-md transition-colors disabled:opacity-50",
-										showFormatting
-											? "bg-sidebar-accent text-sidebar-foreground"
-											: "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground",
-									)}
-									aria-label={t("chat.formatting")}
-									aria-pressed={showFormatting}
-								>
-									<FormatComposeIcon className="size-[18px]" />
-								</button>
-
-								{!disabled ? (
-									<ExpressionPickerPopover
-										trigger={
+								<div className="overflow-hidden">
+									<div className="flex items-center justify-between gap-1 overflow-x-auto px-2.5 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-wrap lg:overflow-visible">
+										<div className="flex shrink-0 items-center gap-0.5 lg:flex-wrap">
 											<button
 												type="button"
-												className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground data-[popup-open]:bg-sidebar-accent data-[popup-open]:text-sidebar-foreground"
-												aria-label={t("chat.emoji")}
+												onClick={() => editor?.chain().focus().toggleBold().run()}
+												className={toolbarBtnClass(Boolean(editor?.isActive("bold")))}
+												title={`${t("chat.toolbar_bold")} (⌘B)`}
+												aria-label={t("chat.toolbar_bold")}
 											>
-												<Smile className="size-[18px]" strokeWidth={1.75} />
+												<Bold className="size-3.5" />
 											</button>
-										}
-										onSelect={handleSelectExpression}
-									/>
-								) : (
-									<button
-										type="button"
-										disabled
-										className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-50"
-										aria-label={t("chat.emoji")}
-									>
-										<Smile className="size-[18px]" strokeWidth={1.75} />
-									</button>
-								)}
+											<button
+												type="button"
+												onClick={() => editor?.chain().focus().toggleItalic().run()}
+												className={toolbarBtnClass(Boolean(editor?.isActive("italic")))}
+												title={`${t("chat.toolbar_italic")} (⌘I)`}
+												aria-label={t("chat.toolbar_italic")}
+											>
+												<Italic className="size-3.5" />
+											</button>
+											<button
+												type="button"
+												onClick={() => editor?.chain().focus().toggleUnderline().run()}
+												className={toolbarBtnClass(Boolean(editor?.isActive("underline")))}
+												title={`${t("chat.toolbar_underline")} (⌘U)`}
+												aria-label={t("chat.toolbar_underline")}
+											>
+												<Underline className="size-3.5" />
+											</button>
+											<span
+												className="mx-1.5 h-4 w-[1.5px] rounded-full bg-foreground/20"
+												aria-hidden
+											/>
+											<button
+												type="button"
+												onClick={() => editor?.chain().focus().toggleBulletList().run()}
+												className={toolbarBtnClass(Boolean(editor?.isActive("bulletList")))}
+												title={t("chat.toolbar_bullet_list")}
+												aria-label={t("chat.toolbar_bullet_list")}
+											>
+												<List className="size-3.5" />
+											</button>
+											<button
+												type="button"
+												onClick={() => editor?.chain().focus().toggleOrderedList().run()}
+												className={toolbarBtnClass(Boolean(editor?.isActive("orderedList")))}
+												title={t("chat.toolbar_ordered_list")}
+												aria-label={t("chat.toolbar_ordered_list")}
+											>
+												<ListOrdered className="size-3.5" />
+											</button>
+											<span
+												className="mx-1.5 h-4 w-[1.5px] rounded-full bg-foreground/20"
+												aria-hidden
+											/>
+											<Popover open={highlightOpen} onOpenChange={setHighlightOpen}>
+												<PopoverTrigger
+													render={
+														<button
+															type="button"
+															className={toolbarBtnClass(Boolean(editor?.isActive("highlight")))}
+															title={t("chat.toolbar_highlight")}
+															aria-label={t("chat.toolbar_highlight")}
+														>
+															<Highlighter className="size-3.5" />
+														</button>
+													}
+												/>
+												<PopoverContent
+													side="top"
+													align="center"
+													sideOffset={8}
+													className="w-auto p-2.5"
+												>
+													<button
+														type="button"
+														onClick={() => {
+															editor?.chain().focus().unsetHighlightColor().run();
+															setHighlightOpen(false);
+														}}
+														className="mb-2 w-full rounded-lg border border-border/80 px-2.5 py-1.5 text-center text-xs font-medium text-foreground transition hover:bg-muted"
+													>
+														{t("chat.toolbar_no_highlight")}
+													</button>
+													<div className="grid grid-cols-4 gap-2">
+														{HIGHLIGHT_COLORS.map((swatch) => {
+															const isSelected =
+																editor?.getAttributes("highlight").color === swatch.key;
+															return (
+																<button
+																	key={swatch.key}
+																	type="button"
+																	onClick={() => {
+																		editor?.chain().focus().setHighlightColor(swatch.key).run();
+																		setHighlightOpen(false);
+																	}}
+																	title={swatch.label}
+																	aria-label={swatch.label}
+																	className={cn(
+																		"size-6 rounded-md border border-white/10 transition hover:scale-110",
+																		isSelected &&
+																			"ring-2 ring-primary ring-offset-1 ring-offset-popover",
+																	)}
+																	style={{ backgroundColor: swatch.color }}
+																/>
+															);
+														})}
+													</div>
+												</PopoverContent>
+											</Popover>
 
-								<input
-									ref={fileInputRef}
-									type="file"
-									multiple
-									className="hidden"
-									onChange={(e) => {
-										if (e.target.files && e.target.files.length > 0) {
-											enqueueFiles(e.target.files);
-										}
-										e.target.value = "";
-									}}
-								/>
-								<button
-									type="button"
-									disabled={disabled || !onUploadFile}
-									onClick={() => fileInputRef.current?.click()}
-									className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground disabled:opacity-50"
-									aria-label={t("chat.attach")}
-									title={t("chat.attach")}
-								>
-									<Paperclip className="size-[18px]" strokeWidth={1.75} />
-								</button>
+											<Popover open={textColorOpen} onOpenChange={setTextColorOpen}>
+												<PopoverTrigger
+													render={
+														<button
+															type="button"
+															className={toolbarBtnClass(Boolean(editor?.isActive("textColor")))}
+															title={t("chat.toolbar_font_color")}
+															aria-label={t("chat.toolbar_font_color")}
+														>
+															<span className="flex flex-col items-center leading-none">
+																<span className="text-[11px] font-semibold leading-none">A</span>
+																<span
+																	className="mt-0.5 h-[2.5px] w-3.5 rounded-full"
+																	style={{
+																		backgroundColor:
+																			TEXT_COLOR_MAP[
+																				String(editor?.getAttributes("textColor").color ?? "")
+																			] ?? "currentColor",
+																	}}
+																/>
+															</span>
+														</button>
+													}
+												/>
+												<PopoverContent
+													side="top"
+													align="center"
+													sideOffset={8}
+													className="w-auto p-2.5"
+												>
+													<button
+														type="button"
+														onClick={() => {
+															editor?.chain().focus().unsetTextColor().run();
+															setTextColorOpen(false);
+														}}
+														className="mb-2 w-full rounded-lg border border-border/80 px-2.5 py-1.5 text-center text-xs font-medium text-foreground transition hover:bg-muted"
+													>
+														{t("chat.toolbar_automatic")}
+													</button>
+													<div className="grid grid-cols-4 gap-2">
+														{TEXT_COLORS.map((swatch) => {
+															const isSelected =
+																editor?.getAttributes("textColor").color === swatch.key;
+															return (
+																<button
+																	key={swatch.key}
+																	type="button"
+																	onClick={() => {
+																		editor?.chain().focus().setTextColor(swatch.key).run();
+																		setTextColorOpen(false);
+																	}}
+																	title={swatch.label}
+																	aria-label={swatch.label}
+																	className={cn(
+																		"size-6 rounded-md border border-white/10 transition hover:scale-110",
+																		isSelected &&
+																			"ring-2 ring-primary ring-offset-1 ring-offset-popover",
+																	)}
+																	style={{ backgroundColor: swatch.color }}
+																/>
+															);
+														})}
+													</div>
+												</PopoverContent>
+											</Popover>
 
-								<span className="mx-1.5 h-6 w-px shrink-0 bg-chat-bubble-border" aria-hidden />
-								{isEditMode ? (
-									<>
+											<Popover open={fontSizeOpen} onOpenChange={setFontSizeOpen}>
+												<PopoverTrigger
+													render={
+														<button
+															type="button"
+															className={toolbarBtnClass(Boolean(editor?.isActive("fontSize")))}
+															title={t("chat.toolbar_font_size")}
+															aria-label={t("chat.toolbar_font_size")}
+														>
+															<span className="text-[11px] font-semibold tracking-tighter">
+																<span className="text-[9.5px]">A</span>A
+															</span>
+														</button>
+													}
+												/>
+												<PopoverContent
+													side="top"
+													align="center"
+													sideOffset={8}
+													className="w-28 p-1"
+												>
+													{(
+														[
+															{ key: "large", labelKey: "chat.font_size_large" },
+															{ key: "medium", labelKey: "chat.font_size_medium" },
+															{ key: "small", labelKey: "chat.font_size_small" },
+														] as const
+													).map((item) => {
+														const currentSize = editor?.getAttributes("fontSize").size as
+															string | undefined;
+														const active =
+															item.key === "medium" ? !currentSize : currentSize === item.key;
+														return (
+															<button
+																key={item.key}
+																type="button"
+																onClick={() => {
+																	if (item.key === "medium") {
+																		editor?.chain().focus().unsetFontSize().run();
+																	} else {
+																		editor?.chain().focus().setFontSize(item.key).run();
+																	}
+																	setFontSizeOpen(false);
+																}}
+																className={cn(
+																	"flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs transition hover:bg-muted",
+																	active ? "font-semibold text-primary" : "text-foreground",
+																)}
+															>
+																<span>{t(item.labelKey)}</span>
+																{active ? <Check className="size-3" /> : null}
+															</button>
+														);
+													})}
+												</PopoverContent>
+											</Popover>
+											<span
+												className="mx-1.5 h-4 w-[1.5px] rounded-full bg-foreground/20"
+												aria-hidden
+											/>
+											<button
+												type="button"
+												onClick={() => editor?.chain().focus().toggleBlockquote().run()}
+												className={toolbarBtnClass(Boolean(editor?.isActive("blockquote")))}
+												title={t("chat.toolbar_quote")}
+												aria-label={t("chat.toolbar_quote")}
+											>
+												<Quote className="size-3.5" />
+											</button>
+											<button
+												type="button"
+												onClick={insertLink}
+												className={toolbarBtnClass(Boolean(editor?.isActive("link")))}
+												title={t("chat.toolbar_link")}
+												aria-label={t("chat.toolbar_link")}
+											>
+												<Link2 className="size-3.5" />
+											</button>
+											<button
+												type="button"
+												onClick={() => editor?.chain().focus().toggleCode().run()}
+												className={toolbarBtnClass(Boolean(editor?.isActive("code")))}
+												title={t("chat.toolbar_inline_code")}
+												aria-label={t("chat.toolbar_inline_code")}
+											>
+												<Code className="size-3.5" />
+											</button>
+											<button
+												type="button"
+												onClick={() => editor?.chain().focus().toggleCodeBlock().run()}
+												className={toolbarBtnClass(Boolean(editor?.isActive("codeBlock")))}
+												title={`${t("chat.toolbar_code_block")} (⇧⌘B)`}
+												aria-label={t("chat.toolbar_code_block")}
+											>
+												<Code2 className="size-3.5" />
+											</button>
+										</div>
+
 										<button
 											type="button"
-											onClick={onCancel}
-											className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
-											aria-label={t("chat.cancel_edit")}
-											title={t("chat.cancel_edit")}
+											onClick={() => {
+												setShowFormatting(false);
+												lastSyncedReplyIdRef.current = null;
+												editor?.commands.clearContent(true);
+												setHasContent(false);
+												setHasReplyNode(false);
+												setIsMultiline(false);
+												onCancelReplyRef.current?.();
+											}}
+											className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition hover:bg-destructive/15 hover:text-destructive"
+											title={t("chat.toolbar_clear_draft")}
+											aria-label={t("chat.toolbar_clear_draft")}
 										>
-											<X className="size-[18px]" strokeWidth={1.75} />
+											<Trash2 className="size-3.5" />
 										</button>
+									</div>
+								</div>
+							</div>
+
+							<div
+								ref={editorContainerRef}
+								onClick={(event) => {
+									const target = event.target as HTMLElement | null;
+									const jumpEl = target?.closest("[data-reply-jump-id]") as HTMLElement | null;
+									const jumpId = jumpEl?.dataset.replyJumpId;
+									if (jumpId && !target?.closest("button")) {
+										onReplyClick?.(jumpId);
+									}
+								}}
+								className={cn(
+									"relative flex min-h-[46px] gap-0.5 px-1.5 py-1 transition-[padding] duration-150 ease-out md:min-h-[48px] md:px-2 lg:block lg:min-h-0 lg:px-3 lg:pt-1.5",
+									isMultiline ? "items-end" : "items-center",
+									isStacked
+										? "lg:pb-10"
+										: isEditMode
+											? "lg:pb-1.5 lg:pr-[196px]"
+											: "lg:pb-1.5 lg:pr-[164px]",
+								)}
+							>
+								<div
+									style={{
+										minHeight: showFormatting ? `${MIN_FORMAT_EDITOR_PX}px` : undefined,
+										maxHeight: showFormatting
+											? `${MAX_FORMAT_EDITOR_PX}px`
+											: `${MAX_MULTILINE_EDITOR_PX}px`,
+									}}
+									className="thin-scroll order-2 min-w-0 flex-1 overflow-y-auto px-1 transition-[min-height,max-height] duration-150 ease-out lg:order-none lg:px-0 [&_.tiptap]:min-w-0 [&_.tiptap]:break-words"
+								>
+									<EditorContent editor={editor} />
+								</div>
+
+								<div className="contents lg:absolute lg:bottom-1.5 lg:right-3 lg:flex lg:items-center lg:justify-end">
+									<button
+										type="button"
+										disabled={disabled}
+										onClick={() => setShowFormatting((prev) => !prev)}
+										className={cn(
+											"hidden size-8 shrink-0 items-center justify-center rounded-md transition-colors disabled:opacity-50 lg:flex",
+											showFormatting
+												? "bg-sidebar-accent text-sidebar-foreground"
+												: "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground",
+										)}
+										aria-label={t("chat.formatting")}
+										aria-pressed={showFormatting}
+									>
+										<FormatComposeIcon className="size-[18px]" />
+									</button>
+
+									<button
+										type="button"
+										disabled={disabled}
+										className="order-1 flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground active:scale-95 disabled:opacity-50 md:size-10 lg:hidden"
+										aria-label={t("chat.more_actions", "More")}
+									>
+										<Plus className="size-[21px] md:size-[22px]" strokeWidth={2} />
+									</button>
+
+									{!disabled ? (
+										<ExpressionPickerPopover
+											trigger={
+												<button
+													type="button"
+													className="order-3 flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground data-[popup-open]:bg-sidebar-accent data-[popup-open]:text-sidebar-foreground md:size-10 lg:order-none lg:size-8 lg:rounded-md"
+													aria-label={t("chat.emoji")}
+												>
+													<Smile
+														className="size-[21px] md:size-[22px] lg:size-[18px]"
+														strokeWidth={1.75}
+													/>
+												</button>
+											}
+											onSelect={handleSelectExpression}
+										/>
+									) : (
+										<button
+											type="button"
+											disabled
+											className="order-3 flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground opacity-50 md:size-10 lg:order-none lg:size-8 lg:rounded-md"
+											aria-label={t("chat.emoji")}
+										>
+											<Smile
+												className="size-[21px] md:size-[22px] lg:size-[18px]"
+												strokeWidth={1.75}
+											/>
+										</button>
+									)}
+
+									<input
+										ref={fileInputRef}
+										type="file"
+										multiple
+										className="hidden"
+										onChange={(e) => {
+											if (e.target.files && e.target.files.length > 0) {
+												enqueueFiles(e.target.files);
+											}
+											e.target.value = "";
+										}}
+									/>
+									<button
+										type="button"
+										disabled={disabled || !onUploadFile}
+										onClick={() => fileInputRef.current?.click()}
+										className="hidden size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground disabled:opacity-50 lg:flex"
+										aria-label={t("chat.attach")}
+										title={t("chat.attach")}
+									>
+										<Paperclip className="size-[18px]" strokeWidth={1.75} />
+									</button>
+
+									<input
+										ref={cameraInputRef}
+										type="file"
+										accept="image/*"
+										capture="environment"
+										className="hidden"
+										onChange={(e) => {
+											if (e.target.files && e.target.files.length > 0) {
+												enqueueFiles(e.target.files);
+											}
+											e.target.value = "";
+										}}
+									/>
+									<button
+										type="button"
+										disabled={disabled || !onUploadFile}
+										onClick={() => cameraInputRef.current?.click()}
+										className="order-3 flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground disabled:opacity-50 md:size-10 lg:hidden"
+										aria-label={t("chat.camera", "Camera")}
+										title={t("chat.camera", "Camera")}
+									>
+										<Camera className="size-[21px] md:size-[22px]" strokeWidth={1.75} />
+									</button>
+
+									<span
+										className="mx-1.5 hidden h-6 w-px shrink-0 bg-chat-bubble-border lg:block"
+										aria-hidden
+									/>
+									{isEditMode ? (
+										<>
+											<button
+												type="button"
+												onClick={onCancel}
+												className="order-4 flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground md:size-9 lg:order-none lg:size-8 lg:rounded-md"
+												aria-label={t("chat.cancel_edit")}
+												title={t("chat.cancel_edit")}
+											>
+												<X className="size-[18px]" strokeWidth={1.75} />
+											</button>
+											<button
+												type="button"
+												disabled={!canSend}
+												onClick={submit}
+												className="order-4 flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground disabled:opacity-40 md:size-9 lg:order-none lg:size-8 lg:rounded-md"
+												aria-label={t("chat.save_edit")}
+												title={t("chat.save_edit")}
+											>
+												<Check className="size-[18px]" strokeWidth={1.75} />
+											</button>
+										</>
+									) : (
 										<button
 											type="button"
 											disabled={!canSend}
 											onClick={submit}
-											className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground disabled:opacity-40"
-											aria-label={t("chat.save_edit")}
-											title={t("chat.save_edit")}
+											className="hidden size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground disabled:opacity-40 lg:flex"
+											aria-label={t("chat.send")}
+											title={submitDisabled ? t("chat.send_soon") : undefined}
 										>
-											<Check className="size-[18px]" strokeWidth={1.75} />
+											<Send className="size-[18px]" strokeWidth={1.75} />
 										</button>
-									</>
-								) : (
-									<button
-										type="button"
-										disabled={!canSend}
-										onClick={submit}
-										className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
-										aria-label={t("chat.send")}
-										title={submitDisabled ? t("chat.send_soon") : undefined}
-									>
-										<Send className="size-[18px]" strokeWidth={1.75} />
-									</button>
-								)}
+									)}
+								</div>
 							</div>
 						</div>
+
+						{!isEditMode ? (
+							<button
+								type="button"
+								disabled={canSend ? false : disabled}
+								onMouseDown={canSend ? (e) => e.preventDefault() : undefined}
+								onClick={canSend ? submit : undefined}
+								className="flex size-[46px] shrink-0 items-center justify-center rounded-full bg-primary leading-none text-primary-foreground shadow-sm transition-transform hover:brightness-110 active:scale-95 disabled:opacity-40 md:size-12 lg:hidden"
+								aria-label={canSend ? t("chat.send") : t("chat.voice_message", "Voice message")}
+								title={canSend && submitDisabled ? t("chat.send_soon") : undefined}
+							>
+								{canSend ? (
+									<SendHorizontal className="size-5 md:size-[21px]" strokeWidth={2} />
+								) : (
+									<Mic className="size-[21px] md:size-[22px]" strokeWidth={1.9} />
+								)}
+							</button>
+						) : null}
 					</div>
 
 					<div className="mt-1 flex items-center justify-between gap-2 px-1 text-[11px] text-muted-foreground">
@@ -1121,7 +1206,7 @@ export function ChatComposer({
 							<span />
 						)}
 						{!disabled ? (
-							<p className="select-none">
+							<p className="hidden select-none lg:block">
 								<span className="font-medium text-primary">
 									{showFormatting ? "Enter" : "Shift+Enter"}
 								</span>{" "}
