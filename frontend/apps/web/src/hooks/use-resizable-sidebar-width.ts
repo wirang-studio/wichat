@@ -10,8 +10,13 @@ function clampWidth(n: number, minWidth: number) {
 	return Math.min(CHANNEL_SIDEBAR_MAX_WIDTH, Math.max(minWidth, n));
 }
 
-export function useResizableSidebarWidth(enabled: boolean, minWidth = CHANNEL_SIDEBAR_MIN_WIDTH) {
-	const [width, setWidth] = useState(() => clampWidth(CHANNEL_SIDEBAR_MIN_WIDTH, minWidth));
+export function useResizableSidebarWidth(
+	enabled: boolean,
+	minWidth = CHANNEL_SIDEBAR_MIN_WIDTH,
+	storageKey = STORAGE_KEY,
+	initialWidth = CHANNEL_SIDEBAR_MIN_WIDTH,
+) {
+	const [width, setWidth] = useState(() => clampWidth(initialWidth, minWidth));
 	const widthRef = useRef(width);
 	const minWidthRef = useRef(minWidth);
 
@@ -25,7 +30,7 @@ export function useResizableSidebarWidth(enabled: boolean, minWidth = CHANNEL_SI
 
 	useEffect(() => {
 		if (!enabled) return;
-		const raw = localStorage.getItem(STORAGE_KEY);
+		const raw = localStorage.getItem(storageKey);
 		if (!raw) return;
 		const parsed = Number.parseInt(raw, 10);
 		if (!Number.isNaN(parsed)) {
@@ -33,7 +38,7 @@ export function useResizableSidebarWidth(enabled: boolean, minWidth = CHANNEL_SI
 			setWidth(next);
 			widthRef.current = next;
 		}
-	}, [enabled]);
+	}, [enabled, storageKey]);
 
 	const onResizePointerDown = useCallback(
 		(event: React.PointerEvent<HTMLDivElement>) => {
@@ -53,7 +58,7 @@ export function useResizableSidebarWidth(enabled: boolean, minWidth = CHANNEL_SI
 				document.removeEventListener("pointerup", onUp);
 				document.body.style.cursor = "";
 				document.body.style.userSelect = "";
-				localStorage.setItem(STORAGE_KEY, String(widthRef.current));
+				localStorage.setItem(storageKey, String(widthRef.current));
 			};
 
 			document.body.style.cursor = "col-resize";
@@ -61,7 +66,7 @@ export function useResizableSidebarWidth(enabled: boolean, minWidth = CHANNEL_SI
 			document.addEventListener("pointermove", onMove);
 			document.addEventListener("pointerup", onUp);
 		},
-		[enabled],
+		[enabled, storageKey],
 	);
 
 	return { width: clampWidth(width, minWidth), onResizePointerDown };

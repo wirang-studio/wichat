@@ -95,8 +95,19 @@ export function ShellChromeProvider({
 				setMobilePaneState({ groupId, pane: "sidebar" });
 			}
 		};
+		const handlePopState = () => {
+			if (!mql.matches) {
+				return;
+			}
+			const isMentionsView = window.location.pathname.endsWith("/view/mentions");
+			setMobilePaneState({ groupId, pane: isMentionsView ? "detail" : "sidebar" });
+		};
 		mql.addEventListener("change", handleChange);
-		return () => mql.removeEventListener("change", handleChange);
+		window.addEventListener("popstate", handlePopState);
+		return () => {
+			mql.removeEventListener("change", handleChange);
+			window.removeEventListener("popstate", handlePopState);
+		};
 	}, [groupId]);
 
 	const value = useMemo(
@@ -130,4 +141,8 @@ export function useShellChrome() {
 		throw new Error("useShellChrome must be used within ShellChromeProvider");
 	}
 	return ctx;
+}
+
+export function useOptionalShellChrome() {
+	return useContext(ShellChromeContext);
 }

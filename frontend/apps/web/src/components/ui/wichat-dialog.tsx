@@ -1,7 +1,16 @@
 "use client";
 
 import { X } from "lucide-react";
-import { Children, type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
+import {
+	Children,
+	type ReactNode,
+	type TouchEvent,
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { authCardInsetXClass, groupOnboardingCardShellClass } from "@/lib/form-field-styles";
@@ -13,7 +22,10 @@ export const wichatDialogTitleClass =
 export const wichatDialogSubtitleClass = "text-sm leading-relaxed text-muted-foreground";
 
 const wichatDialogCloseButtonClass =
-	"absolute top-3 right-3 z-20 flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground sm:top-4 sm:right-4";
+	"absolute top-3.5 right-3.5 z-20 flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground md:top-4 md:right-4";
+
+const SHEET_DISMISS_THRESHOLD_PX = 84;
+const SHEET_EXIT_DURATION_MS = 180;
 
 const shellStepMotionClass =
 	"duration-[var(--shell-rail-motion-duration)] ease-[var(--shell-rail-motion-ease)] motion-reduce:transition-none";
@@ -28,6 +40,8 @@ type WiChatDialogProps = {
 	className?: string;
 	/** Stack above group settings overlay (`z-[60]`). */
 	elevated?: boolean;
+	/** Render as a full-screen sheet on mobile (`< md`) instead of a bottom sheet. */
+	mobileFullScreen?: boolean;
 };
 
 export function WiChatDialog({
@@ -38,42 +52,141 @@ export function WiChatDialog({
 	children,
 	className,
 	elevated,
+	mobileFullScreen = false,
 }: WiChatDialogProps) {
 	const { t } = useTranslation();
 	const label = closeLabel ?? t("dialog.close");
+	const [dragY, setDragY] = useState(0);
+	const [isClosing, setIsClosing] = useState(false);
+	const dragStartRef = useRef<{ y: number; time: number } | null>(null);
+	const closeTimerRef = useRef<number | null>(null);
+
+	const closeDialog = useCallback(() => {
+		if (isClosing) return;
+		const isMobile =
+			typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches;
+		if (!isMobile) {
+			setDragY(0);
+			dragStartRef.current = null;
+			onOpenChange(false);
+			return;
+		}
+		setIsClosing(true);
+		closeTimerRef.current = window.setTimeout(() => {
+			closeTimerRef.current = null;
+			setIsClosing(false);
+			setDragY(0);
+			dragStartRef.current = null;
+			onOpenChange(false);
+		}, SHEET_EXIT_DURATION_MS);
+	}, [isClosing, onOpenChange]);
+
+	useEffect(() => {
+		return () => {
+			if (closeTimerRef.current !== null) {
+				window.clearTimeout(closeTimerRef.current);
+			}
+		};
+	}, []);
+
+	useEffect(() => {
+		if (!open) {
+			return;
+		}
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape") {
+				closeDialog();
+			}
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [open, closeDialog]);
 
 	if (!open) {
 		return null;
 	}
 
+	const handleHandleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+		if (event.touches.length !== 1) return;
+		dragStartRef.current = { y: event.touches[0].clientY, time: Date.now() };
+	};
+
+	const handleHandleTouchMove = (event: TouchEvent<HTMLDivElement>) => {
+		const start = dragStartRef.current;
+		if (!start || event.touches.length !== 1) return;
+		const dy = Math.max(0, event.touches[0].clientY - start.y);
+		setDragY(dy);
+	};
+
+	const handleHandleTouchEnd = () => {
+		const start = dragStartRef.current;
+		dragStartRef.current = null;
+		if (!start) return;
+		const elapsed = Math.max(1, Date.now() - start.time);
+		const velocity = dragY / elapsed;
+		if (dragY >= SHEET_DISMISS_THRESHOLD_PX || (dragY > 24 && velocity > 0.45)) {
+			closeDialog();
+			return;
+		}
+		setDragY(0);
+	};
+
 	return (
 		<div
 			className={cn(
-				"fixed inset-0 flex items-center justify-center p-4 sm:p-6",
+				"fixed inset-0 flex items-end justify-center p-0 md:items-center md:p-6",
 				elevated ? "z-[70]" : "z-50",
 			)}
 		>
 			<button
 				type="button"
-				className="absolute inset-0 bg-black/50"
+				className={cn(
+					"absolute inset-0 bg-black/50 transition-opacity duration-[180ms] ease-out animate-[wichat-backdrop-in_180ms_ease-out] motion-reduce:animate-none motion-reduce:transition-none",
+					isClosing && "opacity-0",
+				)}
 				aria-label={label}
-				onClick={() => onOpenChange(false)}
+				onClick={closeDialog}
 			/>
 			<div
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby={titleId}
+				style={
+					!isClosing && dragY > 0
+						? { transform: `translate3d(0, ${dragY}px, 0)`, transition: "none" }
+						: undefined
+				}
 				className={cn(
 					groupOnboardingCardShellClass,
-					"relative z-10 flex h-auto min-h-0 w-full max-h-[90dvh] flex-col overflow-hidden",
+					"relative z-10 flex w-full max-w-none flex-col overflow-hidden transform-gpu will-change-transform transition-transform duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none motion-reduce:transition-none md:h-auto md:min-h-0 md:max-h-[90dvh] md:max-w-lg md:rounded-2xl md:border md:py-7 md:will-change-auto md:animate-none md:transition-none",
+					mobileFullScreen
+						? "h-[100dvh] max-h-[100dvh] rounded-none border-0 pt-[calc(3.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
+						: "h-auto min-h-0 max-h-[90dvh] rounded-t-2xl rounded-b-none border-x-0 border-b-0 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))]",
+					isClosing
+						? "translate-y-full animate-none"
+						: "animate-[wichat-sheet-in_220ms_cubic-bezier(0.22,1,0.36,1)]",
 					className,
 				)}
 			>
+				{!mobileFullScreen ? (
+					<div
+						onTouchStart={handleHandleTouchStart}
+						onTouchMove={handleHandleTouchMove}
+						onTouchEnd={handleHandleTouchEnd}
+						className="flex w-full shrink-0 touch-none items-center justify-center pt-1 pb-2.5 md:hidden"
+					>
+						<span className="h-1 w-9 rounded-full bg-muted-foreground/30" aria-hidden />
+					</div>
+				) : null}
 				<button
 					type="button"
-					className={wichatDialogCloseButtonClass}
+					className={cn(
+						wichatDialogCloseButtonClass,
+						mobileFullScreen &&
+							"top-[calc(1rem+env(safe-area-inset-top))] right-4 md:top-4 md:right-4",
+					)}
 					aria-label={label}
-					onClick={() => onOpenChange(false)}
+					onClick={closeDialog}
 				>
 					<X className="size-5" strokeWidth={2} aria-hidden />
 				</button>
@@ -87,6 +200,7 @@ type WiChatDialogStepCarouselProps = {
 	activeIndex: number;
 	children: ReactNode;
 	className?: string;
+	fullHeightOnMobile?: boolean;
 };
 
 /** Horizontal slide only; height = active step (instant snap, no animation) so the card re-centers in the viewport. */
@@ -94,6 +208,7 @@ export function WiChatDialogStepCarousel({
 	activeIndex,
 	children,
 	className,
+	fullHeightOnMobile = false,
 }: WiChatDialogStepCarouselProps) {
 	const panels = Children.toArray(children);
 	const count = panels.length;
@@ -101,6 +216,7 @@ export function WiChatDialogStepCarousel({
 	const trackWidthPercent = count * 100;
 	const panelWidthPercent = count === 0 ? 100 : 100 / count;
 	const translatePercent = safeIndex * panelWidthPercent;
+
 	const carouselRef = useRef<HTMLDivElement | null>(null);
 	const panelRefs = useRef<(HTMLDivElement | null)[]>([]);
 	const [sizeState, setSizeState] = useState<{
@@ -158,11 +274,19 @@ export function WiChatDialogStepCarousel({
 	return (
 		<div
 			ref={carouselRef}
-			className={cn("min-h-0 w-full shrink overflow-hidden", className)}
+			className={cn(
+				"min-h-0 w-full shrink overflow-hidden",
+				fullHeightOnMobile && "max-md:!h-auto max-md:flex-1",
+				className,
+			)}
 			style={sizeState.height === undefined ? undefined : { height: sizeState.height }}
 		>
 			<div
-				className={cn("flex items-start transition-transform", shellStepMotionClass)}
+				className={cn(
+					"flex items-start transition-transform",
+					shellStepMotionClass,
+					fullHeightOnMobile && "max-md:h-full max-md:items-stretch",
+				)}
 				style={{
 					width: `${trackWidthPercent}%`,
 					transform: `translateX(-${translatePercent}%)`,
@@ -174,7 +298,10 @@ export function WiChatDialogStepCarousel({
 						ref={(node) => {
 							panelRefs.current[index] = node;
 						}}
-						className="flex min-w-0 shrink-0 flex-col"
+						className={cn(
+							"flex min-w-0 shrink-0 flex-col",
+							fullHeightOnMobile && "max-md:h-full max-md:!max-h-none",
+						)}
 						style={{
 							width: `${panelWidthPercent}%`,
 							...(sizeState.maxHeight === undefined ? {} : { maxHeight: sizeState.maxHeight }),

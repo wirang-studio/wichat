@@ -167,6 +167,7 @@ type UserAvatarProps = {
 	status?: UserPresenceStatus | "offline";
 	ringClassName?: string;
 	statusRingClassName?: string;
+	dotPx?: number;
 	className?: string;
 	imgClassName?: string;
 };
@@ -272,11 +273,22 @@ export const UserAvatar = memo(function UserAvatar({
 	status,
 	ringClassName,
 	statusRingClassName = "ring-card",
+	dotPx: dotPxOverride,
 	className,
 	imgClassName,
 }: UserAvatarProps) {
 	const styles = SIZE_STYLES[size];
 	const presence = presenceIndicatorLayout(styles.px);
+	const resolvedDotPx = dotPxOverride ?? presence.dotPx;
+	const resolvedDotStyle: CSSProperties =
+		dotPxOverride !== undefined
+			? {
+					...presence.style,
+					width: dotPxOverride,
+					height: dotPxOverride,
+					right: dotPxOverride * PRESENCE_CORNER_OFFSET_RIGHT,
+				}
+			: presence.style;
 	const raw = (src ?? "").trim();
 	const resolvedSrc = raw ? resolvePublicObjectUrl(raw) : "";
 
@@ -294,9 +306,9 @@ export const UserAvatar = memo(function UserAvatar({
 			{status ? (
 				<UserProfileIndicator
 					status={status}
-					dotPx={presence.dotPx}
+					dotPx={resolvedDotPx}
 					cutoutRingClassName={statusRingClassName}
-					style={presence.style}
+					style={resolvedDotStyle}
 					className="absolute z-10"
 				/>
 			) : null}

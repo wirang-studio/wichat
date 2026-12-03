@@ -39,6 +39,7 @@ type MessageRowProps = {
 	children: ReactNode;
 	reactions?: ReactNode;
 	showMentionIndicator?: boolean;
+	isDm?: boolean;
 };
 
 export const MessageRow = memo(function MessageRow({
@@ -68,6 +69,7 @@ export const MessageRow = memo(function MessageRow({
 	children,
 	reactions,
 	showMentionIndicator = false,
+	isDm = false,
 }: MessageRowProps) {
 	const { t } = useTranslation();
 
@@ -118,7 +120,7 @@ export const MessageRow = memo(function MessageRow({
 
 	const mentionBadge = showMentionIndicator ? (
 		<span
-			className="absolute right-0 top-1/2 z-[1] flex size-6 -translate-y-1/2 translate-x-[calc(100%+6px)] items-center justify-center"
+			className="absolute right-0 top-1/2 z-[1] hidden size-6 -translate-y-1/2 translate-x-[calc(100%+6px)] items-center justify-center md:flex"
 			aria-hidden
 		>
 			<AtSign className="size-4 text-chat-mention-self" strokeWidth={2.25} />
@@ -179,43 +181,52 @@ export const MessageRow = memo(function MessageRow({
 			className={cn("group relative flex gap-2.5", compact ? "mt-1.5" : "mt-4")}
 		>
 			{compact ? (
-				<div className="w-8 shrink-0" aria-hidden />
+				<div className={cn("w-8 shrink-0", isDm && "hidden md:block")} aria-hidden />
 			) : onAuthorClick ? (
 				<button
 					type="button"
 					onClick={onAuthorClick}
 					aria-label={authorDisplayName}
-					className="mt-0.5 inline-flex h-fit shrink-0 cursor-pointer rounded-full transition-opacity hover:opacity-85"
+					className={cn(
+						"mt-0.5 h-fit shrink-0 cursor-pointer rounded-full transition-opacity hover:opacity-85",
+						isDm ? "hidden md:inline-flex" : "inline-flex",
+					)}
 				>
 					{avatarNode}
 				</button>
 			) : (
-				avatarNode
+				<span className={cn("shrink-0", isDm && "hidden md:inline-flex")}>{avatarNode}</span>
 			)}
 
 			<div className="min-w-0 max-w-[min(88%,50rem)]">
-				{!compact ? (
+				{!compact && (!isDm || timeLabel || isPinned) ? (
 					<div className="mb-1 flex items-center gap-1.5 px-0.5">
-						{onAuthorClick ? (
-							<button
-								type="button"
-								onClick={onAuthorClick}
-								className="cursor-pointer text-[13px] font-semibold text-foreground hover:underline"
-								style={authorNameColor ? { color: authorNameColor } : undefined}
-							>
-								{authorDisplayName}
-							</button>
-						) : (
-							<span
-								className="text-[13px] font-semibold text-foreground"
-								style={authorNameColor ? { color: authorNameColor } : undefined}
-							>
-								{authorDisplayName}
-							</span>
-						)}
-						{authorIsOwner ? <OwnerCrownIcon label={ownerLabel} /> : null}
+						{!isDm ? (
+							<>
+								{onAuthorClick ? (
+									<button
+										type="button"
+										onClick={onAuthorClick}
+										className="cursor-pointer text-[13px] font-semibold text-foreground hover:underline"
+										style={authorNameColor ? { color: authorNameColor } : undefined}
+									>
+										{authorDisplayName}
+									</button>
+								) : (
+									<span
+										className="text-[13px] font-semibold text-foreground"
+										style={authorNameColor ? { color: authorNameColor } : undefined}
+									>
+										{authorDisplayName}
+									</span>
+								)}
+								{authorIsOwner ? <OwnerCrownIcon label={ownerLabel} /> : null}
+							</>
+						) : null}
 						{timeLabel ? (
-							<span className="ml-0.5 text-[11px] text-muted-foreground">{timeLabel}</span>
+							<span className={cn("text-[11px] text-muted-foreground", !isDm && "ml-0.5")}>
+								{timeLabel}
+							</span>
 						) : null}
 						{isPinned ? (
 							<span className="inline-flex items-center gap-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">

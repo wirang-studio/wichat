@@ -42,9 +42,9 @@ export const authFieldLabelClass =
 	"block text-[13px] leading-snug font-medium text-foreground sm:text-sm max-h-[880px]:text-[12px] max-h-[880px]:sm:text-[13px]";
 
 export const authInputClass = [
-	"h-10 min-h-10 w-full min-w-0 max-w-full rounded-[10px] border border-transparent px-3 text-sm text-field-foreground shadow-none outline-none transition-[border-color]",
-	"sm:h-11 sm:min-h-11 sm:rounded-xl sm:border-2 sm:px-3.5",
-	"max-h-[880px]:h-9 max-h-[880px]:min-h-9 max-h-[880px]:sm:h-10 max-h-[880px]:sm:min-h-10",
+	"h-11 min-h-11 w-full min-w-0 max-w-full rounded-xl border border-transparent px-3.5 text-base text-field-foreground shadow-none outline-none transition-[border-color]",
+	"md:border-2 md:text-sm",
+	"max-h-[880px]:lg:h-10 max-h-[880px]:lg:min-h-10",
 	"bg-field focus:bg-field focus-visible:bg-field",
 	"placeholder:text-placeholder-foreground",
 	"focus:border-foreground/20 focus:ring-0 focus-visible:border-foreground/20 focus-visible:ring-0",
@@ -61,9 +61,9 @@ export const authSelectGhostTriggerClass = [
 
 /** One OTP cell — full grid cell width, same height/radius/colors as `authInputClass`. */
 export const authOtpCellClass = [
-	"box-border h-10 min-h-10 w-full min-w-0 rounded-[10px] border border-transparent px-0 text-center text-sm font-medium uppercase tabular-nums leading-none text-field-foreground shadow-none outline-none transition-[border-color]",
-	"sm:h-11 sm:min-h-11 sm:rounded-xl sm:border-2",
-	"max-h-[880px]:h-9 max-h-[880px]:min-h-9 max-h-[880px]:sm:h-10 max-h-[880px]:sm:min-h-10",
+	"box-border h-11 min-h-11 w-full min-w-0 rounded-xl border border-transparent px-0 text-center text-base font-medium uppercase tabular-nums leading-none text-field-foreground shadow-none outline-none transition-[border-color]",
+	"md:border-2 md:text-sm",
+	"max-h-[880px]:lg:h-10 max-h-[880px]:lg:min-h-10",
 	"bg-field",
 	"focus:border-foreground/20 focus:ring-0 focus-visible:border-foreground/20 focus-visible:ring-0",
 	"appearance-none [-webkit-appearance:none]",
@@ -71,7 +71,7 @@ export const authOtpCellClass = [
 
 /** Shared height/radius for primary and ghost auth actions (login submit, onboarding footer). */
 export const authSubmitShapeClass =
-	"h-10 min-h-10 rounded-[10px] text-sm font-medium sm:h-11 sm:min-h-11 sm:rounded-xl max-h-[880px]:h-9 max-h-[880px]:min-h-9 max-h-[880px]:sm:h-10 max-h-[880px]:sm:min-h-10";
+	"h-11 min-h-11 rounded-xl text-[15px] font-medium md:text-sm max-h-[880px]:lg:h-10 max-h-[880px]:lg:min-h-10";
 
 export const authSubmitClass = [
 	authSubmitShapeClass,

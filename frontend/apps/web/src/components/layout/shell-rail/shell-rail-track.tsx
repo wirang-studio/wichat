@@ -13,6 +13,7 @@ const SWIPE_HORIZONTAL_RATIO = 1.5;
 type ShellRailTrackProps = {
 	open: boolean;
 	suppressMotion?: boolean;
+	hideOnMobile?: boolean;
 	rail: ReactNode;
 	children: ReactNode;
 	onOpen?: () => void;
@@ -27,6 +28,7 @@ type ShellRailTrackProps = {
 export function ShellRailTrack({
 	open,
 	suppressMotion = false,
+	hideOnMobile = false,
 	rail,
 	children,
 	onOpen,
@@ -36,7 +38,10 @@ export function ShellRailTrack({
 	const swipeStartRef = useRef<{ x: number; y: number; ignore: boolean } | null>(null);
 
 	const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
-		if (event.touches.length !== 1) {
+		if (
+			(hideOnMobile && window.matchMedia("(max-width: 767px)").matches) ||
+			event.touches.length !== 1
+		) {
 			swipeStartRef.current = null;
 			return;
 		}
@@ -76,8 +81,16 @@ export function ShellRailTrack({
 				className={shellRailBackdropClass(open, suppressMotion)}
 				onClick={onClose}
 			/>
-			<div className={shellRailColumnClass(open, suppressMotion)}>{rail}</div>
-			{!open && onOpen ? (
+			<div
+				className={
+					hideOnMobile
+						? `hidden md:block ${shellRailColumnClass(open, suppressMotion)}`
+						: shellRailColumnClass(open, suppressMotion)
+				}
+			>
+				{rail}
+			</div>
+			{!hideOnMobile && !open && onOpen ? (
 				<button
 					type="button"
 					onClick={onOpen}
