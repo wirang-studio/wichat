@@ -5,3 +5,11 @@ packages:
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
+
+# One csstype for the whole workspace. Two @types/react versions (web 19.3.0,
+# mobile 19.2.18) pulled csstype 3.2.3 and 3.2.4 at once; the 3.2.4
+# CSSProperties (wider FlexWrap) is not assignable to the 3.2.3 Properties
+# sonner expects, which broke web's `next build` (sonner.tsx:27). Pinning to
+# the version web already used keeps both apps on a single copy.
+overrides:
+  csstype: 3.2.3
