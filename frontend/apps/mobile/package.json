@@ -1,0 +1,45 @@
+{
+	"name": "mobile-client",
+	"version": "0.1.0",
+	"private": true,
+	"main": "expo-router/entry",
+	"scripts": {
+		"dev": "expo start",
+		"start": "expo start",
+		"dev:web": "expo start --web",
+		"lint": "eslint . --max-warnings 0",
+		"lint:fix": "eslint . --fix --max-warnings 0",
+		"format": "prettier --write .",
+		"format:check": "prettier --check .",
+		"typecheck": "tsc --noEmit",
+		"check": "pnpm format:check && pnpm lint && pnpm typecheck"
+	},
+	"dependencies": {
+		"@expo/metro-runtime": "~57.0.19",
+		"@tanstack/react-query": "^5.104.1",
+		"@wichat/api-client": "workspace:*",
+		"@wichat/contracts": "workspace:*",
+		"expo": "~57.0.34",
+		"expo-constants": "~57.0.25",
+		"expo-linking": "~57.0.14",
+		"expo-router": "~57.0.32",
+		"expo-status-bar": "~57.0.1",
+		"react": "19.2.3",
+		"react-dom": "19.2.3",
+		"react-native": "0.86.3",
+		"react-native-safe-area-context": "5.7.0",
+		"react-native-screens": "~4.26.2",
+		"react-native-web": "~0.21.4"
+	},
+	"devDependencies": {
+		"@babel/core": "^7.26.0",
+		"@types/react": "~19.2.18",
+		"babel-preset-expo": "~57.0.17",
+		"eslint": "^9",
+		"eslint-config-expo": "~57.0.2",
+		"eslint-config-prettier": "^10.1.5",
+		"prettier": "^3.5.3",
+		"typescript": "^6.0.3"
+	},
+	"packageManager": "pnpm@10.12.2"
+}

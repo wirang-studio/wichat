@@ -1,0 +1,19 @@
+{
+	"expo": {
+		"name": "WiChat",
+		"slug": "wichat-mobile",
+		"scheme": "wichat",
+		"version": "0.1.0",
+		"orientation": "portrait",
+		"userInterfaceStyle": "automatic",
+		"platforms": ["ios", "android", "web"],
+		"web": {
+			"bundler": "metro",
+			"output": "static"
+		},
+		"plugins": ["expo-router"],
+		"experiments": {
+			"typedRoutes": true
+		}
+	}
+}

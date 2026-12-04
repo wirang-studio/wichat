@@ -57,6 +57,7 @@ pnpm-debug.log*
 .eslintcache
 
 # React Native / Mobile (future)
+.expo/
 android/app/build/
 android/.gradle/
 ios/Pods/

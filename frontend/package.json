@@ -3,7 +3,8 @@
 	"private": true,
 	"scripts": {
 		"prepare": "cd .. && husky",
-		"check:web": "pnpm --filter web-client check"
+		"check:web": "pnpm --filter web-client check",
+		"check:mobile": "pnpm --filter mobile-client check"
 	},
 	"devDependencies": {
 		"husky": "^9.1.7",
