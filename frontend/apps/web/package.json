@@ -60,7 +60,7 @@
 		"qrcode": "^1.5.4",
 		"react": "19.2.8",
 		"react-dom": "19.2.8",
-		"react-hook-form": "^7.89.0",
+		"react-hook-form": "^7.92.0",
 		"react-i18next": "^18.0.3",
 		"react-markdown": "^10.1.0",
 		"read-excel-file": "^9.3.17",
