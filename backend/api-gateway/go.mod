@@ -3,7 +3,7 @@ module github.com/wichat/wichat/backend/api-gateway
 go 1.26.0
 
 require (
-	github.com/coder/websocket v1.8.15
+	github.com/coder/websocket v1.8.16
 	github.com/minio/minio-go/v7 v7.4.1
 	github.com/wichat/wichat/backend/ms-user v0.0.0
 	github.com/wichat/wichat/backend/wi-shared v0.0.0
