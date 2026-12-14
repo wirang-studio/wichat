@@ -7,7 +7,7 @@ require (
 	github.com/minio/minio-go/v7 v7.4.1
 	github.com/wichat/wichat/backend/ms-user v0.0.0
 	github.com/wichat/wichat/backend/wi-shared v0.0.0
-	google.golang.org/grpc v1.85.0
+	google.golang.org/grpc v1.85.1
 )
 
 require (
